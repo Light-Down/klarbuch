@@ -1,0 +1,102 @@
+// KI-Kosten: Verbrauchszähler, fester Vorspann mit Cache-Marke, Sammelaufträge (Batch) und die abschaltbare Vorstufe.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createStore } from '../local-storage.mjs';
+import { createAiUsage, costOf } from '../local-ai-usage.mjs';
+import { createAiBatch } from '../local-ai-batch.mjs';
+import { createStage } from '../local-ai-stage.mjs';
+import { jsonParams, createAssist } from '../local-ai-assist.mjs';
+import { knowledge } from '../local-ai-knowledge.mjs';
+import { createFinance } from '../local-finance.mjs';
+
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-ai-cost-'));
+const root = path.resolve(import.meta.dirname, '..');
+const store = createStore(root, path.join(temp, 'data')), sqlite = store.sqlite;
+let day = '2026-12-11';
+
+// ---- Kosten und Zähler ----
+assert.equal(costOf('claude-haiku-5-5', { input: 1e6, cacheWrite: 0, cacheRead: 0, output: 0 }).toFixed(4), '0.1000');
+assert.equal(costOf('claude-haiku-5-5', { input: 0, cacheWrite: 1e6, cacheRead: 1e6, output: 0 }).toFixed(4), '0.1350'); // 1,25 × 0,10 + 0,01
+assert.equal(costOf('claude-haiku-5-5', { input: 1e6, cacheWrite: 0, cacheRead: 0, output: 1e6 }, true).toFixed(4), '0.3000'); // Batch: Hälfte
+const usage = createAiUsage({ store, today: () => day });
+usage.record('mail-filter', 'claude-haiku-5-5', { input_tokens: 200, cache_creation_input_tokens: 1000, cache_read_input_tokens: 0, output_tokens: 20 });
+usage.record('mail-filter', 'claude-haiku-5-5', { input_tokens: 200, cache_creation_input_tokens: 0, cache_read_input_tokens: 1000, output_tokens: 20 });
+usage.record('finanzen-abo', 'claude-haiku-5-5', { input_tokens: 300, output_tokens: 30 }, { batch: true });
+usage.record('gibtsnicht', 'claude-haiku-5-5', null); // ohne usage: nichts zählen, nicht abstürzen
+let s = usage.summary();
+assert.equal(s.today.calls, 3); assert.equal(s.today.cacheRead, 1000); assert.equal(s.today.batchCalls, 1);
+assert.ok(s.today.cacheShare > 0.3 && s.today.cacheShare < 0.4);
+assert.ok(s.month.saved > 0, 'Ersparnis durch Cache und Batch wird gezeigt');
+assert.deepEqual(s.features.map(f => f.key).sort(), ['finanzen-abo', 'mail-filter']);
+day = '2026-12-12'; assert.equal(usage.summary().today.calls, 0); assert.equal(usage.summary().month.calls, 3);
+
+// ---- Vorspann: gleich bleibend, mit Cache-Marke, ohne Datum ----
+const p1 = jsonParams({ system: 'Aufgabe A', payload: { a: 1 }, schema: { type: 'object' } });
+const p2 = jsonParams({ system: 'Aufgabe B', payload: { b: 2 }, schema: { type: 'object' } });
+assert.equal(p1.system[0].text, p2.system[0].text, 'Vorspann ist für alle Funktionen gleich');
+assert.deepEqual(p1.system[0].cache_control, { type: 'ephemeral' });
+assert.equal(p1.system[1].cache_control, undefined, 'Aufgabe steht hinter der Cache-Marke');
+assert.ok(!/\d{4}-\d{2}-\d{2}/.test(knowledge()), 'kein Datum im Vorspann');
+assert.deepEqual(jsonParams({ system: 'x', payload: {}, schema: {}, ttl: '1h' }).system[0].cache_control, { type: 'ephemeral', ttl: '1h' });
+assert.equal(p1.model, 'claude-haiku-5-5'); assert.equal(p1.output_config.effort, 'low');
+
+// ---- Sammelaufträge ----
+let created = [], ended = false, now = Date.parse('2026-12-11T10:00:00Z');
+const results = () => created.flatMap(b => b.requests.map(r => ({ custom_id: r.custom_id, result: { type: 'succeeded', message: { model: 'claude-haiku-5-5', stop_reason: 'end_turn', usage: { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ ok: r.params.messages[0].content[0].text }) }] } } })));
+const fakeClient = () => ({ create: async requests => { created.push({ id: 'b' + created.length, requests }); return { id: 'b' + (created.length - 1) }; }, retrieve: async id => ({ id, processing_status: ended ? 'ended' : 'in_progress' }), results: async () => results() });
+const metered = [];
+const batch = createAiBatch({ store, apiKey: async () => 'k', clientFactory: fakeClient, meter: (...a) => metered.push(a), now: () => now });
+const handled = [];
+batch.on('test', (out, meta) => handled.push({ out, meta }));
+assert.equal(batch.enqueue('test', 'mail-1', { feature: 'finanzen-abo', params: jsonParams({ system: 'x', payload: { n: 1 }, schema: {} }), meta: { n: 1 } }), true);
+assert.equal(batch.enqueue('test', 'mail-1', { feature: 'finanzen-abo', params: {}, meta: {} }), false, 'dieselbe Mail nur einmal');
+assert.deepEqual(await batch.tick(), { sent: 0, done: 0 }, 'wartet noch, bis mehr zusammenkommt');
+now += 11 * 60 * 1000;
+assert.deepEqual(await batch.tick(), { sent: 1, done: 0 });
+assert.match(created[0].requests[0].custom_id, /^[a-zA-Z0-9_-]{1,64}$/);
+assert.deepEqual(await batch.tick(), { sent: 0, done: 0 }, 'Batch läuft noch');
+ended = true;
+assert.deepEqual(await batch.tick(), { sent: 0, done: 1 });
+assert.equal(handled.length, 1); assert.deepEqual(handled[0].meta, { n: 1 });
+assert.equal(metered[0][0], 'finanzen-abo'); assert.equal(metered[0][3].batch, true);
+assert.deepEqual(batch.status(), { done: 1 });
+
+// ---- Finanzen: Abo-Hinweise aus Mails gehen als Sammelauftrag, das Ergebnis wird später angewendet ----
+const fstore = createStore(root, path.join(temp, 'data2'));
+const fin = createFinance({ store: fstore, apiKey: async () => 'k', today: () => '2026-12-11', clientFactory: () => async () => { throw Error('kein Direktaufruf erwartet'); }, batch: (() => {
+  const q = [], h = new Map(); return { enqueue: (kind, key, job) => { q.push({ kind, key, job }); return true; }, on: (k, f) => h.set(k, f), q, h };
+})() });
+const mail = { subject: 'Dein Abo bei Streamio wurde gekündigt', from: 'service@streamio.example', date: 'Thu, 10 Dec 2026 10:00:00 +0100', messageId: '<abc@streamio>', parts: [{ type: 'text/plain', data: new TextEncoder().encode('Hiermit bestätigen wir die Kündigung deines Abonnements zum 31.12.2026. Monatlicher Beitrag 9,99 EUR.') }] };
+const r = await fin.mailSignal(mail);
+assert.deepEqual(r, { queued: true });
+
+// ---- Vorstufe ----
+let answer = { is_receipt: false, reason: 'Newsletter', confidence: 0.93 }, posted = [];
+const stage = createStage({ store, vault: { get: async () => 'jev-key', set: async () => {} }, fetchImpl: async (url, opts) => { posted.push({ url, opts }); return { ok: true, json: async () => answer }; }, today: () => '2026-12-11' });
+assert.equal(await stage.ask({ betreff: 'x' }), null, 'Standard: aus, nichts wird geschickt');
+assert.equal(posted.length, 0);
+sqlite.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('ai/vorstufe', JSON.stringify({ mode: 'an', url: 'https://vorstufe.example/v1/decide', threshold: 85 }));
+let pre = await stage.ask({ betreff: 'x' });
+assert.equal(pre.sure, true); assert.equal(pre.is_receipt, false);
+assert.equal(JSON.parse(posted[0].opts.body).schema.is_receipt, 'boolean');
+answer = { is_receipt: true, reason: '', confidence: 61 };
+pre = await stage.ask({ betreff: 'y' }); assert.equal(pre.sure, false, 'unter der Schwelle: Haiku fragt nach');
+// Mail-Vorfilter mit Vorstufe: sicher -> kein Haiku-Aufruf
+let haiku = 0;
+const assist = createAssist({ store, apiKey: async () => 'k', clientFactory: () => async () => { haiku++; return { data: { is_receipt: true, reason: '' }, usage: {} }; }, prefilterStage: stage, today: () => '2026-12-11' });
+const htmlMail = { from: 'news@shop.example', subject: 'Angebote', parts: [{ type: 'text/plain', data: new TextEncoder().encode('Nur heute 20 % Rabatt') }] };
+answer = { is_receipt: false, reason: 'Werbung', confidence: 0.97 };
+let v = await assist.mailPrefilter(htmlMail);
+assert.equal(v.receipt, false); assert.equal(haiku, 0);
+answer = { is_receipt: false, reason: 'Werbung', confidence: 0.5 };
+v = await assist.mailPrefilter(htmlMail);
+assert.equal(v.receipt, true); assert.equal(haiku, 1, 'unsicher: Haiku entscheidet');
+const st = stage.config().stats; assert.equal(st.compared, 1); assert.equal(st.agreed, 0);
+// Fehler der Vorstufe dürfen den Abruf nie aufhalten
+const broken = createStage({ store, vault: { get: async () => 'k' }, fetchImpl: async () => { throw Error('weg'); } });
+assert.equal(await broken.ask({}), null);
+
+fs.rmSync(temp, { recursive: true, force: true });
+console.log('KI-Kosten: Zähler, Vorspann, Batch, Vorstufe ok');

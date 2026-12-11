@@ -47,7 +47,7 @@ export const EXTRACTION_SCHEMA = {
   }
 };
 
-export const systemPrompt = today => `Du liest Belege für die Buchhaltung von Mark, einem selbstständigen Fotografen in Hessen (Kleinunternehmer nach § 19 UStG, keine Vorsteuer: gebucht wird immer der Bruttobetrag). Heute ist ${today}.
+export const systemPrompt = today => `Du liest Belege für die Buchhaltung von Mark, einem selbstständigen Fotografen in Hessen (Kleinunternehmer nach § 19 UStG, keine Vorsteuer: gebucht wird immer der Bruttobetrag). Das heutige Datum steht unter dem Beleg.
 
 Lies das Dokument und fülle die Felder aus. Regeln:
 - Übernimm Beträge, Datum und Nummern genau so, wie sie auf dem Beleg stehen. Rate keine Zahlen. Was nicht erkennbar ist, bleibt leer bzw. 0, und du nennst es in hints.
@@ -171,7 +171,7 @@ export function missingFor(d) {
   return m;
 }
 
-export function anthropicExtractor({ apiKey, model, baseURL }) {
+export function anthropicExtractor({ apiKey, model, baseURL, meter = () => {} }) {
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000, ...(baseURL ? { baseURL } : {}) });
   return async ({ bytes, contentType, fileName, today }) => {
     const data = Buffer.from(bytes).toString('base64');
@@ -182,14 +182,15 @@ export function anthropicExtractor({ apiKey, model, baseURL }) {
         : { type: 'image', source: { type: 'base64', media_type: contentType, data } };
     const params = {
       model, max_tokens: 4000,
-      system: systemPrompt(today),
+      system: [{ type: 'text', text: systemPrompt(), cache_control: { type: 'ephemeral' } }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: EXTRACTION_SCHEMA } },
-      messages: [{ role: 'user', content: [source, { type: 'text', text: 'Dateiname: ' + String(fileName).slice(0, 120) + '\nBitte diesen Beleg auslesen.' }] }]
+      messages: [{ role: 'user', content: [source, { type: 'text', text: 'Heute: ' + today + '\nDateiname: ' + String(fileName).slice(0, 120) + '\nBitte diesen Beleg auslesen.' }] }]
     };
     // Sonnet 5.5 kann bei einer Sicherheitsablehnung serverseitig auf ein anderes Modell ausweichen.
     const response = model === 'claude-sonnet-5-5'
       ? await client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
       : await client.messages.create(params);
+    meter('beleg', response.model, response.usage);
     if (response.stop_reason === 'refusal') fail('Die KI hat diesen Beleg abgelehnt. Bitte von Hand buchen.', 422);
     if (response.stop_reason === 'max_tokens') fail('Die KI-Antwort war zu lang. Bitte erneut versuchen.', 502);
     const text = response.content.find(b => b.type === 'text')?.text;
@@ -208,7 +209,7 @@ const friendlyError = e => {
   return e?.status ? e.message : 'Das Auslesen ist fehlgeschlagen.';
 };
 
-export function createReceiptAi({ store, worker, origin, root, reconcile = async () => {}, vault = secretVault(store.dataRoot, 'receipt-ai'), extractorFactory = anthropicExtractor, today = berlinDate }) {
+export function createReceiptAi({ store, worker, origin, root, reconcile = async () => {}, vault = secretVault(store.dataRoot, 'receipt-ai'), extractorFactory = anthropicExtractor, meter = () => {}, today = berlinDate }) {
   const db = store.sqlite, settings = settingsStore(store);
   db.exec(`CREATE TABLE IF NOT EXISTS receipt_drafts (
     id TEXT PRIMARY KEY, created TEXT NOT NULL, updated TEXT NOT NULL, status TEXT NOT NULL,
@@ -333,7 +334,7 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
       try {
         const key = await apiKey(); if (!key) return;
         const file = storedBytes(source, id); if (!file) { settings.set(nameKey(source, id) + '/failed', { at: new Date().toISOString(), reason: 'Datei nicht lesbar' }); return; }
-        const out = await extractorFactory({ apiKey: key, model: config().model })({ bytes: file.bytes, contentType: file.type, fileName: file.name, today: today() });
+        const out = await extractorFactory({ apiKey: key, model: config().model, meter })({ bytes: file.bytes, contentType: file.type, fileName: file.name, today: today() });
         const r = normalizeExtraction(out.result);
         const title = (r.vendor || r.description || file.name).slice(0, 80);
         settings.set(nameKey(source, id), { title, party: r.description && r.description !== title ? r.description.slice(0, 120) : '', kind: r.documentType === 'Sonstiges' ? 'Dokument' : r.documentType, date: r.invoiceDate || undefined, origin: 'ki', at: new Date().toISOString() });

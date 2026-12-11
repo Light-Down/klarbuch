@@ -14,7 +14,7 @@ const offline = [
   ['invoice-delivery'], ['invoice-delivery', '--live'], ['live-mode'], ['smtp-delivery'], ['draft-trash'],
   ['payment-confirmation'], ['payment-statement'], ['true-love'], ['historical-invoices'], ['finance-flows'],
   ['contract-sync'], ['contract-auto-send'], ['contract-stripe-deposit'], ['crm'],
-  ['income-tax'], ['receipt-ai'], ['mail-receipts'], ['ask'], ['einvoice'], ['income-overview'], ['pdf-exit'], ['ersatz'], ['bank'], ['bank-readable'], ['quiet-refresh-mirror'], ['backup-retention'], ['idle-load'], ['ai-assist'], ['match'], ['finance'], ['live-copy'], ['remote-access']
+  ['income-tax'], ['receipt-ai'], ['mail-receipts'], ['ask'], ['einvoice'], ['income-overview'], ['pdf-exit'], ['ersatz'], ['bank'], ['bank-readable'], ['quiet-refresh-mirror'], ['backup-retention'], ['idle-load'], ['ai-assist'], ['ai-cost'], ['match'], ['finance'], ['live-copy'], ['remote-access']
 ];
 const online = [['online-sync'], ['online-delete'], ['online-concurrency']];
 const mode = process.argv[2] || 'offline';

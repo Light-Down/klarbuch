@@ -18,19 +18,20 @@ Regeln:
 - Bankumsätze sind oft ein bis drei Tage später datiert als Beleg oder Buchung, auch auf morgen (Lastschrift, PayPal). Das ist normal: kein Tippfehler, kein Grund zur Rückfrage.
 - Du kannst nichts buchen oder ändern. Wenn Mark etwas ändern will, sag ihm, wo in Klarbuch das geht.`;
 
-export function anthropicAsker({ apiKey, model }) {
+export function anthropicAsker({ apiKey, model, meter = () => {} }) {
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000 });
   return async ({ context, question, history }) => {
     const messages = [...history.flatMap(h => [{ role: 'user', content: h.q }, { role: 'assistant', content: h.a }]),
       { role: 'user', content: question }];
     messages[0] = { role: 'user', content: [{ type: 'text', text: 'Aktuelle Daten aus Klarbuch:\n\n' + context, cache_control: { type: 'ephemeral' } }, { type: 'text', text: typeof messages[0].content === 'string' ? messages[0].content : question }] };
     const r = await client.messages.create({ model, max_tokens: 2000, system: SYSTEM, output_config: { effort: 'low' }, messages });
+    meter('fragen', r.model, r.usage);
     if (r.stop_reason === 'refusal') return { answer: 'Darauf kann ich nicht antworten.', model: r.model };
     return { answer: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim(), model: r.model, usage: r.usage };
   };
 }
 
-export function createAsk({ store, worker, origin, receiptAi, askerFactory = anthropicAsker, today = () => new Date() }) {
+export function createAsk({ store, worker, origin, receiptAi, askerFactory = anthropicAsker, meter = () => {}, today = () => new Date() }) {
   const get = async p => { const r = await worker.fetch(new Request(origin + p), { DB: store.DB, BUCKET: store.BUCKET }); if (!r.ok) fail('Daten konnten nicht geladen werden.', 503); return r.json(); };
   const eur = c => (c / 100).toFixed(2);
   const share = e => { const g = grossOf(e); return g.share < 100 ? g.share + ' % von ' + eur(g.gross) : '100 %'; };
@@ -61,7 +62,7 @@ export function createAsk({ store, worker, origin, receiptAi, askerFactory = ant
     if (!question || question.length > 1000) fail('Bitte eine Frage mit bis zu 1.000 Zeichen stellen.');
     const history = (Array.isArray(body.history) ? body.history : []).slice(-6).map(h => ({ q: String(h.q || '').slice(0, 1000), a: String(h.a || '').slice(0, 4000) })).filter(h => h.q && h.a);
     const key = await receiptAi.apiKey(); if (!key) fail('Bitte zuerst den Claude-Schlüssel unter Belege → KI-Einstellungen hinterlegen.');
-    try { const out = await askerFactory({ apiKey: key, model: receiptAi.model() })({ context: await context(), question, history }); return json({ answer: out.answer }); }
+    try { const out = await askerFactory({ apiKey: key, model: receiptAi.model(), meter })({ context: await context(), question, history }); return json({ answer: out.answer }); }
     catch (e) { if (e.status === 401) fail('Der Claude-Schlüssel wurde abgelehnt.', 502); if (e.status === 429 || e.status === 529) fail('Claude ist gerade ausgelastet. Bitte gleich nochmal versuchen.', 503); throw e.status ? Object.assign(Error('Claude ist gerade nicht erreichbar.'), { status: 502 }) : e; }
   }
   return { route, context };

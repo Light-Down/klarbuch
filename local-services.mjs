@@ -26,6 +26,9 @@ import {createBank} from './local-bank.mjs';
 import {createMailReceipts} from './local-mail-receipts.mjs';
 import {createAsk} from './local-ask.mjs';
 import {createAssist} from './local-ai-assist.mjs';
+import {createAiUsage} from './local-ai-usage.mjs';
+import {createAiBatch} from './local-ai-batch.mjs';
+import {createStage} from './local-ai-stage.mjs';
 import {createMatcher} from './local-match.mjs';
 import {createFinance} from './local-finance.mjs';
 import {createLiveCopy} from './local-live-copy.mjs';
@@ -56,7 +59,7 @@ export function backupsToRemove(names,now=new Date()){const re=/^(\d{4})-(\d{2})
  const all=names.filter(x=>re.test(x)).sort().reverse(),keep=new Set(all.slice(0,5));
  for(const [key,limit] of [[n=>n.slice(0,10),7],[week,4],[n=>n.slice(0,7),12],[n=>n.slice(0,4),Infinity]]){const seen=new Set();for(const n of all){const k=key(n);if(seen.has(k))continue;if(seen.size>=limit)break;seen.add(k);keep.add(n);}}
  return all.filter(n=>!keep.has(n));}
-export function createServices({root,archiveRoot,driveRoot,store,worker,environment={id:'main',label:'Buchhaltung',testing:false},stripeOptions={},deliveryOptions={},paymentLinkOptions={},contractSyncOptions={},receiptAiOptions={},bankOptions={},bankSource='bank',askOptions={},mailOptions={},assistOptions={},matchOptions={},financeOptions={},liveCopyOptions={},liveSource=null,origin='http://127.0.0.1:8787'}) {
+export function createServices({root,archiveRoot,driveRoot,store,worker,environment={id:'main',label:'Buchhaltung',testing:false},stripeOptions={},deliveryOptions={},paymentLinkOptions={},contractSyncOptions={},receiptAiOptions={},bankOptions={},bankSource='bank',askOptions={},mailOptions={},assistOptions={},matchOptions={},financeOptions={},aiBatchOptions={},stageOptions={},liveCopyOptions={},liveSource=null,origin='http://127.0.0.1:8787'}) {
   const statusFile=path.join(store.dataRoot,'status.json'),tempRoot=path.join(store.dataRoot,'work');mkdir(tempRoot);
   let status=fs.existsSync(statusFile)?readJson(statusFile):{lastBackup:null,backupError:null,archiveError:null,driveCopy:null,driveError:null};
   let preview=null;
@@ -260,15 +263,20 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
   }
   const historical=createHistorical({store,environment,tempRoot,reconcile});
   const incomeTax=createIncomeTax({store,environment,root,worker});
-  const receiptAi=createReceiptAi({store,worker,origin,root,reconcile,...(receiptAiOptions||{})});
-  const assist=createAssist({store,apiKey:()=>receiptAi.apiKey(),...(assistOptions||{})});
+  // KI-Verbrauch: jeder Claude-Aufruf meldet Tokens (auch Zwischenspeicher) und Kosten, angezeigt im KI-Bereich.
+  const aiUsage=createAiUsage({store});const meter=(feature,model,usage,opts)=>aiUsage.record(feature,model,usage,opts);
+  const receiptAi=createReceiptAi({store,worker,origin,root,reconcile,meter,...(receiptAiOptions||{})});
+  // Sammelaufträge (halber Preis) für Nicht-Eiliges; abgeschickt und abgeholt alle 15 Minuten in periodic.
+  const aiBatch=createAiBatch({store,apiKey:()=>receiptAi.apiKey(),meter,...(aiBatchOptions||{})});
+  const stage=createStage({store,...(stageOptions||{})});
+  const assist=createAssist({store,apiKey:()=>receiptAi.apiKey(),meter,prefilterStage:stage,...(assistOptions||{})});
   // Abgleich Beleg ↔ Abbuchung ↔ Buchung: läuft nach jedem Bankabruf, nach jedem neuen Beleg und nach dem Buchen von Hand.
   const matcher=createMatcher({store,receiptAi,reconcile,...(matchOptions||{})});
   receiptAi.setHooks({unmatched:()=>matcher.run(),changed:()=>matcher.schedule()});
-  const bank=createBank({store,worker,origin,environment,reconcile,backup,source:bankSource,learnedRule:t=>assist.learnedRule(t),beforeSuggest:()=>matcher.run(),changed:()=>matcher.schedule(),...(bankOptions||{})});
-  const ask=createAsk({store,worker,origin,receiptAi,...(askOptions||{})});
+  const bank=createBank({store,worker,origin,environment,reconcile,backup,source:bankSource,learnedRule:t=>assist.learnedRule(t),beforeSuggest:()=>matcher.run(),changed:()=>matcher.schedule(),meter,...(bankOptions||{})});
+  const ask=createAsk({store,worker,origin,receiptAi,meter,...(askOptions||{})});
   // Finanzen (dritter Arbeitsbereich): liest die Kontoumsätze nur. Jede abgerufene Mail wird nebenbei auf Abo-Hinweise geprüft.
-  const finance=createFinance({store,apiKey:()=>receiptAi.apiKey(),invoices:()=>bank.openInvoices(),...(financeOptions||{})});
+  const finance=createFinance({store,apiKey:()=>receiptAi.apiKey(),invoices:()=>bank.openInvoices(),meter,batch:aiBatch,...(financeOptions||{})});
   const liveCopy=createLiveCopy({store,environment,source:liveSource,archiveRoot,driveRoot,backup,reconcile,workDir:tempRoot,...(liveCopyOptions||{})});
   const mailReceipts=createMailReceipts({store,receiptAi,renderPdf,workDir:tempRoot,environment,prefilter:mail=>assist.mailPrefilter(mail),observe:mail=>finance.mailSignal(mail),...(mailOptions||{})});
   const incomeOverview=createIncomeOverview({root,environment,store,archiveRoot,tempRoot,exportReport});
@@ -290,6 +298,8 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     const askResult=await ask.route(request);if(askResult)return askResult;
     if(m==='GET'&&(p==='/ai-assist.js'||p==='/ai-assist.css'))return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});
     const assistResult=await assist.route(request);if(assistResult)return assistResult;
+    const usageResult=await aiUsage.route(request);if(usageResult)return usageResult;
+    const stageResult=await stage.route(request);if(stageResult)return stageResult;
     if(m==='GET'&&p==='/live-copy.js')return new Response(fs.readFileSync(path.join(root,'live-copy.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});
     const liveCopyResult=await liveCopy.route(request);if(liveCopyResult)return liveCopyResult;
     if(m==='GET'&&['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css'].includes(p))return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});
@@ -360,9 +370,9 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
   const crm=createCrm({store,origin,delivery,contracts});
   return {contractSync:contracts.sync,onlineSync:online.background,route,backup,reconcile,structure,mirror,retryDrivePdfs,prepareRequest:delivery.prepareRequest,afterMutation:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();await contracts.pushPaymentStatus();},
     // Schneller Vertrags-Check (20 s) und Viertelstunden-Aufgaben. Bank und Mail haben eigene Zeitpläne (start()).
-    contractQuick:contracts.quick,periodic:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();
+    contractQuick:contracts.quick,periodic:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();await aiBatch.tick().catch(e=>console.error('KI-Sammelauftrag:',e?.status||'',e?.message||e));
       if(lastReconcileKey!==dbKey()||status.archiveError||verifiedDay!==berlinDate()){await reconcile();lastReconcileKey=dbKey();}else await retryDrivePdfs();},
-    start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,assist,receiptAi,ask,
+    start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,assist,receiptAi,ask,aiUsage,aiBatch,
     // Beim Öffnen der App: Mails und Bank einmal frisch ansehen (jeweils mit Mindestabstand, siehe dort).
     refresh:()=>({mail:mailReceipts.refresh()?'gestartet':'frisch oder aus',bank:bank.refresh()}),getStatus:()=>status,needsBackup(){return status.lastBackup?.revision!==revision();},saveError(e){status.backupError=e.message;save();}};
 }

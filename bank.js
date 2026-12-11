@@ -391,10 +391,64 @@
       item.a = d.answer;
     } catch (e) { item.a = e.message; item.error = true; }
     busy = false; render(); box.querySelector('input[name=q]')?.focus();
+    window.dispatchEvent(new Event('klarbuch:ask-answered'));
   }
   box.addEventListener('submit', e => { e.preventDefault(); const i = box.querySelector('input[name=q]'); ask(i.value); });
   box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ask) ask(b.dataset.ask); if (b.dataset.askClear !== undefined) { history = []; render(); } });
   const before = navigate; navigate = p => { before(p); box.classList.toggle('hide', p !== 'ki'); };
   if (typeof page !== 'undefined') box.classList.toggle('hide', page !== 'ki');
   render();
+})();
+
+// KI-Verbrauch im KI-Bereich: Aufrufe, Tokens, Anteil aus dem Zwischenspeicher und Kosten (US-Dollar, wie in der Claude Console).
+// Darunter die abschaltbare Vorstufe (z. B. Jev) für den Mail-Vorfilter.
+(() => {
+  const ki = document.querySelector('#ki'); if (!ki) return;
+  const box = document.createElement('div'); box.className = 'panel ki-usage hide'; box.id = 'ki-usage';
+  ki.parentNode.insertBefore(box, ki.nextSibling);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const num = n => n >= 1e6 ? (n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' Mio.' : Math.round(n).toLocaleString('de-DE');
+  const usd = v => v < 0.01 ? (v * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' Cent' : v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+  const pct = v => Math.round(v * 100) + ' %';
+  const line = s => `${num(s.calls)} Aufrufe · ${num(s.tokens)} Tokens · ${pct(s.cacheShare)} aus dem Zwischenspeicher · <strong>${usd(s.usd)}</strong>`;
+  let stage = null, open = false;
+  async function load() {
+    try {
+      const [u, st] = await Promise.all([fetch('/api/local/ai/usage').then(r => r.json()), fetch('/api/local/ai/vorstufe').then(r => r.ok ? r.json() : null)]);
+      stage = st; render(u);
+    } catch { box.innerHTML = ''; }
+  }
+  function render(u) {
+    const month = new Date(u.monthLabel + '-15').toLocaleDateString('de-DE', { month: 'long' });
+    const s = stage?.stats || {};
+    box.innerHTML = `<h2>KI-Verbrauch</h2>
+      <p>Heute: ${line(u.today)}</p>
+      <p>Im ${esc(month)}: ${line(u.month)}${u.month.saved > 0 ? ` <span class="ki-muted">(gespart durch Zwischenspeicher und Sammelaufträge: ${usd(u.month.saved)})</span>` : ''}</p>
+      <details ${open ? 'open' : ''} data-usage-details><summary>Nach Funktion</summary>
+        <table class="ki-usage-table"><thead><tr><th>Funktion</th><th>Aufrufe</th><th>Eingabe neu</th><th>aus Cache</th><th>Ausgabe</th><th>Kosten</th></tr></thead><tbody>
+        ${u.features.map(f => `<tr><td>${esc(f.label)}${f.batchCalls ? ' <span class="ki-muted">(' + num(f.batchCalls) + ' als Batch)</span>' : ''}</td><td>${num(f.calls)}</td><td>${num(f.input + f.cacheWrite)}</td><td>${num(f.cacheRead)}</td><td>${num(f.output)}</td><td>${usd(f.usd)}</td></tr>`).join('') || '<tr><td colspan="6" class="ki-muted">Noch nichts gezählt.</td></tr>'}
+        </tbody></table>
+        <p class="ki-muted">Gezählt seit ${u.since ? esc(u.since.split('-').reverse().join('.')) : 'heute'}. Preise laut Anthropic (Dezember 2026); die Abrechnung in der Claude Console ist maßgeblich.</p>
+      </details>
+      ${stage ? `<details data-stage><summary>Günstige Vorstufe für den Mail-Vorfilter (${esc(stage.name)}): ${stage.mode === 'aus' ? 'aus' : stage.mode === 'vergleich' ? 'Vergleich läuft' : 'an'}</summary>
+        <form class="ki-stage-form">
+          <label>Modus <select name="mode">${stage.modes.map(m => `<option value="${m}" ${m === stage.mode ? 'selected' : ''}>${{ aus: 'aus', vergleich: 'Vergleich (Haiku entscheidet, beide werden verglichen)', an: 'an (Haiku nur bei Unsicherheit)' }[m]}</option>`).join('')}</select></label>
+          <label>Adresse <input name="url" value="${esc(stage.url)}" placeholder="https://…/v1/decide"></label>
+          <label>Schlüssel <input name="apiKey" type="password" placeholder="${stage.hasKey ? 'gespeichert' : 'noch keiner'}"></label>
+          <label>Sicher ab <input name="threshold" type="number" min="50" max="99" value="${stage.threshold}"> %</label>
+          <button class="btn small">Speichern</button>
+        </form>
+        <p class="ki-muted">${s.calls ? `${num(s.calls)} Anfragen seit ${esc(String(s.since || '').split('-').reverse().join('.'))}, ${num(s.sure)} davon allein entschieden${s.compared ? `, mit Haiku verglichen: ${pct(s.agreed / s.compared)} gleich (${num(s.compared)})` : ''}${s.errors ? `, ${num(s.errors)} Fehler` : ''}.` : 'Noch keine Anfragen.'} Die Vorstufe bekommt Absender, Betreff und Text der Mail.</p>
+      </details>` : ''}`;
+  }
+  box.addEventListener('toggle', e => { if (e.target.matches('[data-usage-details]')) open = e.target.open; }, true);
+  box.addEventListener('submit', async e => {
+    e.preventDefault(); const f = new FormData(e.target), body = { mode: f.get('mode'), url: f.get('url'), threshold: Number(f.get('threshold')) };
+    if (f.get('apiKey')) body.apiKey = f.get('apiKey');
+    const r = await fetch('/api/local/ai/vorstufe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.error || 'Speichern hat nicht geklappt.'); } else load();
+  });
+  const before = navigate; navigate = p => { before(p); box.classList.toggle('hide', p !== 'ki'); if (p === 'ki') load(); };
+  if (typeof page !== 'undefined') { box.classList.toggle('hide', page !== 'ki'); if (page === 'ki') load(); }
+  window.addEventListener('klarbuch:ask-answered', load);
 })();
