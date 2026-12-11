@@ -11,13 +11,16 @@ const mailWithPdf=(subject,label,file='Rechnung.pdf')=>Buffer.from([
  'Content-Type: multipart/mixed; boundary="AAA"','','--AAA','Content-Type: multipart/alternative; boundary="BBB"','','--BBB','Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: quoted-printable','','Danke f=C3=BCr Ihren Einkauf','--BBB--','',
  '--AAA','Content-Type: application/pdf','Content-Disposition: attachment; filename*=UTF-8\'\''+encodeURIComponent(file),'Content-Transfer-Encoding: base64','',b64(pdfBytes(label)),'--AAA--',''].join('\r\n'));
 const htmlOnly=Buffer.from(['From: Hostinger <billing@hostinger.com>','Subject: Your invoice H-1','Content-Type: text/html; charset=utf-8','','<html><head><style>x{}</style></head><body><h1>Invoice</h1><p>Total '+'EUR 14.27 '.repeat(30)+'</p><script>alert(1)</script></body></html>'].join('\r\n'));
-let answer;const extractorFactory=()=>async()=>({result:answer,model:'claude-haiku-5-5',usage:{}});
+let answer,haikuAnswer={is_receipt:true,reason:''},haikuCalls=0;const extractorFactory=()=>async()=>({result:answer,model:'claude-haiku-5-5',usage:{}});
 // Nachgebautes Gmail: liefert die Mails im Postfach, merkt sich, was abgefragt wurde.
-let inbox=[],asked=[],loginOk=true;
-const imapFactory=()=>({async open(){},async login(){if(!loginOk)throw Object.assign(Error('Invalid credentials'),{imap:'NO [AUTHENTICATIONFAILED] Invalid credentials'});},async select(){return {uidValidity:7};},async search(from){asked.push(from);return inbox.map((_,i)=>i+1).filter(u=>u>=from);},async fetch(uid){return inbox[uid-1];},async close(){}});
-const renderPdf=async html=>{assert.ok(!/<script/i.test(html),'keine Skripte im Mail-PDF');return pdfBytes('html');};
+let inbox=[],asked=[],loginOk=true,postbox=[],boxAsked=[],fetchedFull=[];
+// Label „Klarbuch“ = inbox, Posteingang (INBOX) = postbox. Kopfzeilen und ganze Mails werden getrennt gezählt.
+const imapFactory=()=>{let cur='Klarbuch';const box=()=>cur==='INBOX'?postbox:inbox;return {async open(){},async login(){if(!loginOk)throw Object.assign(Error('Invalid credentials'),{imap:'NO [AUTHENTICATIONFAILED] Invalid credentials'});},async select(f){cur=f;return {uidValidity:7};},
+ async search(from){(cur==='INBOX'?boxAsked:asked).push(from);return box().map((_,i)=>i+1).filter(u=>u>=from);},async searchSince(day){boxAsked.push('seit '+day);return postbox.map((m,i)=>({u:i+1,d:m.day||'2026-12-05'})).filter(x=>x.d>=day).map(x=>x.u);},
+ async fetch(uid){if(cur==='INBOX')fetchedFull.push(uid);const m=box()[uid-1];return m?.raw||m;},async fetchHeader(uid){const m=box()[uid-1],raw=Buffer.from(m?.raw||m),i=raw.indexOf('\r\n\r\n');return raw.subarray(0,i+4);},async close(){}};};
+const renderPdf=async html=>{assert.ok(!/<script/i.test(html),'keine Skripte im Mail-PDF');return pdfBytes('html-'+html.length);};
 const receiptVault=mem(),mailVault=mem();await receiptVault.set('anthropic','sk-ant-test');
-const services=createServices({root,store,worker,origin,environment:{id:'test',testing:true},archiveRoot:path.join(temp,'archive'),driveRoot:null,paymentLinkOptions:{cliEnabled:false},financeOptions:{apiKey:async()=>null},receiptAiOptions:{vault:receiptVault,extractorFactory},mailOptions:{vault:mailVault,imapFactory,renderPdf},assistOptions:{clientFactory:()=>async()=>({data:{is_receipt:true,reason:''},usage:{}})}});
+const services=createServices({root,store,worker,origin,environment:{id:'test',testing:true},archiveRoot:path.join(temp,'archive'),driveRoot:null,paymentLinkOptions:{cliEnabled:false},financeOptions:{apiKey:async()=>null},receiptAiOptions:{vault:receiptVault,extractorFactory},mailOptions:{vault:mailVault,imapFactory,renderPdf},assistOptions:{clientFactory:()=>async()=>{haikuCalls++;return {data:haikuAnswer,usage:{}};}}});
 services.structure(berlinDate().slice(0,4));
 const req=(url,body,o=origin)=>new Request(origin+url,{method:body===undefined?'GET':'POST',headers:{...(o?{Origin:o}:{}),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
 const call=async(url,body)=>{const r=await services.route(req(url,body));const v=await r.json();if(r.status!==200)throw Error(v.error);return v;};
@@ -76,6 +79,44 @@ try{
  assert.equal(db.prepare("SELECT COUNT(*) n FROM entries WHERE description LIKE 'Lastschrift%' AND file_key IS NOT NULL").get().n,0);
  assert.ok(db.prepare("SELECT 1 FROM ai_notes WHERE kind='frage' AND title LIKE 'Welche Buchung%'").get());
 
+ // Ganzer Posteingang (ohne Label): billiger Filter, dann Haiku, Label-Mails nicht doppelt, nicht rückwirkend
+ const plainMail=(from,subject,id,{html=false,unsub=false,body='Hallo'}={})=>Buffer.from(['From: '+from,'Subject: '+subject,'Message-ID: <'+id+'>',...(unsub?['List-Unsubscribe: <mailto:x@y>']:[]),'Content-Type: '+(html?'text/html':'text/plain')+'; charset=utf-8','',html?'<p>'+body+' '+'Betrag 27,98 EUR '.repeat(20)+'</p>':body+' '+'x'.repeat(300)].join('\r\n'));
+ const withPdf=(from,subject,id,file)=>Buffer.from(mailWithPdf(subject,id,file).toString('latin1').replace(/^From: .*$/m,'From: '+from).replace(/^Message-ID: .*$/m,'Message-ID: <'+id+'>'),'latin1');
+ postbox=[
+  {raw:plainMail('Alt <alt@example.org>','Rechnung Oktober','alt1'),day:'2026-11-20'},                                                     // vor dem Startdatum: nicht rückwirkend
+  {raw:plainMail('Shop <news@shop.de>','20 % Rabatt auf deine nächste Bestellung','n1',{html:true,unsub:true}),day:'2026-12-02'},          // Newsletter: nicht laden
+  {raw:plainMail('Vodafone <info@vodafone.example>','Deine Kabel-Rechnung vom 07.12.2026 steht im Internet bereit','v1',{html:true,unsub:true}),day:'2026-12-08'}, // Beleg ohne Anhang → Haiku
+  {raw:withPdf('Kollege <k@example.org>','Unterlagen','scan1','Rechnung_4711.pdf'),day:'2026-12-09'},                                     // Anhang mit Rechnungsnamen
+  {raw:plainMail('Ich <rechnung@meinefirma.example>','Anzahlungsrechnung RE-1','own1'),day:'2026-12-09'},                                // eigene Ausgangsrechnung: ignorieren
+  {raw:plainMail('Oma <oma@example.org>','Hallo','p1'),day:'2026-12-10'},                                                                 // privat: nicht laden
+  {raw:withPdf('Kollege <k@example.org>','Fotos','fotos1','Urlaub.pdf'),day:'2026-12-10'},                                              // Anhang ohne Belegnamen: laden, aber kein Beleg
+  {raw:mailWithPdf('Ihre Adobe-Rechnung','adobe'),day:'2026-12-10'}                                                                       // schon übers Label eingelesen (gleiche Message-ID)
+ ];
+ st=await call('/api/local/mail-receipts/settings',{inbox:true,ignoreFrom:['@meinefirma.example']});assert.equal(st.inbox,true);assert.deepEqual(st.ignoreFrom,['@meinefirma.example']);
+ const draftsBefore=db.prepare('SELECT COUNT(*) n FROM receipt_drafts').get().n;
+ answer={...adobe,vendor:'Vodafone',invoice_number:'K-1',gross_total:27.98,invoice_date:'2026-12-07',description:'Kabel'};haikuCalls=0;fetchedFull=[];boxAsked=[];
+ await call('/api/local/mail-receipts/run',{});await new Promise(r=>setTimeout(r,30));await settle();
+ st=await call('/api/local/mail-receipts');const ir=st.inboxResult;
+ assert.deepEqual(boxAsked,['seit 2026-12-01'],'erster Lauf: ab Startdatum, nicht der ganze Posteingang');
+ assert.deepEqual(fetchedFull.sort(),[3,4,7],'nur Vodafone, Scan mit Rechnungsnamen und die Mail mit Anhang ganz geladen');
+ assert.equal(ir.cheapSkipped,3,'Newsletter, eigene Rechnung, private Mail ohne KI aussortiert');assert.equal(ir.known,1,'Label-Mail nicht doppelt');
+ assert.equal(haikuCalls,1,'nur die Mail ohne Beleg-Anhang geht an Haiku');assert.equal(ir.imported,2);assert.equal(ir.notReceipt,1);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM receipt_drafts').get().n,draftsBefore+2);
+ assert.ok(db.prepare("SELECT 1 FROM receipt_drafts WHERE json_extract(origin,'$.via')='posteingang' AND json_extract(origin,'$.messageId')='<v1>'").get());
+ // Zweiter Lauf: nur Neues; Haiku sagt „kein Beleg“ → nichts eingelesen
+ postbox.push({raw:plainMail('Paket <p@versand.example>','Deine Bestellung ist unterwegs','ship1',{html:true}),day:'2026-12-11'});haikuAnswer={is_receipt:false,reason:'Versandinfo'};boxAsked=[];fetchedFull=[];
+ await call('/api/local/mail-receipts/run',{});await new Promise(r=>setTimeout(r,30));await settle();
+ st=await call('/api/local/mail-receipts');assert.deepEqual(boxAsked,[postbox.length]);assert.deepEqual(fetchedFull,[postbox.length]);assert.equal(st.inboxResult.aiSkipped,1);assert.equal(db.prepare('SELECT COUNT(*) n FROM receipt_drafts').get().n,draftsBefore+2);
+ haikuAnswer={is_receipt:true,reason:''};
+ // Haiku-Tageslimit erreicht: Mail bleibt liegen (Stand rückt nicht vor) und kommt beim nächsten Mal dran
+ const assist=services.assist||null;
+ if(assist?.usage){Object.assign(assist.usage,{day:berlinDate(),calls:300});
+  postbox.push({raw:plainMail('Shop <s@shop.example>','Zahlungsbestätigung','pay1',{html:true}),day:'2026-12-11'});boxAsked=[];
+  await call('/api/local/mail-receipts/run',{});await new Promise(r=>setTimeout(r,30));
+  st=await call('/api/local/mail-receipts');assert.equal(st.inboxResult.postponed,true);
+  Object.assign(assist.usage,{calls:0});boxAsked=[];await call('/api/local/mail-receipts/run',{});await new Promise(r=>setTimeout(r,30));await settle();
+  assert.deepEqual(boxAsked,[postbox.length],'die liegengebliebene Mail wird erneut angesehen');assert.ok(db.prepare("SELECT 1 FROM receipt_drafts WHERE json_extract(origin,'$.messageId')='<pay1>'").get());
+ } else throw Error('services.assist fehlt');
  // Falsches App-Passwort: verständlicher Fehler
  loginOk=false;await call('/api/local/mail-receipts/run',{});await new Promise(r=>setTimeout(r,30));
  st=await call('/api/local/mail-receipts');assert.match(st.lastError,/App-Passwort/);

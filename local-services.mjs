@@ -362,7 +362,7 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     // Schneller Vertrags-Check (20 s) und Viertelstunden-Aufgaben. Bank und Mail haben eigene Zeitpläne (start()).
     contractQuick:contracts.quick,periodic:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();
       if(lastReconcileKey!==dbKey()||status.archiveError||verifiedDay!==berlinDate()){await reconcile();lastReconcileKey=dbKey();}else await retryDrivePdfs();},
-    start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,receiptAi,ask,
+    start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,assist,receiptAi,ask,
     // Beim Öffnen der App: Mails und Bank einmal frisch ansehen (jeweils mit Mindestabstand, siehe dort).
     refresh:()=>({mail:mailReceipts.refresh()?'gestartet':'frisch oder aus',bank:bank.refresh()}),getStatus:()=>status,needsBackup(){return status.lastBackup?.revision!==revision();},saveError(e){status.backupError=e.message;save();}};
 }

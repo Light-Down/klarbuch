@@ -1,4 +1,6 @@
-// Belege per E-Mail: Klarbuch holt Rechnungen aus einem Gmail-Label (IMAP, App-Passwort) ab.
+// Belege per E-Mail: Klarbuch holt Rechnungen aus einem Gmail-Label (IMAP, App-Passwort) ab. Auf Wunsch
+// sieht es zusätzlich den ganzen Posteingang durch: erst ein billiger Filter ohne KI (Betreff, Absender,
+// Anhangnamen), dann wie beim Label der Haiku-Vorfilter für Mails ohne Beleg-Anhang.
 // Jede Rechnung geht durch das normale KI-Einlesen. Passt sie eindeutig zu einer Buchung ohne Beleg
 // (meist aus dem Bankabgleich), hängt Klarbuch die Datei dort an. Sonst bleibt sie als Entwurf unter
 // Belege → Einlesen liegen. E-Mails werden nur gelesen, nie verändert oder gelöscht (BODY.PEEK).
@@ -8,7 +10,7 @@ import { json, fail } from './common.mjs';
 import { secretVault, settingsStore } from './local-secrets.mjs';
 import { runtimeState, splitSettings } from './local-runtime.mjs';
 
-const MAX_BYTES = 10 * 1024 * 1024, MAX_PER_RUN = 25, EVERY = 6 * 60 * 60 * 1000, OPEN_GAP = 5 * 60 * 1000; // von allein alle 6 Stunden; beim Öffnen der App frühestens 5 Minuten nach dem letzten Abruf
+const MAX_BYTES = 10 * 1024 * 1024, MAX_PER_RUN = 25, MAX_INBOX_PER_RUN = 150, INBOX_SINCE = '2026-12-01', EVERY = 6 * 60 * 60 * 1000, OPEN_GAP = 5 * 60 * 1000; // von allein alle 6 Stunden; beim Öffnen der App frühestens 5 Minuten nach dem letzten Abruf
 
 // ---------- IMAP (nur das Nötigste: LOGIN, SELECT, UID SEARCH, UID FETCH BODY.PEEK[]) ----------
 export function imapClient({ host, port = 993, connect = () => tls.connect({ host, port, servername: host }), timeout = 60000 }) {
@@ -52,6 +54,10 @@ export function imapClient({ host, port = 993, connect = () => tls.connect({ hos
     async select(folder) { if (!/^[\x20-\x7e]+$/.test(folder)) fail('Der Label-Name darf nur einfache Zeichen enthalten (keine Umlaute).'); const lines = await cmd('SELECT ' + quote(folder)); const v = lines.map(l => l.text.match(/UIDVALIDITY (\d+)/i)).find(Boolean); return { uidValidity: v ? Number(v[1]) : 0 }; },
     async search(fromUid) { const lines = await cmd('UID SEARCH UID ' + fromUid + ':*'); return lines.flatMap(l => /^\* SEARCH/i.test(l.text) ? l.text.replace(/^\* SEARCH\s*/i, '').split(/\s+/).filter(Boolean).map(Number) : []).filter(n => n >= fromUid).sort((a, b) => a - b); },
     async fetch(uid) { const lines = await cmd('UID FETCH ' + uid + ' (BODY.PEEK[])'); const l = lines.find(x => x.literals.length); return l ? l.literals[0] : null; },
+    // Nur die Kopfzeilen (für den billigen Vorfilter im Posteingang).
+    async fetchHeader(uid) { const lines = await cmd('UID FETCH ' + uid + ' (BODY.PEEK[HEADER])'); const l = lines.find(x => x.literals.length); return l ? l.literals[0] : null; },
+    // Alle UIDs ab einem Tag (Startpunkt beim ersten Durchsuchen des Posteingangs, nicht rückwirkend alles).
+    async searchSince(isoDay) { const [y, m, d] = isoDay.split('-').map(Number); const lines = await cmd('UID SEARCH SINCE ' + d + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1] + '-' + y); return lines.flatMap(l => /^\* SEARCH/i.test(l.text) ? l.text.replace(/^\* SEARCH\s*/i, '').split(/\s+/).filter(Boolean).map(Number) : []).sort((a, b) => a - b); },
     async close() { try { await cmd('LOGOUT'); } catch {} sock?.destroy(); }
   };
 }
@@ -82,7 +88,7 @@ export function parseMail(raw, depth = 0) {
   const buf = Buffer.from(raw), sep = buf.indexOf('\r\n\r\n') >= 0 ? buf.indexOf('\r\n\r\n') : buf.indexOf('\n\n'), gap = buf[sep] === 13 ? 4 : 2;
   const h = headers(sep < 0 ? buf.toString('latin1') : buf.subarray(0, sep).toString('latin1')), content = sep < 0 ? Buffer.alloc(0) : buf.subarray(sep + gap);
   const type = (h['content-type'] || 'text/plain').split(';')[0].trim().toLowerCase();
-  const mail = { subject: decodeWords(h.subject), from: decodeWords(h.from), date: h.date || '', messageId: h['message-id'] || '', parts: [] };
+  const mail = { subject: decodeWords(h.subject), from: decodeWords(h.from), date: h.date || '', messageId: h['message-id'] || '', listUnsubscribe: !!h['list-unsubscribe'], contentType: type, parts: [] };
   if (type.startsWith('multipart/') && depth < 8) {
     const b = param(h['content-type'], 'boundary'); if (!b) return mail;
     const marker = Buffer.from('--' + b); let i = content.indexOf(marker);
@@ -122,13 +128,73 @@ export function receiptFiles(mail) {
   return [{ name: (mail.subject || 'E-Mail-Beleg').replace(/[^\p{L}\p{N} ._-]/gu, '_').slice(0, 80) + '.pdf', type: 'text/html', html: '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:24px">' + head + inner + '</body></html>' }];
 }
 
+// ---------- Billiger Vorfilter für den Posteingang (ohne KI) ----------
+// Starke Begriffe: fast immer ein Beleg. Schwache Begriffe (Bestellung, Zahlung …) nur, wenn die Mail kein
+// Newsletter ist (kein List-Unsubscribe) oder einen Anhang hat.
+const STRONG = /rechnung|invoice|receipt|quittung|kassenbon|kaufbeleg|\bbeleg|abrechnung|lastschrift|abbuchung|im internet bereit|zahlungsbest[aä]tigung|zahlungseingang|payment (?:confirmation|received|has been received)|faktura|factura/i;
+const WEAK = /bestellung|\border\b|zahlung|payment|purchase|kauf\b/i;
+const hasAttachments = head => /^multipart\/(mixed|related|report)/.test(head.contentType || '');
+// Kopfzeilen → 'skip' (gar nicht laden) oder 'fetch' (ganz laden und Anhänge ansehen).
+export function inboxHeaderCheck(head, ignoreFrom = []) {
+  const from = String(head.from || '').toLowerCase();
+  if (ignoreFrom.some(x => x && from.includes(String(x).toLowerCase()))) return 'skip';
+  const words = head.subject + ' ' + head.from;
+  if (STRONG.test(words)) return 'fetch';
+  if (WEAK.test(words) && (!head.listUnsubscribe || hasAttachments(head))) return 'fetch';
+  return hasAttachments(head) ? 'fetch' : 'skip';
+}
+// Nach dem Laden: Betreff/Absender mit Rechnungsbegriff oder ein Anhang, dessen Name nach Beleg klingt.
+export function inboxMailCheck(mail, files) {
+  const words = mail.subject + ' ' + mail.from;
+  if (STRONG.test(words) || (WEAK.test(words) && (!mail.listUnsubscribe || files.some(f => !f.html)))) return true;
+  return files.some(f => !f.html && (STRONG.test(f.name) || WEAK.test(f.name) || /^(re|rg|inv)[-_ ]?\d/i.test(f.name)));
+}
+
 export function createMailReceipts({ store, receiptAi, renderPdf, workDir, vault = secretVault(store.dataRoot, 'mail-receipts'), imapFactory = imapClient, environment = { testing: false }, prefilter = null, observe = null }) {
   const settings = settingsStore(store), KEY = 'mail-receipts/config';
   // lastRun/lastError/lastResult sind Laufzeit-Zustand (Datei), damit ein Abruf ohne neue Mails keine Sicherung auslöst.
-  const state = splitSettings({ settings, key: KEY, runtime: runtimeState(store.dataRoot, 'mail-receipts'), volatile: ['lastRun', 'lastError', 'lastResult'] });
-  const config = () => ({ host: 'imap.gmail.com', folder: 'Klarbuch', user: '', enabled: false, lastUid: 0, uidValidity: 0, ...state.read() });
+  const state = splitSettings({ settings, key: KEY, runtime: runtimeState(store.dataRoot, 'mail-receipts'), volatile: ['lastRun', 'lastError', 'lastResult', 'inboxResult', 'inboxUid', 'inboxValidity'] });
+  // Posteingang-Stand (inboxUid) ändert sich bei fast jedem Abruf und steht deshalb in der Laufzeit-Datei, nicht in der DB.
+  // Doppelt eingelesen wird trotzdem nichts: Mails, deren Message-ID schon bei einem Entwurf steht, werden übersprungen.
+  const knownIds = () => { try { return new Set(store.sqlite.prepare("SELECT json_extract(origin,'$.messageId') id FROM receipt_drafts WHERE origin IS NOT NULL").all().map(r => r.id).filter(Boolean)); } catch { return new Set(); } };
+  const config = () => ({ host: 'imap.gmail.com', folder: 'Klarbuch', user: '', enabled: false, lastUid: 0, uidValidity: 0, inbox: false, inboxUid: 0, inboxValidity: 0, ignoreFrom: [], ...state.read() });
   const save = state.save;
   let running = null;
+  // Posteingang durchsehen: Kopfzeilen → billiger Filter → ganze Mail → (ohne Beleg-Anhang) Haiku → Einlesen.
+  // Ist das Haiku-Tageslimit erreicht, bleibt die Mail liegen und kommt beim nächsten Abruf (nächster Tag) dran.
+  async function scanInbox(client, c, reason) {
+    const r = { checked: 0, cheapSkipped: 0, known: 0, fetched: 0, notReceipt: 0, haiku: 0, aiSkipped: 0, imported: 0, postponed: false, reason, skippedList: [] };
+    const { uidValidity } = await client.select('INBOX');
+    let from = c.inboxValidity === uidValidity ? c.inboxUid : 0;
+    const uids = from ? await client.search(from + 1) : await client.searchSince(c.inboxSince || INBOX_SINCE);
+    const known = knownIds();
+    for (const u of uids.slice(0, MAX_INBOX_PER_RUN)) {
+      const rawHead = await client.fetchHeader(u); r.checked++;
+      const head = rawHead ? parseMail(rawHead) : null;
+      if (!head || (head.messageId && known.has(head.messageId))) { if (head) r.known++; save({ inboxUid: u, inboxValidity: uidValidity }); continue; }
+      if (inboxHeaderCheck(head, c.ignoreFrom || []) === 'skip') { r.cheapSkipped++; save({ inboxUid: u, inboxValidity: uidValidity }); continue; }
+      const raw = await client.fetch(u); r.fetched++;
+      const mail = raw ? parseMail(raw) : null;
+      const files = mail ? receiptFiles(mail) : [];
+      if (!mail || !files.length || !inboxMailCheck(mail, files)) { r.notReceipt++; save({ inboxUid: u, inboxValidity: uidValidity }); continue; }
+      if (observe) Promise.resolve().then(() => observe(mail)).catch(() => {});
+      if (prefilter && files.every(f => f.html)) {
+        const v = await prefilter(mail).catch(() => ({ receipt: true }));
+        if (v.later) { r.postponed = true; break; }
+        r.haiku++;
+        if (!v.receipt) { r.aiSkipped++; if (r.skippedList.length < 10) r.skippedList.push({ from: mail.from.slice(0, 120), subject: mail.subject.slice(0, 160), reason: v.reason || '' }); save({ inboxUid: u, inboxValidity: uidValidity }); continue; }
+      }
+      for (const f of files) {
+        const file = f.html ? { name: f.name, type: 'application/pdf', bytes: await renderPdf(f.html, workDir) } : f;
+        if (receiptAi.ingest({ bytes: file.bytes, name: file.name, type: file.type, origin: { kind: 'mail', via: 'posteingang', from: mail.from.slice(0, 160), subject: mail.subject.slice(0, 200), date: mail.date.slice(0, 60), messageId: mail.messageId.slice(0, 200) } })) r.imported++;
+      }
+      if (mail.messageId) known.add(mail.messageId);
+      save({ inboxUid: u, inboxValidity: uidValidity });
+    }
+    if (!uids.length && !from) save({ inboxValidity: uidValidity });
+    if (!r.skippedList.length) delete r.skippedList;
+    return r;
+  }
   async function run(reason = 'automatisch') {
     if (running) return running;
     running = (async () => {
@@ -150,7 +216,7 @@ export function createMailReceipts({ store, receiptAi, renderPdf, workDir, vault
           // Mails ohne Beleg-Anhang (nur Text) erst kurz von Haiku prüfen lassen: Werbung und Versandinfos nicht einlesen.
           if (prefilter && files.length && files.every(f => f.html)) {
             const v = await prefilter(mail).catch(() => ({ receipt: true }));
-            if (!v.receipt) { skipped.push({ from: mail.from.slice(0, 120), subject: mail.subject.slice(0, 160), reason: v.reason || '' }); save({ lastUid: uid, uidValidity }); continue; }
+            if (!v.later && !v.receipt) { skipped.push({ from: mail.from.slice(0, 120), subject: mail.subject.slice(0, 160), reason: v.reason || '' }); save({ lastUid: uid, uidValidity }); continue; }
           }
           for (const f of files) {
             const file = f.html ? { name: f.name, type: 'application/pdf', bytes: await renderPdf(f.html, workDir) } : f;
@@ -158,8 +224,9 @@ export function createMailReceipts({ store, receiptAi, renderPdf, workDir, vault
           }
           save({ lastUid: uid, uidValidity });
         }
-        save({ lastUid: uid, uidValidity, lastRun: new Date().toISOString(), lastError: null, lastResult: { mails, imported, reason, ...(skipped.length ? { skipped: skipped.length, skippedList: skipped.slice(0, 10) } : {}) } });
-        return { mails, imported, ...(skipped.length ? { skipped: skipped.length } : {}) };
+        const inboxResult = c.inbox ? await scanInbox(client, c, reason) : null;
+        save({ lastUid: uid, uidValidity, lastRun: new Date().toISOString(), lastError: null, lastResult: { mails, imported, reason, ...(skipped.length ? { skipped: skipped.length, skippedList: skipped.slice(0, 10) } : {}) }, ...(inboxResult ? { inboxResult } : {}) });
+        return { mails, imported, ...(skipped.length ? { skipped: skipped.length } : {}), ...(inboxResult ? { inbox: inboxResult } : {}) };
       } catch (e) {
         const msg = /AUTHENTICATIONFAILED|Invalid credentials|LOGIN/i.test(e.imap || e.message) ? 'Gmail hat die Anmeldung abgelehnt. Bitte App-Passwort und Adresse prüfen.' : /NONEXISTENT|Unknown Mailbox|doesn.t exist/i.test(e.imap || e.message) ? 'Das Label „' + c.folder + '“ gibt es in Gmail noch nicht.' : e.message;
         save({ lastRun: new Date().toISOString(), lastError: msg }); return { error: msg };
@@ -170,7 +237,7 @@ export function createMailReceipts({ store, receiptAi, renderPdf, workDir, vault
   const due = () => { const c = config(); return c.enabled && (!c.lastRun || Date.now() - Date.parse(c.lastRun) > EVERY); };
   async function status() {
     const c = config();
-    return { user: c.user, folder: c.folder, enabled: c.enabled, passwordStored: !!(await vault.get('app-password')), lastRun: c.lastRun || null, lastError: c.lastError || null, lastResult: c.lastResult || null, running: !!running, everyMinutes: EVERY / 60000 };
+    return { user: c.user, folder: c.folder, enabled: c.enabled, passwordStored: !!(await vault.get('app-password')), lastRun: c.lastRun || null, lastError: c.lastError || null, lastResult: c.lastResult || null, inbox: !!c.inbox, ignoreFrom: c.ignoreFrom || [], inboxResult: c.inboxResult || null, running: !!running, everyMinutes: EVERY / 60000 };
   }
   async function route(request) {
     const u = new URL(request.url), p = u.pathname, m = request.method;
@@ -182,8 +249,10 @@ export function createMailReceipts({ store, receiptAi, renderPdf, workDir, vault
       if (b.user !== undefined) { const s = String(b.user).trim().toLowerCase(); if (s && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) fail('Bitte eine gültige E-Mail-Adresse eintragen.'); if (s !== config().user) Object.assign(patch, { user: s, lastUid: 0, uidValidity: 0 }); }
       if (b.folder !== undefined) { const s = String(b.folder).trim(); if (!s || !/^[\x20-\x7e]{1,80}$/.test(s)) fail('Bitte einen Label-Namen ohne Umlaute eintragen.'); if (s !== config().folder) Object.assign(patch, { folder: s, lastUid: 0, uidValidity: 0 }); }
       if (b.enabled !== undefined) patch.enabled = b.enabled === true;
+      if (b.inbox !== undefined) patch.inbox = b.inbox === true;
+      if (b.ignoreFrom !== undefined) { if (!Array.isArray(b.ignoreFrom)) fail('Bitte eine Liste von Absendern angeben.'); patch.ignoreFrom = b.ignoreFrom.map(x => String(x).trim().toLowerCase()).filter(x => /^[\x21-\x7e]{3,80}$/.test(x)).slice(0, 30); }
       if (b.password !== undefined) { const s = String(b.password).replace(/\s+/g, ''); if (!/^[a-z]{16}$/i.test(s)) fail('Ein Google-App-Passwort hat 16 Buchstaben.'); await vault.set('app-password', s); patch.lastError = null; }
-      save(patch); settings.audit('settings', 'mail-receipts', 'update', { user: config().user, folder: config().folder, enabled: config().enabled, passwordChanged: b.password !== undefined });
+      save(patch); settings.audit('settings', 'mail-receipts', 'update', { user: config().user, folder: config().folder, enabled: config().enabled, inbox: config().inbox, ignoreFrom: config().ignoreFrom, passwordChanged: b.password !== undefined });
       return json(await status());
     }
     if (p === '/api/local/mail-receipts/run') { run('von Hand'); return json({ ok: true }); }

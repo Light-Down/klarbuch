@@ -130,11 +130,13 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
 
   // ---- 2. Mail-Vorfilter (nur für Mails ohne Beleg-Anhang) ----
   async function mailPrefilter(mail) {
+    // Tageslimit erreicht: nicht raten, sondern später noch einmal (der Posteingang wartet dann bis morgen).
+    { const d = today(); if (usage.day === d && usage.calls >= DAILY_LIMIT) return { later: true }; }
     const plain = mail.parts.find(p => p.type === 'text/plain' && p.disposition !== 'attachment'), html = mail.parts.find(p => p.type === 'text/html' && p.disposition !== 'attachment');
     const decode = p => { try { return new TextDecoder(String(p.charset || 'utf-8').toLowerCase().replace(/^(us-)?ascii$/, 'utf-8')).decode(p.data); } catch { return Buffer.from(p.data).toString('latin1'); } };
     const body = plain ? decode(plain) : html ? decode(html).replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ') : '';
     let out; try {
-      out = await ai({ system: ABOUT + ' Mark leitet E-Mails in ein Gmail-Label, aus dem Klarbuch Belege einliest. Entscheide, ob diese E-Mail selbst ein Beleg ist: Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung. Kein Beleg: Newsletter, Werbung, Versand- oder Lieferinfo ohne Betrag, Terminbestätigung, Passwort- oder Sicherheitsmail, persönliche Nachricht. Im Zweifel is_receipt=true.', payload: { von: clip(mail.from, 160), betreff: clip(mail.subject, 200), text: body.replace(/\s+/g, ' ').trim().slice(0, 2500) }, schema: MAIL_SCHEMA, maxTokens: 150 });
+      out = await ai({ system: ABOUT + ' Klarbuch liest Belege aus E-Mails (aus einem Gmail-Label oder dem Posteingang). Entscheide, ob diese E-Mail selbst ein Beleg ist: Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung. Kein Beleg: Newsletter, Werbung, Versand- oder Lieferinfo ohne Betrag, Terminbestätigung, Passwort- oder Sicherheitsmail, persönliche Nachricht. Im Zweifel is_receipt=true.', payload: { von: clip(mail.from, 160), betreff: clip(mail.subject, 200), text: body.replace(/\s+/g, ' ').trim().slice(0, 2500) }, schema: MAIL_SCHEMA, maxTokens: 150 });
     } catch (e) { console.error('Mail-Vorfilter:', e?.status || '', e?.message || e); return { receipt: true }; }
     if (!out || out.is_receipt !== false) return { receipt: true };
     return { receipt: false, reason: clip(out.reason, 120) || 'Kein Beleg' };
