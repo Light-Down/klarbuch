@@ -54,7 +54,13 @@ try {
   assert.deepEqual(Object.keys(findEntryForDraft(d, [{ ...booked, file_key: 'k', file_name: 'Invoice-9BF0758D-20415932.pdf' }])), ['entry', 'same'], 'gleiche Nummer: derselbe Kauf');
   assert.equal(findEntryForDraft(d, [{ ...booked, file_key: 'k', file_name: 'anders.pdf' }]).taken, true, 'Buchung mit anderem Beleg: nicht selbst entscheiden');
   const tx = { id: 't1', status: 'open', date: '2026-12-11', amount: -8756, party: 'PayPal Europe S.a.r.l. et Cie S.C.A', text: bankText };
-  assert.equal(findBankForDraft(d, [tx]).id, 't1'); assert.equal(findBankForDraft(d, [{ ...tx, amount: -8755 }]), null); assert.equal(findBankForDraft(d, [{ ...tx, date: '2026-12-25' }]), null); assert.equal(findBankForDraft(d, [{ ...tx, text: 'Ihr Einkauf bei Hostinger' }]), null);
+  assert.equal(findBankForDraft(d, [tx]).id, 't1'); assert.equal(findBankForDraft(d, [{ ...tx, amount: -8755 }]), null); assert.equal(findBankForDraft(d, [{ ...tx, date: '2027-01-02' }]), null, 'mehr als 21 Tage nach dem Beleg');
+  // Lastschrift kommt erst 12 Tage nach dem Rechnungsdatum (so bucht z. B. ein Kabelanbieter ab): trotzdem verbunden.
+  const vd = { type: 'expense', gross: 2798, date: '2026-12-07', vendor: 'Vodafone West GmbH', invoiceNumber: '00999888777' };
+  const vtx = { id: 'v1', status: 'open', date: '2026-12-19', amount: -2798, party: 'Vodafone West GmbH', text: 'VODAFONE WEST GMBH KDNR.1 RGN 00999888777 SEPA-BASISLASTSCHRIFT' };
+  assert.equal(findBankForDraft(vd, [vtx]).id, 'v1', 'Abbuchung 12 Tage nach dem Beleg');
+  assert.equal(findBankForDraft(vd, [{ ...vtx, date: '2026-12-28' }]).id, 'v1', 'Abbuchung 21 Tage nach dem Beleg');
+  assert.equal(findEntryForDraft(vd, [{ id: 've', type: 'expense', date: '2026-12-19', amount: 560, description: 'Vodafone Mobilfunk/Internet', note: '27,98 €, davon 20 % geschäftlich', file_key: null }]).entry.id, 've', 'Buchung vom Abbuchungstag bekommt den Beleg'); assert.equal(findBankForDraft(d, [{ ...tx, text: 'Ihr Einkauf bei Hostinger' }]), null);
   assert.equal(findEntryForTx(tx, [booked]).entry.id, 'e1'); assert.equal(findEntryForTx(tx, [booked], new Set(['e1'])), null, 'schon verbundene Buchung');
   assert.equal(findEntryForTx(tx, [booked, { ...booked, id: 'e2', amount: 8756, note: '' }]).double, true, 'zwei Buchungen, eine Abbuchung');
   assert.equal(findEntryForTx(tx, [booked, { ...booked, id: 'e2', amount: 8756, note: '' }], new Set(), [tx, { ...tx, id: 't2' }]).entry.id, 'e1', 'zwei Buchungen, zwei Abbuchungen: zwei Käufe');
@@ -139,9 +145,9 @@ try {
   assert.equal(t6.s.note, undefined, 'die KI-Notiz bestand nur aus dem Datumshinweis'); assert.ok(!openQuestions().some(n => n.tx_id === t6.id));
 
   // ---- F: Beleg bleibt tagelang ohne Abbuchung → genau eine Frage ----
-  const lone = await ingest('allein', 'Allein.pdf', receipt({ vendor: 'Kamera Express', invoice_number: 'KE-778899', invoice_date: day(14), gross_total: 49.9, description: 'Kamera-Zubehör' }));
+  const lone = await ingest('allein', 'Allein.pdf', receipt({ vendor: 'Kamera Express', invoice_number: 'KE-778899', invoice_date: day(25), gross_total: 49.9, description: 'Kamera-Zubehör' }));
   assert.ok(!openQuestions().some(n => /Kamera Express/.test(n.title)), 'frisch eingegangen: noch keine Frage');
-  db.prepare('UPDATE receipt_drafts SET created=? WHERE id=?').run(new Date(Date.now() - 12 * 864e5).toISOString(), lone);
+  db.prepare('UPDATE receipt_drafts SET created=? WHERE id=?').run(new Date(Date.now() - 23 * 864e5).toISOString(), lone);
   await services.matcher.run(); await services.matcher.run();
   assert.equal(openQuestions().filter(n => /Beleg ohne Abbuchung: Kamera Express/.test(n.title)).length, 1);
 

@@ -16,6 +16,8 @@ import { vendorWords, bookingFor, missingFor, fxCandidates } from './local-recei
 import { berlinDate } from './local-storage.mjs';
 
 const DAY = 864e5;
+// So lange darf eine Abbuchung nach dem Rechnungsdatum kommen (Vodafone bucht z. B. erst nach ~12 Tagen ab).
+export const MATCH_DAYS = 21;
 const day = d => Date.parse(d + 'T12:00:00Z');
 const de = d => String(d || '').split('-').reverse().join('.');
 const euro = c => (Math.abs(c) / 100).toFixed(2).replace('.', ',') + ' €';
@@ -67,7 +69,7 @@ const entryRefs = e => refsOf(e.note, e.description, e.file_name);
 //    bis 12 Tage nach dem Belegdatum; eine gemeinsame Nummer schlägt alles andere.)
 export function findEntryForDraft(d, entries, meta = {}) {
   if (d.type !== 'expense' || !(d.gross > 0) || !d.date) return null;
-  const refs = draftRefs(d, meta), from = day(d.date) - 5 * DAY, to = day(d.date) + 12 * DAY;
+  const refs = draftRefs(d, meta), from = day(d.date) - 5 * DAY, to = day(d.date) + (MATCH_DAYS + 2) * DAY;
   const list = entries.filter(e => e.type === 'expense' && !e.archived && day(e.date) >= from && day(e.date) <= to && (grossOf(e).gross === d.gross || e.amount === d.gross));
   const byRef = list.filter(e => sharedRef(refs, entryRefs(e)));
   if (byRef.length) return { entry: nearest(byRef, d.date), same: true };
@@ -79,21 +81,22 @@ export function findEntryForDraft(d, entries, meta = {}) {
   return named.length ? { entry: nearest(named, d.date), same: false, taken: true } : null;
 }
 
-// 2. Offene Abbuchung zu diesem Beleg: gleicher Betrag, Händler im Bankumsatz, 3 Tage vor bis 10 Tage nach dem Belegdatum.
+// 2. Offene Abbuchung zu diesem Beleg: gleicher Betrag, Händler im Bankumsatz, 3 Tage vor bis 21 Tage nach dem Belegdatum
+//    (Lastschriften kommen oft erst ein, zwei Wochen nach dem Rechnungsdatum).
 export function findBankForDraft(d, txs) {
   if (d.type !== 'expense' || !(d.gross > 0) || !d.date) return null;
-  const from = day(d.date) - 3 * DAY, to = day(d.date) + 10 * DAY;
+  const from = day(d.date) - 3 * DAY, to = day(d.date) + MATCH_DAYS * DAY;
   const list = txs.filter(t => t.status === 'open' && t.amount === -d.gross && day(t.date) >= from && day(t.date) <= to && vendorIn(d.vendor, t.party + ' ' + t.text));
   return list.length ? nearest(list, d.date) : null;
 }
 
-// 3. Buchung zu einer offenen Abbuchung: gleicher Bruttobetrag, Händler in der Buchung, Buchung 10 Tage vor bis
+// 3. Buchung zu einer offenen Abbuchung: gleicher Bruttobetrag, Händler in der Buchung, Buchung 21 Tage vor bis
 //    3 Tage nach der Abbuchung, und noch mit keinem anderen Bankumsatz verbunden. openTxs: alle offenen Umsätze,
 //    damit zwei gleiche Käufe (zwei Abbuchungen, zwei Buchungen) nicht als Doppelbuchung gelten.
 export function findEntryForTx(tx, entries, linked = new Set(), openTxs = [tx]) {
   if (!(tx.amount < 0)) return null;
   const words = merchantWords(tx); if (!words.length) return null;
-  const amount = -tx.amount, from = day(tx.date) - 10 * DAY, to = day(tx.date) + 3 * DAY;
+  const amount = -tx.amount, from = day(tx.date) - MATCH_DAYS * DAY, to = day(tx.date) + 3 * DAY;
   const list = entries.filter(e => e.type === 'expense' && !e.archived && !linked.has(e.id) && day(e.date) >= from && day(e.date) <= to && grossOf(e).gross === amount && words.some(w => hay(e.description, e.note).includes(w)));
   if (!list.length) return null;
   const key = merchantOf(tx).key;
@@ -125,7 +128,7 @@ export function dropDateRemark(note, txDate, today) {
   return String(note).split(/(?<=[.!?])\s+/).filter(s => !(/(datum|gebucht|buchung|wertstellung)/i.test(s) && (/(nach heute|zukunft|künftig|noch nicht|morgen|später als heute|vorausdatiert|vordatiert)/i.test(s) || s.includes(iso) || s.includes(german) || s.includes(short)))).join(' ').replace(/^(Außerdem|Zudem|Und)\s+/i, '').trim();
 }
 
-export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = () => Date.now(), waitDays = 10 }) {
+export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = () => Date.now(), waitDays = MATCH_DAYS }) {
   const db = store.sqlite;
   const has = t => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
   const stamp = () => new Date(now()).toISOString();
@@ -173,7 +176,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           if (db.prepare("UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status='ready'").run(JSON.stringify(filled), stamp(), r.id, r.version).changes !== 1) continue;
           d = filled; r.version++;
         }
-        const hit = findEntryForDraft(d, entriesNear(d.date, 5, 12), meta);
+        const hit = findEntryForDraft(d, entriesNear(d.date, 5, MATCH_DAYS + 2), meta);
         if (hit && !hit.entry.file_key) {
           const e = await receiptAi.attachTo(r.id, hit.entry.id, 'Beleg automatisch angehängt: gleicher Anbieter und Betrag' + (hit.same ? ', gleiche Nummer' : ''));
           addNote('gebucht', 'Beleg angehängt: ' + e.description, (d.vendor || 'Beleg') + ' ' + euro(d.gross) + ' vom ' + de(d.date) + ' gehört zur Buchung vom ' + de(e.date) + (grossOf(e).share < 100 ? ' (gebucht sind ' + grossOf(e).share + ' %, also ' + euro(e.amount) + ')' : '') + '. Die Buchung hat jetzt ihren Beleg.');
@@ -214,7 +217,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
     if (!has('bank_transactions')) return;
     const linked = linkedEntries(), open = db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0 ORDER BY date").all(), done = new Set();
     for (const t of open) {
-      const hit = findEntryForTx(t, entriesNear(t.date, 10, 3), linked, open.filter(o => !done.has(o.id)));
+      const hit = findEntryForTx(t, entriesNear(t.date, MATCH_DAYS, 3), linked, open.filter(o => !done.has(o.id)));
       if (!hit) continue;
       if (hit.double) {
         const n = hit.entries.length, k = hit.debits, names = hit.entries.map(e => '„' + e.description + '“ vom ' + de(e.date) + ' (' + euro(e.amount) + (e.file_key ? ', mit Beleg' : ', ohne Beleg') + ')').join('; ');
