@@ -11,6 +11,7 @@ import { json, fail } from './common.mjs';
 import { secretVault, settingsStore } from './local-secrets.mjs';
 import { sha, berlinDate } from './local-storage.mjs';
 import { owner } from './local-owner.mjs';
+import { ownerRule } from './local-rules.mjs';
 
 export const MODELS = {
   'claude-sonnet-5-5': 'Claude Sonnet 5.5 (genau, ca. 1 Cent je Beleg)',
@@ -106,6 +107,16 @@ export function draftFrom(r, fileName) {
     category: r.direction === 'income' ? 'Dienstleistungen' : r.category,
     note: ''
   };
+}
+
+// Feste Regeln aus owner.local.json gehen vor dem Vorschlag der KI: klar privat → 0 %, bekanntes Geschäftsabo →
+// fester Anteil, Kamera/Technik → Rückfrage (Anteil bleibt, gebucht wird nie von allein).
+export function applyRules(draft, extraction) {
+  if (draft.type !== 'expense') return { draft, rule: null };
+  const rule = ownerRule([draft.vendor, draft.description].join(' '), extraction.currency === 'EUR' ? extraction.gross : draft.gross);
+  if (rule?.kind === 'private') return { draft: { ...draft, share: 0 }, rule };
+  if (rule?.kind === 'business') return { draft: { ...draft, share: rule.share, category: CATEGORIES.includes(rule.category) ? rule.category : draft.category }, rule };
+  return { draft, rule };
 }
 
 export function bookingFor(d) {
@@ -345,7 +356,8 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
       const { model } = config();
       const out = await extractorFactory({ apiKey: key, model })({ bytes: file.file, contentType: file.content_type, fileName: file.file_name, today: today() });
       const r = normalizeExtraction(out.result);
-      const draft = draftFrom(r, file.file_name);
+      const ruled = applyRules(draftFrom(r, file.file_name), r), draft = ruled.draft;
+      if (ruled.rule) r.rule = ruled.rule;
       if (draft.date > today()) draft.date = '';
       db.prepare("UPDATE receipt_drafts SET status='ready',extraction=?,draft=?,error=?,model=?,usage=?,updated=?,version=version+1 WHERE id=? AND status='pending'")
         .run(JSON.stringify(r), JSON.stringify(draft), r.isReceipt ? null : 'Das sieht nicht wie ein Beleg aus. Bitte prüfen oder verwerfen.', out.model || model, JSON.stringify(out.usage || {}), new Date().toISOString(), id);
@@ -384,11 +396,21 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
   // Nacheinander, damit zwei gleichzeitig ausgelesene Belege nicht an dieselbe Buchung wollen.
   let hooks = {};
   const discard = id => db.prepare("UPDATE receipt_drafts SET status='discarded',file=NULL,updated=?,version=version+1 WHERE id=? AND status IN ('pending','ready','error')").run(new Date().toISOString(), id).changes === 1;
+  // Privat (0 %): nicht buchen, aber auch nicht wegwerfen. Die Datei bleibt, der Entwurf lässt sich zurückholen.
+  const filePrivate = (id, reason) => db.prepare("UPDATE receipt_drafts SET status='private',error=?,updated=?,version=version+1 WHERE id=? AND status='ready'").run(String(reason || 'Privat (0 % geschäftlich), nicht gebucht.').slice(0, 300), new Date().toISOString(), id).changes === 1;
+  function restore(id) {
+    const r = db.prepare('SELECT origin FROM receipt_drafts WHERE id=? AND status=?').get(id, 'private');
+    if (!r) return false;
+    // „restored“ merkt sich, dass Mark ihn bewusst zurückgeholt hat: dann legt Klarbuch ihn nicht wieder ab.
+    const origin = { ...(r.origin ? JSON.parse(r.origin) : { kind: 'extern' }), restored: true };
+    return db.prepare("UPDATE receipt_drafts SET status='ready',error=NULL,origin=?,updated=?,version=version+1 WHERE id=? AND status='private'").run(JSON.stringify(origin), new Date().toISOString(), id).changes === 1;
+  }
   let attachQueue = Promise.resolve();
   const autoAttach = id => (attachQueue = attachQueue.then(() => attachOne(id)).catch(() => {}));
   async function attachOne(id) {
     const r = row(id); if (!r || r.status !== 'ready') return;
     const d = JSON.parse(r.draft), x = JSON.parse(r.extraction), from = r.origin ? JSON.parse(r.origin) : {};
+    if (!x.isReceipt && d.share === 0 && from.kind === 'mail' && hooks.unmatched) { await hooks.unmatched(id); return; }
     if (!x.isReceipt) { addNote('frage', 'E-Mail ohne erkennbaren Beleg', '„' + (from.subject || r.file_name) + '“ sieht nicht wie eine Rechnung aus. Liegt unter Belege → Einlesen.'); return; }
     const m = matchEntry(d);
     if (m.status === 'match') {
@@ -460,7 +482,8 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
       let rows = pick();
       if (rows.some(r => r.status === 'ready' && r.draft && !(JSON.parse(r.draft).gross > 0))) { for (const r of rows) fillFx(r); rows = pick(); }
       const c = config(), key = await vault.get('anthropic');
-      return json({ configured: !!(key || process.env.ANTHROPIC_API_KEY), keySource: key ? 'gespeichert' : process.env.ANTHROPIC_API_KEY ? 'Umgebung' : null, model: c.model, models: MODELS, categories: CATEGORIES, drafts: rows.map(view) });
+      const filed = db.prepare("SELECT id,created,updated,status,file_name,content_type,file_hash,extraction,draft,error,model,usage,entry_id,version,origin FROM receipt_drafts WHERE status='private' ORDER BY updated DESC LIMIT 200").all();
+      return json({ configured: !!(key || process.env.ANTHROPIC_API_KEY), keySource: key ? 'gespeichert' : process.env.ANTHROPIC_API_KEY ? 'Umgebung' : null, model: c.model, models: MODELS, categories: CATEGORIES, drafts: rows.map(view), private: filed.map(r => ({ id: r.id, fileName: r.file_name, origin: r.origin ? JSON.parse(r.origin) : null, reason: r.error, draft: r.draft ? JSON.parse(r.draft) : null, version: r.version, updated: r.updated })) });
     }
     if (m !== 'POST') fail('Methode nicht erlaubt.', 405);
     if (request.headers.get('Origin') !== u.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);
@@ -495,13 +518,16 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
       if (booked.length) { try { await reconcile(); } catch {} hooks.changed?.(); }
       return json({ booked: booked.length, errors });
     }
-    const action = p.match(/^\/api\/local\/receipt-ai\/([0-9a-f-]{36})\/(update|retry|discard)$/);
+    const action = p.match(/^\/api\/local\/receipt-ai\/([0-9a-f-]{36})\/(update|retry|discard|private|restore)$/);
     if (!action) fail('Unbekannte Funktion.', 404);
     const [, id, verb] = action, r = row(id);
+    if (verb === 'restore') { if (!restore(id)) fail('Entwurf nicht gefunden oder nicht privat abgelegt.', 404); return json({ ok: true }); }
+    if (verb === 'discard' && r?.status === 'private') { db.prepare("UPDATE receipt_drafts SET status='discarded',file=NULL,updated=?,version=version+1 WHERE id=?").run(new Date().toISOString(), id); return json({ ok: true }); }
     if (!r || !['pending', 'ready', 'error'].includes(r.status)) fail('Entwurf nicht gefunden oder schon erledigt.', 404);
     const body = await request.json().catch(() => ({}));
     if (body.version !== undefined && body.version !== r.version) fail('Der Entwurf wurde inzwischen geändert. Bitte neu laden.', 409);
     if (verb === 'discard') { db.prepare("UPDATE receipt_drafts SET status='discarded',file=NULL,updated=?,version=version+1 WHERE id=?").run(new Date().toISOString(), id); return json({ ok: true }); }
+    if (verb === 'private') { if (!filePrivate(id, 'Von Hand als privat abgelegt, nicht gebucht.')) fail('Dieser Entwurf lässt sich gerade nicht ablegen.', 409); return json({ ok: true }); }
     if (verb === 'retry') {
       if (r.status === 'pending') return json({ ok: true });
       db.prepare("UPDATE receipt_drafts SET status='pending',error=NULL,updated=?,version=version+1 WHERE id=?").run(new Date().toISOString(), id);
@@ -512,5 +538,5 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
     db.prepare('UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=?').run(JSON.stringify(draft), new Date().toISOString(), id);
     return json(view(row(id)));
   }
-  return { route, settled, extract, library, namingSettled, ingest, matchEntry, accept, attachTo, discard, setHooks: h => { hooks = h || {}; }, apiKey, model: () => config().model };
+  return { route, settled, extract, library, namingSettled, ingest, matchEntry, accept, attachTo, discard, filePrivate, restore, setHooks: h => { hooks = h || {}; }, apiKey, model: () => config().model };
 }

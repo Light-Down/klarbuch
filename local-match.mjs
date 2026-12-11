@@ -159,10 +159,28 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
     return e ? grossOf(e).share : null;
   }
 
+  // Belege aus E-Mails mit 0 % geschäftlich werden nicht gebucht, sondern als „privat“ abgelegt (zurückholbar).
+  // Ausnahme: Beim selben Anbieter wurde bisher ein geschäftlicher Anteil gebucht. Dann entscheidet Mark.
+  // Belege, die Mark von Hand hochlädt oder zurückgeholt hat, bleiben stehen.
+  const fileable = r => r.d?.type === 'expense' && r.d.share === 0 && r.from.kind === 'mail' && !r.from.restored;
+  function fileZero(r, summary) {
+    const hist = r.x?.rule?.kind === 'private' ? null : lastShare(r.d.vendor);
+    if (hist > 0) {
+      if (askOnce('privat-oder-nicht/' + r.id, 'Privat oder geschäftlich: ' + (r.d.vendor || r.file_name), 'Die KI hält „' + (r.d.description || r.file_name) + '“ (' + euro(r.d.gross) + ') für privat, bei diesem Anbieter hast du zuletzt aber ' + hist + ' % geschäftlich gebucht. Der Beleg liegt unter Belege → Einlesen.')) summary.questions++;
+      return false;
+    }
+    const reason = r.x?.rule?.kind === 'private' ? 'Privat laut deiner Regel: ' + r.x.rule.reason + '. Nicht gebucht.' : 'Privat (0 % geschäftlich), nicht gebucht.' + (r.x?.shareReason ? ' ' + r.x.shareReason : '');
+    if (receiptAi.filePrivate(r.id, reason)) summary.private++;
+    return true;
+  }
+
   async function drafts(summary) {
-    const rows = db.prepare("SELECT id,created,file_name,extraction,draft,origin,version FROM receipt_drafts WHERE status='ready' ORDER BY created").all()
-      .map(r => ({ ...r, d: parse(r.draft), x: parse(r.extraction), from: parse(r.origin) || {} }))
-      .filter(r => r.d && r.x?.isReceipt && r.d.type === 'expense' && r.d.date && (r.d.gross > 0 || (r.x.currency && r.x.currency !== 'EUR' && r.x.gross > 0)))
+    const all = db.prepare("SELECT id,created,file_name,extraction,draft,origin,version FROM receipt_drafts WHERE status='ready' ORDER BY created").all()
+      .map(r => ({ ...r, d: parse(r.draft), x: parse(r.extraction), from: parse(r.origin) || {} }));
+    const bookable = r => r.d && r.x?.isReceipt && r.d.type === 'expense' && r.d.date && (r.d.gross > 0 || (r.x.currency && r.x.currency !== 'EUR' && r.x.gross > 0));
+    // Kein Beleg, kein Betrag oder kein Datum: lässt sich ohnehin nicht buchen. Bei 0 % gleich ablegen.
+    for (const r of all) if (!bookable(r) && fileable(r)) fileZero(r, summary);
+    const rows = all.filter(bookable)
       // Die Rechnung zuerst, die Quittung zum selben Kauf wird danach als Zweitbeleg erkannt.
       .sort((a, b) => (/quittung/i.test(a.x.documentType || '') ? 1 : 0) - (/quittung/i.test(b.x.documentType || '') ? 1 : 0) || a.created.localeCompare(b.created));
     for (const r of rows) {
@@ -187,11 +205,14 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           addNote('gebucht', 'Zweitbeleg aussortiert: ' + (d.vendor || r.file_name), '„' + r.file_name + '“ gehört zum selben Kauf wie die Buchung „' + hit.entry.description + '“ vom ' + de(hit.entry.date) + ', die schon einen Beleg hat. Nichts doppelt gebucht.');
           summary.discarded++; continue;
         }
+        if (fileable(r) && fileZero(r, summary)) continue;
         // Buchung mit anderem Beleg (hit.taken): Das kann ein zweiter gleicher Kauf sein. Dann gibt es dazu eine eigene Abbuchung.
         const tx = has('bank_transactions') ? findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0").all()) : null;
         if (tx) {
-          if (r.x.confidence !== 'hoch' || missingFor(d).length) continue;
-          const share = lastShare(d.vendor) ?? d.share;
+          // Kamera, Technik u. Ä.: nie von allein buchen, einmal nachfragen.
+          if (r.x.rule?.kind === 'ask') { if (askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': geschäftlich? ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Die Abbuchung ist da. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.', tx.id)) summary.questions++; continue; }
+          if ((r.x.confidence !== 'hoch' && r.x.rule?.kind !== 'business') || missingFor(d).length) continue;
+          const share = r.x.rule?.kind === 'business' ? r.x.rule.share : lastShare(d.vendor) ?? d.share;
           if (!(share > 0)) continue;
           const draft = { ...d, share, note: [/Kontoumsatz am/.test(d.note || '') ? '' : 'Bankumsatz ' + de(tx.date), merchantOf(tx).via ? 'über ' + merchantOf(tx).via : '', d.note].filter(Boolean).join(' · ').slice(0, 300) };
           if (db.prepare('UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status=?').run(JSON.stringify(draft), stamp(), r.id, r.version, 'ready').changes !== 1) continue;
@@ -241,7 +262,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
 
   let queue = Promise.resolve();
   const run = () => (queue = queue.then(async () => {
-    const summary = { attached: 0, discarded: 0, booked: 0, linked: 0, questions: 0, closed: 0 };
+    const summary = { attached: 0, discarded: 0, booked: 0, linked: 0, questions: 0, closed: 0, private: 0 };
     try {
       if (has('receipt_drafts')) await drafts(summary);
       transactions(summary);

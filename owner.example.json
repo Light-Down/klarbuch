@@ -13,10 +13,15 @@
     ["umbuchung|beispielruecklage", "Umbuchung auf dem Konto"],
     ["jobticket", "Jobticket (privat)"],
     ["musterwach", "Gehalt (Muster-Wach)"],
-    ["beispielimbiss", "Lohn Nebenjob (Beispielimbiss)"]
+    ["beispielimbiss", "Lohn Nebenjob (Beispielimbiss)"],
+    ["warenhausbeispiel", "Online-Einkauf (privat)"]
   ],
   "businessRules": [
-    ["seohelfer|mustermarketing", { "description": "Seohelfer (SEO für die Website)", "category": "Software & Abos", "share": 100 }]
+    ["seohelfer|mustermarketing", { "description": "Seohelfer (SEO für die Website)", "category": "Software & Abos", "share": 100 }],
+    ["wolkenspeicher", { "description": "Wolkenspeicher (Cloud-Speicher)", "category": "Software & Abos", "share": 20, "amounts": [299] }]
+  ],
+  "askRules": [
+    ["fotokiste|technikhaus", "Kamera- oder Technikkauf"]
   ],
   "splitPlans": [
     { "match": "textbot", "privateFrom": 900, "splitAt": 1250, "businessTo": 1700,

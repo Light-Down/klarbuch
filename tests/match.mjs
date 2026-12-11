@@ -164,6 +164,40 @@ try {
   assert.equal((await entries()).length, nBefore + 1, 'Rechnung und Quittung ergeben eine Buchung'); assert.equal(drafts().find(x => x.file_name === 'Receipt-2061-3639-9740.pdf').status, 'discarded');
   assert.equal(aiSeen.filter(id => id === t7.id).length, 0, 'keine KI, keine Frage');
 
+  // ---- H: 0 % geschäftlich → „privat, nicht gebucht“ abgelegt, auffindbar und zurückholbar ----
+  const zero = await ingest('privat-null', 'Bestellung-4711.pdf', receipt({ vendor: 'Gartenladen Beispiel', invoice_number: 'GL-4711', gross_total: 34.9, description: 'Blumenerde', business_share: 0, confidence: 'hoch' }));
+  assert.equal(drafts().find(x => x.id === zero).status, 'private', '0 %: nicht in der Einlesen-Liste');
+  let rlist = await call("/api/local/receipt-ai");
+  assert.ok(!rlist.drafts.some(x => x.id === zero)); assert.deepEqual(rlist.private.filter(x => x.id === zero).map(x => [x.draft.gross, /nicht gebucht/.test(x.reason)]), [[3490, true]], 'unter „Privat abgelegt“ zu finden');
+  assert.ok((await services.route(req('/api/local/receipt-ai/' + zero + '/file'))).ok, 'Original bleibt erhalten');
+  await call('/api/local/receipt-ai/' + zero + '/restore', {}); await services.matcher.run();
+  assert.equal(drafts().find(x => x.id === zero).status, 'ready', 'zurückgeholt bleibt er stehen und wird nicht wieder abgelegt');
+  await call('/api/local/receipt-ai/' + zero + '/private', {}); assert.equal(drafts().find(x => x.id === zero).status, 'private', 'von Hand ablegen');
+  // Feste Regel geht vor der KI: klar privat, auch wenn die KI 100 % vorschlägt.
+  const shop = await ingest('warenhaus', 'Warenhaus.pdf', receipt({ vendor: 'Warenhausbeispiel EU', invoice_number: 'WB-1', gross_total: 19.99, description: 'Bestellung', business_share: 100 }));
+  assert.equal(drafts().find(x => x.id === shop).status, 'private');
+  // Kein Beleg (nur eine Mitteilung) mit 0 %: abgelegt statt Frage „E-Mail ohne erkennbaren Beleg“.
+  const notice = await ingest('mitteilung', 'Mitteilung.pdf', receipt({ is_receipt: false, vendor: 'Beispielversand', invoice_number: '', gross_total: 0, description: 'Versandmitteilung', business_share: 0 }));
+  assert.equal(drafts().find(x => x.id === notice).status, 'private'); assert.ok(!openQuestions().some(n => /ohne erkennbaren Beleg/.test(n.title)));
+  // KI sagt 0 %, bei diesem Anbieter wurde bisher geschäftlich gebucht: nicht ablegen, Mark entscheidet.
+  const claude = await ingest('null-aber-bekannt', 'Anthropic-null.pdf', receipt({ invoice_number: '9BF0758D-55555555', gross_total: 9.99, description: 'Anthropic Kleinbetrag', business_share: 0 }));
+  assert.equal(drafts().find(x => x.id === claude).status, 'ready'); assert.equal(openQuestions().filter(n => /Privat oder geschäftlich: Anthropic/.test(n.title)).length, 1);
+  // Geschäftsabo mit festem Anteil nur beim festgelegten Betrag; Abbuchung kommt → einmal mit 20 % gebucht.
+  const cloud = await ingest('wolke', 'Wolke.pdf', receipt({ vendor: 'Wolkenspeicher Ltd', invoice_number: 'WS-2026-12', gross_total: 2.99, description: 'Speicher-Abo', business_share: 50, confidence: 'mittel' }));
+  assert.equal(JSON.parse(drafts().find(x => x.id === cloud).draft).share, 20, 'Regel: 20 %');
+  const other = await ingest('wolke-gross', 'Wolke-gross.pdf', receipt({ vendor: 'Wolkenspeicher Ltd', invoice_number: 'WS-XL', gross_total: 9.99, description: 'Großes Paket', business_share: 50 }));
+  assert.equal(JSON.parse(drafts().find(x => x.id === other).draft).share, 50, 'anderer Betrag: Regel greift nicht');
+  out = await fetchBank([{ entry_reference: 'wolke1', transaction_amount: { amount: '2.99', currency: 'EUR' }, credit_debit_indicator: 'DBIT', status: 'BOOK', booking_date: day(1), creditor: { name: 'Wolkenspeicher Ltd' }, remittance_information: ['WS-2026-12 Speicher'] }]);
+  const tw = txs().find(t => t.amount === -299);
+  assert.equal(tw.status, 'booked'); assert.equal((await entries()).find(e => e.id === tw.res.entryId).amount, 60, '20 % von 2,99 €');
+  // Kamera/Technik: nie automatisch, weder aus dem Beleg noch vom Konto, sondern eine Frage.
+  assert.equal((await import('../local-bank.mjs')).obviousSuggestion({ amount: -45900, party: 'Fotokiste Frankfurt', text: 'Kartenzahlung' }).auto, false);
+  const cam = await ingest('fotokiste', 'Fotokiste.pdf', receipt({ vendor: 'Fotokiste GmbH', invoice_number: 'FK-9', gross_total: 459, description: 'Objektiv', business_share: 100 }));
+  out = await fetchBank([{ entry_reference: 'cam1', transaction_amount: { amount: '459.00', currency: 'EUR' }, credit_debit_indicator: 'DBIT', status: 'BOOK', booking_date: day(1), creditor: { name: 'Fotokiste GmbH' }, remittance_information: ['FK-9'] }]);
+  await services.matcher.run();
+  assert.equal(txs().find(t => t.amount === -45900).status, 'open', 'nicht von allein gebucht'); assert.equal(drafts().find(x => x.id === cam).status, 'ready');
+  assert.ok(openQuestions().some(n => /geschäftlich\?/.test(n.title + n.text) && /Fotokiste/.test(n.title + n.text)), 'Rückfrage an Mark');
+
   // ---- Fragen an Klarbuch: voller Betrag, Anteil und Stand der Abbuchung stehen in den Daten ----
   const context = await services.ask.context();
   assert.match(context, /Anthropic Claude Abo \(PayPal-Lastschrift\) \| 70\.05 \| 80 % von 87\.56 \| Beleg da/);

@@ -4,6 +4,7 @@
 // (Mac-Schlüsselbund bzw. privates Verzeichnis auf dem Fuji) und geht nie an den Browser.
 // Doku: https://enablebanking.com/docs/api/latest/
 import { owner } from './local-owner.mjs';
+import { PRIVATE_RULES as PRIVATE_RULES_, ownerRule } from './local-rules.mjs';
 import { createPrivateKey, createSign, createHash, randomUUID, randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { json, fail } from './common.mjs';
@@ -104,19 +105,8 @@ function nameScore(customer, words) {
   return n === want.length ? 2 : n && want.some(w => w.length > 3 && hit(w)) ? 1 : 0;
 }
 
-// Klar private Umsätze: werden ohne Rückfrage als privat aussortiert.
-// Verglichen wird ohne Leer- und Sonderzeichen, Umlaute ohne Punkte (ü → u).
-export const PRIVATE_RULES = [
-  ...owner.privateRules.map(([pattern, label]) => [new RegExp(pattern), label]),
-  [/kontofuhrung|kontofuehrung|entgeltfur|entgeltfuer|rechnungsabschluss|abschlussposten/, 'Kontoführung des privaten Kontos'],
-  [/umbuchung/, 'Umbuchung auf dem Konto'],
-  [/rewe|edeka|aldi|lidl|penny|nettomarken|kaufland|tegut|alnatura|denns|dmdrogerie|rossmann|budni/, 'Einkauf im Supermarkt oder in der Drogerie'],
-  [/handm|hennesmauritz|zara|primark|candaeurope|zalando|aboutyou|deichmann|tkmaxx|uniqlo|snipes|footlocker|peekcloppenburg/, 'Kleidung oder Schuhe'],
-  [/versicherung|getsafe|allianz|hukcoburg|debeka|signaliduna|haftpflich/, 'Private Versicherung (keine gewerbliche Versicherung)'],
-  [/rmv|deutschlandticket|vgf|dbvertrieb/, 'Nahverkehr (privat)'],
-  [/lieferando|mcdonald|burgerking|subway|kfc|starbucks/, 'Essen oder Lieferdienst'],
-];
-export const BUSINESS_RULES = owner.businessRules.map(([pattern, booking]) => [new RegExp(pattern), booking]);
+// Feste Regeln (klar privat, Geschäftsabos, Rückfragen) stehen in local-rules.mjs.
+export { PRIVATE_RULES, BUSINESS_RULES, ASK_RULES } from './local-rules.mjs';
 // Anbieter mit zwei Tarifen, von denen einer privat und einer geschäftlich ist: bis splitAt privat, darüber
 // geschäftlich. Beträge außerhalb (z. B. beide zusammen, Fremdwährung) bleiben zum Nachfragen.
 export function planSuggestion(tx, flat = squash(tx.party + ' ' + tx.text)) {
@@ -132,9 +122,13 @@ export function planSuggestion(tx, flat = squash(tx.party + ' ' + tx.text)) {
 export function obviousSuggestion(tx) {
   const flat = squash(tx.party + ' ' + tx.text);
   if (owner.ownAccountPattern && new RegExp(owner.ownAccountPattern).test(squash(tx.party))) return { kind: 'private', reason: 'Familie oder eigenes Konto. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
-  for (const [re, reason] of PRIVATE_RULES) if (re.test(flat)) return { kind: 'private', reason: reason + '. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
+  for (const [re, reason] of PRIVATE_RULES_) if (re.test(flat)) return { kind: 'private', reason: reason + '. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
   const plan = planSuggestion(tx, flat); if (plan) return plan;
-  if (tx.amount < 0) for (const [re, d] of BUSINESS_RULES) if (re.test(flat)) return { kind: 'expense', ...d, reason: 'Geschäftliches Abo laut deiner Vorgabe.', confidence: 'hoch', source: 'regel', auto: true };
+  if (tx.amount >= 0) return null;
+  const rule = ownerRule('', tx.amount, { flat });
+  if (rule?.kind === 'business') return { kind: 'expense', description: rule.description, category: rule.category, share: rule.share, reason: 'Geschäftliches Abo laut deiner Vorgabe.', confidence: 'hoch', source: 'regel', auto: true };
+  // Kamera, Technik und Ähnliches: kann beides sein. Nie automatisch, Mark entscheidet.
+  if (rule?.kind === 'ask') return { kind: 'expense', description: rule.reason, category: 'Material & Waren', share: 100, reason: rule.reason + ': geschäftlich? Bitte selbst entscheiden (sonst privat).', confidence: 'niedrig', source: 'regel', auto: false, ask: true, note: rule.reason + ' für ' + (Math.abs(tx.amount) / 100).toFixed(2).replace('.', ',') + ' €: geschäftlich (Kamera, Technik fürs Geschäft) oder privat?' };
   return null;
 }
 
@@ -640,7 +634,7 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     if (p === '/api/local/bank/sort-obvious') {
       let privat = 0, booked = 0; const errors = [];
       for (const r of db.prepare("SELECT * FROM bank_transactions WHERE status='open' ORDER BY date").all()) {
-        const s = obviousSuggestion(r); if (!s) continue;
+        const s = obviousSuggestion(r); if (!s || !s.auto) continue;
         if (s.kind === 'expense' && recentEntries(r.date).some(e => e.type === 'expense' && e.amount === Math.abs(r.amount) && Math.abs(Date.parse(e.date) - Date.parse(r.date)) <= 5 * 864e5)) continue;
         try {
           db.prepare('UPDATE bank_transactions SET suggestion=?,updated=?,version=version+1 WHERE id=?').run(JSON.stringify(s), new Date().toISOString(), r.id);

@@ -48,7 +48,7 @@
   else if(noAmount&&foreign)hint=(Date.now()-Date.parse(x.date)<20*864e5)?`<p class="bk-note">Beleg in ${esc(e.currency)}. Abgebucht wird in Euro. Sobald die Abbuchung auf dem Konto ist, trägt Klarbuch den Betrag selbst ein. Du kannst ihn auch gleich eintragen.</p>`:`<p class="bk-note">Beleg in ${esc(e.currency)}. Bitte den Euro-Betrag vom Kontoauszug eintragen.</p>`;
   else if(d.duplicates.length)hint=`<p class="bk-note">${esc(d.duplicates[0].replace(/^Ähnliche Buchung vorhanden: /,'Vielleicht schon gebucht: '))}</p>`;
   const amount=noAmount?`<span class="rai-missing">${foreign?esc(money(e.gross,e.currency)):'–'}</span>`:`−${eur(d.booking.amount)}${x.share<100&&x.share>0?`<small>${x.share} % von ${eur(x.gross)}</small>`:''}`;
-  const main=x.share===0?`<button class="btn primary" data-discard-quiet="${d.id}">Verwerfen (privat)</button>`:`<button class="btn primary" data-book="${d.id}" ${busy||!bookable(d)?'disabled':''}>${noAmount?'Erst Betrag eintragen':'Buchen'}</button>`;
+  const main=x.share===0?`<button class="btn primary" data-private="${d.id}">Privat ablegen</button>`:`<button class="btn primary" data-book="${d.id}" ${busy||!bookable(d)?'disabled':''}>${noAmount?'Erst Betrag eintragen':'Buchen'}</button>`;
   return `<li class="rk-row ${isOpen?'is-open':''} ${leaving.has(d.id)?'is-leaving':''}" data-id="${d.id}">
    <button type="button" class="rk-sum" data-toggle="${d.id}" aria-expanded="${isOpen}">
     <span class="bk-avatar" aria-hidden="true">${esc(initial)}</span>
@@ -64,6 +64,10 @@
    </div>`:''}
   </li>`;}
 
+ // Privat abgelegt: nicht gebucht, aber aufbewahrt. Zurückholen legt den Entwurf wieder unter „Bitte ansehen“.
+ function privateList(){const l=state.private||[];if(!l.length)return '';
+  return `<details class="rai-more rai-private"><summary>Privat abgelegt, nicht gebucht <span class="bk-count">${l.length}</span></summary><p class="rai-muted">Belege mit 0 % geschäftlich legt Klarbuch hier ab statt sie zu buchen. Falls doch etwas fürs Geschäft dabei ist: zurückholen und buchen.</p><ul class="rk-list">${l.map(p=>{const x=p.draft||{};return `<li class="rk-row"><div class="rk-sum"><span class="bk-avatar" aria-hidden="true">${esc((shortVendor(x.vendor)||p.fileName).replace(/[^A-Za-zÄÖÜäöü0-9]/g,'').charAt(0).toUpperCase()||'?')}</span><span class="rk-who"><strong>${esc(shortVendor(x.vendor)||p.fileName)}</strong><span>${esc(p.reason||x.description||'')}</span></span><span class="rk-meta"><span class="rk-date">${dayDe(x.date)}</span></span><span class="rk-amt">${x.gross?eur(x.gross):'–'}</span></div><div class="bk-actions"><button class="btn small" data-restore="${p.id}">Zurückholen</button><a class="btn small" href="/api/local/receipt-ai/${p.id}/file" target="_blank" rel="noopener">Original ↗</a></div></li>`;}).join('')}</ul></details>`;}
+
  function render(){
   if(!state){panel.innerHTML='<h2>Belege einlesen</h2><p class="rai-muted">Wird geladen …</p>';return;}
   if(!state.configured){panel.innerHTML='<h2>Belege einlesen</h2>'+settingsForm(true);return;}
@@ -74,6 +78,7 @@
     ${ids.length?`<button class="btn small" id="rai-toggle-all">${allOpen?'Alle zuklappen':'Alle aufklappen'}</button>`:''}</div>
    ${list.length?group('Bitte ansehen',todo)+group('Bereit zum Buchen',ready,ready.length>1?`<button class="btn primary small" id="rai-all-book" ${busy?'disabled':''}>Alle ${ready.length} buchen · ${eur(ready.reduce((s,d)=>s+d.booking.amount,0))}</button>`:''):'<p class="rai-muted rai-empty">Gerade liegt nichts zum Prüfen an.</p>'}
    ${wait.length?`<details class="rai-more rai-wait"${wait.some(d=>opened.has(d.id))?' open':''}><summary>${wait.length===1?'1 Beleg aus E-Mails wartet':wait.length+' Belege aus E-Mails warten'} auf die Abbuchung</summary><p class="rai-muted">Hier musst du nichts tun. Sobald die Abbuchung auf dem Konto ist, bucht Klarbuch einmal und hängt den Beleg an. Bei Belegen in Dollar kommt der Euro-Betrag aus der Abbuchung.</p>${group('Abgelegt',wait)}</details>`:''}
+   ${privateList()}
    ${done.length?`<p class="rai-muted">Heute übernommen: ${done.length} ${done.length===1?'Beleg':'Belege'}. Du findest sie unter Buchungen.</p>`:''}
    <details class="rai-more"><summary>KI-Einstellungen</summary>${settingsForm(false)}<p class="rai-muted">Schlüssel: ${esc(state.keySource||'fehlt')}. Die Belege gehen zum Auslesen an Anthropic.</p></details>`;
  }
@@ -125,6 +130,8 @@
   if(b.dataset.retry){try{await api('/'+b.dataset.retry+'/retry',{});await load();}catch(err){toast(err.message);}}
   if(b.dataset.discard)discard(b.dataset.discard,true);
   if(b.dataset.discardQuiet)discard(b.dataset.discardQuiet,false);
+  if(b.dataset.private){const id=b.dataset.private,d=state.drafts.find(x=>x.id===id);leaving.add(id);render();try{await api('/'+id+'/private',{version:d?.version});toast('Privat abgelegt. Unten unter „Privat abgelegt“ wiederzufinden.');}catch(err){toast(err.message);}leaving.delete(id);opened.delete(id);await load();}
+  if(b.dataset.restore){try{await api('/'+b.dataset.restore+'/restore',{});toast('Zurückgeholt.');opened.add(b.dataset.restore);}catch(err){toast(err.message);}await load();}
   if(b.dataset.book)book([b.dataset.book]);
   if(b.id==='rai-all-book'){const list=open(),tw=twins(list);book(list.filter(d=>bookable(d)&&!tw.has(d.id)&&!d.duplicates.length).map(d=>d.id));}
   if(b.dataset.fx){const d=state.drafts.find(x=>x.id===b.dataset.fx);saveNow(b.dataset.fx,{gross:Number(b.dataset.amount),note:('Euro-Betrag vom Kontoumsatz am '+dateDe(b.dataset.fxdate)+(d?.draft?.note?' · '+d.draft.note:'')).slice(0,300)});}
