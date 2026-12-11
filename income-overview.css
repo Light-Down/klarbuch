@@ -1,0 +1,17 @@
+.income-overview-tools{display:flex;justify-content:flex-end;margin-bottom:16px}
+.income-overview-export{border-top:1px solid var(--line);margin-top:22px;padding-top:22px}
+.income-overview-export h3{font-size:16px;margin:0 0 8px}
+.income-overview-export p{margin-bottom:14px}
+#income-overview-dialog{width:min(1040px,96vw);max-height:88dvh;overflow:auto}
+#income-overview-dialog .formgrid{margin-top:22px}
+#income-overview-dialog .tablewrap{overflow-x:auto;max-height:40dvh}
+#income-overview-dialog table{min-width:960px}
+#income-overview-dialog th,#income-overview-dialog td{padding-left:12px;padding-right:12px}
+#income-overview-dialog td:nth-child(2){white-space:normal;min-width:180px;max-width:220px}
+#income-overview-dialog .num{text-align:right;font-variant-numeric:tabular-nums}
+#income-overview-dialog td:nth-child(3){white-space:normal;min-width:220px;max-width:300px}
+.income-overview-total{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:20px 0;margin-top:18px}
+.income-overview-total strong{font-size:18px;font-variant-numeric:tabular-nums}
+#income-overview-status,#export-save-location{overflow-wrap:anywhere;margin-top:16px}
+#income-overview-dialog button{min-height:44px}
+@media(max-width:640px){#income-overview-dialog input{font-size:16px;min-height:44px}.income-overview-total{flex-direction:column}#income-overview-dialog .formactions{flex-wrap:wrap}#income-overview-dialog .formactions button{flex:1;white-space:normal}#income-overview-dialog{max-height:86dvh}}

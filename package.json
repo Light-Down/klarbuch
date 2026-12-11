@@ -1,0 +1,24 @@
+{
+  "name": "klarbuch",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "db:generate": "drizzle-kit generate",
+    "dev": "npm run build && node local-server.mjs",
+    "test:flows": "npm run build && node tests/finance-flows.mjs",
+    "test:local": "npm run build && node tests/local-flows.mjs && node tests/local-server.mjs && node tests/local-environments.mjs && node tests/stripe-sandbox.mjs && node tests/invoice-delivery.mjs && node tests/invoice-delivery.mjs --live && node tests/live-mode.mjs && node tests/smtp-delivery.mjs && node tests/draft-trash.mjs && node tests/payment-confirmation.mjs && node tests/true-love.mjs && node tests/historical-invoices.mjs && node tests/ersatz.mjs",
+    "test:all": "npm run build && node scripts/run-tests.mjs offline",
+    "test:online": "npm run build && KLARBUCH_ONLINE_REQUIRED=1 node scripts/run-tests.mjs online"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.0",
+    "drizzle-orm": "^0.44.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "nodemailer": "^10.0.13"
+  }
+}

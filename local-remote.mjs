@@ -1,0 +1,35 @@
+// Zugriff vom Handy über Tailscale. Der Server lauscht weiterhin nur auf 127.0.0.1; „tailscale serve“ auf demselben
+// Rechner reicht Anfragen aus dem eigenen Tailnet durch. Ohne KLARBUCH_REMOTE_URLS bleibt alles wie bisher.
+// KLARBUCH_REMOTE_URLS: JSON, z. B. {"test":"https://fuji.beispiel.ts.net:8443"} (Schlüssel main, test, test2).
+// Erlaubt sind nur https-Adressen unter *.ts.net, also nie eine öffentliche Domain.
+// KLARBUCH_REMOTE_LOGINS (optional): Komma-Liste der Tailscale-Konten, die zugreifen dürfen.
+export function remoteAccess(profile, env=process.env) {
+  const urls={};
+  if(env.KLARBUCH_REMOTE_URLS){
+    let raw;try{raw=JSON.parse(env.KLARBUCH_REMOTE_URLS);}catch{throw Error('KLARBUCH_REMOTE_URLS ist kein gültiges JSON.');}
+    for(const [key,value] of Object.entries(raw||{})){
+      if(!['main','test','test2'].includes(key))throw Error('KLARBUCH_REMOTE_URLS: unbekannte Umgebung '+key+'.');
+      const u=new URL(String(value));
+      if(u.protocol!=='https:'||!u.hostname.endsWith('.ts.net')||u.username||u.password||u.pathname!=='/'||u.search||u.hash)throw Error('KLARBUCH_REMOTE_URLS: nur https-Adressen unter .ts.net ohne Pfad sind erlaubt.');
+      urls[key]=u.origin;
+    }
+  }
+  const key=profile.environment.testing?(profile.port===8794?'test2':'test'):'main';
+  const own=urls[key]?new URL(urls[key]):null;
+  const logins=String(env.KLARBUCH_REMOTE_LOGINS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  const local=`127.0.0.1:${profile.port}`;
+  return {
+    enabled:!!own, origin:own?.origin||null, urls,
+    // Prüft eine Anfrage, die über die Tailscale-Adresse kam. Ergebnis: null (nicht für uns), false (abgelehnt) oder true.
+    // Bei true werden Host und Origin auf die lokale Adresse umgeschrieben, damit alle weiteren Prüfungen unverändert gelten.
+    accept(headers){
+      if(!own||headers.host!==own.host)return null;
+      if(headers.origin&&headers.origin!==own.origin)return false;
+      if(logins.length&&!logins.includes(String(headers['tailscale-user-login']||'').toLowerCase()))return false;
+      headers.host=local;if(headers.origin)headers.origin=profile.origin;
+      return true;
+    },
+    // Links zum Umgebungswechsel zeigen am Handy auf die Tailscale-Adressen; nicht freigegebene Umgebungen bleiben wie sie sind.
+    rewrite(html){for(const [k,u] of Object.entries(urls))if(profile.urls[k])html=html.split(profile.urls[k]).join(u);return html;}
+  };
+}

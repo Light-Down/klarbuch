@@ -1,0 +1,177 @@
+Klarbuch – deine Anleitung
+Für Fotografie und weitere Dienstleistungen als Kleinunternehmer
+Stand: Dezember 2026
+
+Klarbuch hilft dir, Zahlungen, Rechnungen, Belege, Kundinnen und Kunden sowie Ausrüstung zu ordnen und Unterlagen für deine Steuerberatung und die Steuererklärung vorzubereiten. Die Oberfläche läuft privat auf deinem Mac. Deine Zahlen und Dateien werden dort gespeichert und regelmäßig gesichert, nicht nur im Browser.
+
+1. So findest du dich zurecht
+
+Die Leiste links führt zu allen Bereichen:
+- „Übersicht“: Einnahmen, Ausgaben, Überschuss, fehlende Belege und die Kleinunternehmer-Grenzen auf einen Blick.
+- „Rechnungen“, „Buchungen“ und „Belege“: deine tägliche Arbeit.
+- „Jahresübersicht“, „Monatsbericht“ und „Steuern“: Auswertungen und Planung.
+- „Historie“: jede Korrektur und jedes Storno mit Zeitpunkt und Grund.
+- „Anlagen“: Kamera, Objektive und weitere Anschaffungen.
+
+Ganz oben in der Leiste wechselst du zwischen „Buchhaltung“ und „CRM“. Unten in der Leiste findest du das Zahnrad „Einstellungen“ und darunter die Umgebung, in der du gerade arbeitest. Auf dem Handy liegt die Navigation unten; mit „Mehr“ blätterst du zu den weiteren Bereichen.
+
+Oben rechts auf jeder Seite wählst du das Jahr. Übersicht, Buchungen, Belege, Jahresübersicht und Steuern beziehen sich immer auf dieses Jahr.
+
+2. Einstellungen
+
+Alles, was du selten brauchst, liegt unter dem Zahnrad „Einstellungen“ unten in der Leiste:
+- „Stripe“: Verbindung zu deinem Stripe-Konto für Zahlungslinks und den Import bestätigter Kartenzahlungen samt Gebühren.
+- „Ablage & Sicherung“: wo Rechnungs-PDFs und Sicherungen abgelegt werden, wann zuletzt gesichert wurde und ob etwas zu prüfen ist.
+- „Absenderdaten“: Name, Anschrift, Steuernummer und Bankverbindung für neue Rechnungen.
+- „Marken & E-Mail“: Logo, Farben, Absenderadresse und Nachrichtenvorlagen für den Rechnungsversand.
+- „Kleinunternehmer-Grenzen“: Gründungsjahr, Vorjahresumsatz und deine eigene Steuerplanung.
+- „Alte Rechnung nachtragen“: bereits bezahlte Rechnungen aus der Zeit vor Klarbuch erfassen.
+- „Umgebung wechseln“: zwischen deiner echten Buchhaltung und der Testumgebung wechseln.
+
+Die Testumgebung hat eigene Daten, Dokumente und Sicherungen. Was du dort ausprobierst, verändert deine echte Buchhaltung nicht.
+
+3. Einmal richtig einrichten
+
+Öffne „Einstellungen“ → „Absenderdaten“. Hinterlege deinen vollständigen Namen beziehungsweise Unternehmensnamen, die Anschrift und die Steuernummer oder USt-IdNr. Optional ergänzt du IBAN und E-Mail. Verwende nicht versehentlich die persönliche Steuer-Identifikationsnummer als Steuernummer.
+
+Öffne danach „Einstellungen“ → „Kleinunternehmer-Grenzen“ (oder auf der „Übersicht“ im Kasten „Kleinunternehmer-Grenzen“ auf „Einstellungen“). Trage dein Gründungsjahr und den vollständigen § 19-Vorjahresumsatz ein. Zähle dabei auch Umsätze außerhalb der App und deine verschiedenen Dienstleistungen mit. Im Gründungsjahr gilt grundsätzlich die 25.000-Euro-Grenze; bei bestehender Tätigkeit sind grundsätzlich höchstens 25.000 Euro im Vorjahr und 100.000 Euro im laufenden Jahr maßgeblich. Bei Überschreitung muss die Umsatzsteuerbehandlung umgehend geprüft werden – eine Anzeige in der App ersetzt das nicht.
+
+„Geschätzte Jahressteuern“ und „Gezahlte Vorauszahlungen“ sind deine eigenen Planwerte, beispielsweise nach Absprache mit deiner Steuerberatung. Die App berechnet daraus nur den noch offenen Planbetrag, nicht deine tatsächliche Steuerschuld. Die Kleinunternehmerregelung bedeutet keine allgemeine Befreiung von Einkommensteuer.
+
+Für den E-Mail-Versand von Rechnungen richtest du unter „Einstellungen“ → „Marken & E-Mail“ einmal dein Postfach und deine Marke ein.
+
+4. Einnahmen und Ausgaben erfassen
+
+Klicke auf „Buchung hinzufügen“. Wähle Einnahme oder Ausgabe, das tatsächliche Zahlungsdatum, Beschreibung, Betrag und Kategorie. Hänge den Beleg als PDF, JPG, PNG oder XML an; je Datei sind bis zu 10 MB möglich.
+
+Die Zuordnung „Betrieblich“ ist für laufende Leistungen und Betriebsausgaben. „Anschaffung / Anlagenverkauf“ kennzeichnet Ausrüstung und Anlagenvorgänge. „Privat / Einlage / Entnahme“ ist beispielsweise für Geld, das du privat ins Unternehmen einlegst oder daraus entnimmst. Private Vorgänge bleiben dokumentiert, zählen aber nicht zu den betrieblichen Summen oder zur EÜR-Vorbereitung.
+
+Das Feld „Für § 19-Umsatz mitzählen“ betrifft die Kleinunternehmer-Grenzen. Bei normalen betrieblichen Einnahmen ist es automatisch aktiv, bei Ausgaben nicht. Tatsächliche Rückzahlungen zu Rechnungen werden automatisch umsatzmindernd berücksichtigt. Anlagenverkäufe und private Geldbewegungen zählen nicht zum § 19-Umsatz. Bei Sonderfällen musst du die Zuordnung steuerlich prüfen.
+
+Zahlungen zu deinen Klarbuch-Rechnungen nicht zusätzlich manuell als Einnahme erfassen. „Zahlung erfassen“ bei der Rechnung und der Stripe-Import legen die zugehörige Buchung bereits an.
+
+Bei Barzahlungen müssen Kasseneinnahmen und Kassenausgaben täglich dokumentiert werden. Klarbuch ist keine zertifizierte Registrierkasse oder TSE-Lösung. Hebe Nachweise über Bargeldbewegungen auf.
+
+5. Buchungen korrigieren statt löschen
+
+In „Buchungen“ öffnest du eine Buchung über das Stiftsymbol am Zeilenende. Korrigiere die Angaben und nenne einen verständlichen Grund, beispielsweise „Betrag laut Rechnung berichtigt“. Der vorherige Stand bleibt in der „Historie“ erhalten. Bei einem neu angehängten Beleg wird auch die frühere Belegdatei behalten.
+
+Eine falsch erfasste Buchung entfernst du über das Kreuz am Zeilenende aus den aktiven Summen. Ein Stornogrund ist erforderlich. Das ist keine endgültige Löschung: Original, Änderungsgrund und Beleg bleiben erhalten.
+
+Rechnungszahlungen korrigierst du im „Zahlungsverlauf“ der Rechnung. „Fehlerhafte Erfassung stornieren“ ist für einen Eingabefehler, nicht für eine tatsächlich erfolgte Rückzahlung. Wenn tatsächlich Geld an den Kunden zurückfließt, nutze „Rückzahlung“ und trage Datum und Betrag ein.
+
+Die „Historie“ zeigt jede Änderung in Klartext: was geändert wurde, wann und warum. Ein Klick auf einen Eintrag zeigt den Stand vorher und nachher. Die Historie beginnt mit Einführung dieser Funktion; frühere Änderungen lassen sich nicht nachträglich herstellen. Die Protokollfunktion allein ist keine Bestätigung einer vollständigen GoBD-Konformität.
+
+6. Eine Rechnung erstellen und versenden
+
+Gehe zu „Rechnungen“ → „Neue Rechnung“. Wähle die Rechnungsart und, falls du mehrere Marken nutzt, die passende Marke. Trage Kunde samt Anschrift, Rechnungsdatum, Leistungsdatum und Fälligkeit ein. Ergänze die Leistungen mit Menge, Einheit und Einzelpreis, beispielsweise:
+- 1 Porträtshooting, 60 Minuten: 180 Euro
+- 10 zusätzliche bearbeitete Bilder: je 8 Euro
+- Anfahrt nach Vereinbarung: 20 Euro
+
+Die Beschreibung sollte Art und Umfang der tatsächlich vereinbarten Leistung erkennen lassen. Im Hinweisfeld kannst du Lieferbedingungen oder vereinbarte Nutzungsrechte aufnehmen. Jede Rechnung enthält den Kleinunternehmer-Hinweis gemäß § 19 UStG.
+
+Speichere zunächst den Entwurf. Über „Vorschau“ prüfst du das Dokument. Mit „Ausstellen“ bekommt es eine eindeutige Rechnungsnummer; Klarbuch legt dabei ein unveränderliches PDF in deiner Ablage ab. Ausgestellte Rechnungen können nicht überschrieben werden.
+
+Zum Versenden wählst du „E-Mail mit PDF“, „E-Mail mit PDF & Stripe“ oder „Nur PDF herunterladen“. Beide E-Mail-Wege öffnen zuerst eine Vorschau mit Empfänger, Betreff, Text und Anhang; erst „Jetzt senden“ verschickt die Nachricht. Mit Stripe enthält die E-Mail zusätzlich einen Zahlungslink; ein passender vorhandener Link wird wiederverwendet. Bei Fehlern bleibt dieselbe Rechnungsnummer bestehen. Zum elektronischen Versand einer PDF-Rechnung brauchst du die Zustimmung des Empfängers.
+
+Einen nicht benötigten Entwurf entfernst du mit „Entwurf löschen“. Unter „Gelöschte Entwürfe“ lässt er sich wiederherstellen. Dabei entstehen weder eine Rechnungsnummer noch eine Stornorechnung oder Buchung.
+
+7. Anzahlungen und Schlussrechnungen
+
+Beispiel: Ein Shooting kostet insgesamt 500 Euro. Vorher erhältst du 150 Euro, nach der Leistung weitere 350 Euro.
+
+Erfasse in der Anzahlungsrechnung den gesamten Auftrag und wähle die Anzahlung als Eurobetrag oder Prozent. Es gibt keinen vorgegebenen Anzahlungsbetrag. Stelle die Rechnung aus. Wenn das Geld eingeht, klicke auf „Zahlung erfassen“ und trage den Betrag mit dem tatsächlichen Zahlungsdatum ein; Stripe-Zahlungen werden nach dem bestätigten Import automatisch zugeordnet. Auch eine Anzahlung kann in mehreren Teilbeträgen eingehen.
+
+Ist die Anzahlung vollständig bezahlt, öffnet „Schlussrechnung vorbereiten“ einen Entwurf mit den gespeicherten Leistungen. Die bereits gezahlten 150 Euro werden abgezogen; der Restbetrag ist 350 Euro. Prüfe Leistungsdatum, Texte und Zahlungsziel selbst.
+
+Die App verhindert, dass dieselbe Anzahlung in zwei aktiven Schlussrechnungen verrechnet wird. Sobald die restlichen 350 Euro eingehen, erfasse diese Zahlung bei der Schlussrechnung. Als Einnahmen stehen dann insgesamt 500 Euro in den Buchungen.
+
+„Offen“ zeigt den ausstehenden Betrag, „Teilbezahlt“ bereits eingegangene Teilbeträge und „Bezahlt“ den vollständigen Ausgleich. Der „Zahlungsverlauf“ enthält die einzelnen Zahlungen.
+
+8. Rechnungen stornieren oder berichtigen
+
+Öffne bei der ausgestellten Rechnung „Storno / Korrektur“. Trage Grund und Stornodatum ein. Die App erstellt eine eigene Stornorechnung mit Bezug zum Original. Die ursprüngliche Rechnung bleibt erhalten und wird als storniert markiert.
+
+Für eine berichtigte Rechnung klickst du anschließend auf „Ersatzentwurf“. Prüfe darin sämtliche Angaben, auch Datum und Fälligkeit, bevor du ihn ausstellst. Bereits erhaltene Zahlungen werden nicht automatisch umgebucht. Ein Storno erzeugt keine fiktive Rückzahlung: Wenn du tatsächlich Geld zurücküberweist, erfasse die Rückzahlung gesondert an der ursprünglichen Rechnung.
+
+9. Kundinnen, Kunden und Verträge im CRM
+
+Über den Schalter „CRM“ oben in der Leiste öffnest du das CRM. Es hat drei Bereiche:
+- „Leads“: neue und laufende Anfragen. Mit „Neuen Lead anlegen“ erfasst du eine Anfrage per Telefon, WhatsApp oder E-Mail von Hand. Anfragen über das Website-Formular erscheinen automatisch, sofern der Abgleich mit der Website eingerichtet ist.
+- „Kunden“: alle Kontakte mit ihren Vorgängen. „Kundenakte öffnen“ zeigt Kontaktdaten, offenen Rechnungsbetrag, Rechnungen, Verträge sowie Verlauf und Notizen.
+- „Verträge“: unterschriebene Verträge als PDF. Von hier aus sendest du eine Vertragskopie per E-Mail – auch hier zuerst mit Vorschau.
+
+In der Kundenakte setzt du den Status (Neu, In Kontakt, Gebucht, Abgeschlossen), eine Wiedervorlage und den nächsten Schritt. Fällige Wiedervorlagen stehen bei den Leads oben. „Rechnungsentwurf anlegen“ übernimmt Name, E-Mail, Anschrift und Termin in eine neue Rechnung.
+
+10. Kameraausrüstung im Anlagenverzeichnis
+
+Öffne „Anlagen“ → „Neue Anlage“. Hinterlege Bezeichnung, Kaufdatum, Anschaffungskosten einschließlich nicht abziehbarer Umsatzsteuer und den betrieblichen Nutzungsanteil. Du kannst eine bereits erfasste Ausgabenbuchung auswählen; dann müssen Kaufdatum und Kosten dazu passen. Ohne Verknüpfung erstellt die App eine neue Anschaffungsbuchung – bitte nicht ein zweites Mal buchen.
+
+Neue Anlagen starten als „Noch steuerlich prüfen“. Wähle erst nach Prüfung „Lineare Abschreibung“ mit der passenden Nutzungsdauer oder „Geprüfter Sofortabzug“. Die angezeigten sieben Jahre sind nur ein bearbeitbarer Planwert. Die App prüft weder GWG-Grenzen noch Sammelposten oder Sonderabschreibungen.
+
+Den Kaufbeleg fügst du bei der zugehörigen Anschaffungsbuchung unter „Buchungen“ hinzu. Korrigiere Kosten und Kaufdatum einer zugeordneten Anschaffung über „Anlagen“, damit beide Datensätze zusammenpassen.
+
+„Archivieren“ entfernt eine Anlage aus der aktiven Planung und dokumentiert den Grund. Das ist kein automatisch verbuchter Verkauf oder steuerlicher Anlagenabgang.
+
+11. E-Rechnungen und weitere Originalbelege
+
+Unter „Belege“ → „Beleg hochladen“ bewahrst du auch unabhängig von einer Buchung Dateien als E-Rechnung, Kontoauszug oder Vertrag auf. Das Hochladen allein erzeugt keine Buchung.
+
+XML-E-Rechnungen werden im ursprünglichen Dateiformat gespeichert. Die App prüft nur grundlegende Datei- und Sicherheitsmerkmale, nicht die Einhaltung von EN 16931 oder steuerliche Pflichtangaben. Zum Anzeigen kannst du den offiziellen Viewer unter https://www.e-rechnung.elster.de verwenden.
+
+Ein einfaches PDF ist keine strukturierte E-Rechnung. Kleinunternehmer dürfen grundsätzlich weiterhin sonstige Rechnungen ausstellen, müssen aber E-Rechnungen empfangen können.
+
+Rechnungen und Buchungsbelege sind grundsätzlich acht Jahre aufzubewahren. Für andere Unterlagen können sechs oder zehn Jahre gelten. Originale und unabhängige Sicherungen behalten.
+
+12. Den Monatsbericht für deine Steuerberatung erstellen
+
+Öffne „Monatsbericht“ und wähle oben im Bericht den „Berichtsmonat“. Der Bericht zeigt betriebliche Einnahmen und Auszahlungen, Zahlungsüberschuss, Buchungen, fehlende Belege, Anschaffungen und offene Rechnungen zum Monatsende.
+
+Die offenen Beträge werden aus dem heutigen Datenbestand rekonstruiert. Nachträgliche Korrekturen können den Bericht ändern. Speichere deshalb die tatsächlich weitergegebene Fassung als PDF.
+
+Trage unter „Absprachen und Hinweise“ den vereinbarten Betrag, die tatsächlich abgeführte Summe und Erläuterungen ein und klicke auf „Hinweise speichern“. Diese Angaben werden nicht als Betriebsausgabe gebucht. Mit „Monats-PDF speichern“ legst du den Bericht ab. Gib nicht automatisch die komplette Sicherung weiter, wenn ein Monatsbericht mit ausgewählten Belegen genügt.
+
+13. Steuern planen
+
+Unter „Steuern“ schätzt du deine Einkommensteuer für das Jahr. Die Seite ist in drei Schritte gegliedert:
+- „Einkommen“: Gehalt und Minijob Monat für Monat, mit Sozialbeiträgen und Abzügen.
+- „Planung“: Geschäftsgewinn aus der Buchhaltung, noch erwartete Einnahmen und Ausgaben, Sonderausgaben und Vorauszahlungen.
+- „Ergebnis“: geschätzte Jahressteuer, voraussichtliche Nachzahlung und wie viel du pro Monat zurücklegen solltest.
+
+Mit „Vorschau berechnen“ siehst du das Ergebnis, ohne zu speichern; „Planung speichern“ übernimmt deine Eingaben. Gehalt und Minijob erzeugen keine betrieblichen Buchungen. Die Berechnung ist eine Schätzung für den Standardfall (Einzelveranlagung, ohne Kinder) und ersetzt keine Steuerberatung.
+
+14. Jahresübersicht und Sicherung
+
+Wähle oben das Jahr und öffne „Jahresübersicht“. Prüfe die erfassten Zahlungen, fehlende Belege, Anlagen und die vorläufige EÜR-Vorbereitung. Die Übersicht ist keine amtliche EÜR und wird nicht an ELSTER übermittelt.
+
+Über „Exportieren“ bekommst du eine Jahres-CSV, eine druckbare Jahresübersicht und die „Vollständige ZIP-Sicherung“. Nach einem Export listet Klarbuch fehlende Belege mit „Buchung öffnen“ auf. Die ZIP-Sicherung umfasst alle Jahre, Buchungen, Rechnungen, Zahlungen, Anlagen, Einstellungen, Historie und die Originalbelege, aber keine gespeicherten Passwörter oder Zugangsschlüssel.
+
+Klarbuch sichert außerdem automatisch nach Änderungen. Den Stand siehst du unter „Einstellungen“ → „Ablage & Sicherung“. Bewahre Sicherungen geschützt auf und prüfe gelegentlich, ob sich das ZIP öffnen lässt.
+
+15. Deine einfache Routine
+
+- Nach jedem Zahlungseingang: zur Rechnung zuordnen oder einmalig als Buchung erfassen.
+- Nach jeder Ausgabe: Zahlungsdatum, Zuordnung und Beleg erfassen.
+- Bei neuen Anfragen: Lead im CRM anlegen und eine Wiedervorlage setzen.
+- Einmal pro Woche: offene Rechnungen, Wiedervorlagen und fehlende Belege ansehen; Kleinunternehmer-Grenzen im Blick behalten.
+- Am Monatsende: mit Kontoauszügen abgleichen, Monatsbericht prüfen und als PDF speichern.
+- Am Jahresende: Anlagen und Privatanteile prüfen, Jahresübersicht und CSV für die Steuererklärung vorbereiten.
+
+16. Für deine Fotografie-Aufträge
+
+Halte vor dem Shooting schriftlich fest: Leistungsumfang, Dauer, Bildanzahl, Bearbeitung, Liefertermin, Fahrtkosten, Zahlungsbedingungen und gegebenenfalls Anzahlung. Regle außerdem die Nutzungsrechte und eine gesonderte Freigabe für Portfolio oder Social Media. Unterschriebene Verträge findest du im CRM unter „Verträge“; weitere Unterlagen legst du unter „Belege“ als Vertrag ab.
+
+Bei ausländischen Software-Abos oder Werbeleistungen kann trotz Kleinunternehmerregelung Umsatzsteuer durch Reverse Charge anfallen. Prüfe solche Rechnungen gesondert.
+
+Quellen und fachliche Grenzen
+
+Gesetze und Informationen: § 19 UStG, § 34a UStDV, §§ 146 und 147 AO, § 7 EStG, BMF-FAQ zur E-Rechnung und ELSTER zur Anlage EÜR. Die Regeln können sich ändern. Kleinunternehmerstatus, Abschreibungen und besondere Zahlungen sind individuell zu prüfen. Klarbuch unterstützt die Organisation und Vorbereitung; es ist keine Bescheinigung vollständiger GoBD-Konformität und ersetzt keine steuerliche oder rechtliche Prüfung.
+
+https://www.gesetze-im-internet.de/ustg_1980/__19.html
+https://www.gesetze-im-internet.de/ustdv_1980/__34a.html
+https://www.gesetze-im-internet.de/ao_1977/__146.html
+https://www.gesetze-im-internet.de/ao_1977/__147.html
+https://www.gesetze-im-internet.de/estg/__7.html
+https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html
+https://www.elster.de/eportal/formulare-leistungen/alleformulare/euer

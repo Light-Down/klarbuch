@@ -1,0 +1,42 @@
+{
+  "name": "Erika Beispiel",
+  "businessName": "Erika Beispiel Fotografie",
+  "description": "Einzelunternehmerin, Kleinunternehmerin nach § 19 UStG, Fotografie",
+  "archiveBcc": "info@example.com",
+  "bankAppId": "00000000-0000-4000-8000-000000000000",
+  "bankRedirectUrl": "https://example.com/klarbuch-bank/",
+  "bankName": "Beispielbank",
+  "ownAccountPattern": "beispielinhaberin",
+  "privateRules": [
+    ["beispielverband", "Mitgliedsbeitrag"],
+    ["beispielamt", "Leistung vom Beispielamt"],
+    ["umbuchung|beispielruecklage", "Umbuchung auf dem Konto"],
+    ["jobticket", "Jobticket (privat)"],
+    ["musterwach", "Gehalt (Muster-Wach)"],
+    ["beispielimbiss", "Lohn Nebenjob (Beispielimbiss)"]
+  ],
+  "businessRules": [
+    ["seohelfer|mustermarketing", { "description": "Seohelfer (SEO für die Website)", "category": "Software & Abos", "share": 100 }]
+  ],
+  "splitPlans": [
+    { "match": "textbot", "privateFrom": 900, "splitAt": 1250, "businessTo": 1700,
+      "privateReason": "Textbot Privat-Tarif. Automatisch als privat aussortiert.",
+      "description": "Textbot Business-Tarif", "category": "Software & Abos",
+      "businessReason": "Textbot Business-Tarif, laut deiner Vorgabe geschäftlich." }
+  ],
+  "brands": [
+    ["textbot", "Textbot", "abos", true],
+    ["seohelfer|mustermarketing", "Seohelfer", "abos", true],
+    ["klangkiste", "Klangkiste", "abos", true],
+    ["muskelwerk", "Muskelwerk", "gesundheit", true],
+    ["mobilfix", "mobilfix", "telefon", true],
+    ["prepaidix", "Prepaidix", "telefon", true],
+    ["beispielstrom", "Beispielstrom", "wohnen", true],
+    ["cafebeispiel", null, "essen", false]
+  ],
+  "internalPattern": "beispielruecklage",
+  "benefitPattern": "beispielamt",
+  "taxNotes": [["Beispielzuschuss", "Steuerfrei. Nicht eintragen."]],
+  "prompts": {},
+  "deployHosts": ["mein-server"]
+}

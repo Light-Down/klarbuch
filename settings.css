@@ -1,0 +1,46 @@
+/* Einstellungen (settings.js) · Farben und Maße aus DESIGN.md „Atelier“. */
+
+/* Zahnrad-Knopf unten in der Leiste, im gleichen Format wie die Navigation. */
+aside .sidebarbottom .settingsbutton{display:flex;align-items:center;gap:12px;width:calc(100% - 4px);margin-left:2px!important;min-height:43px;padding:11px 13px;margin:0 0 6px;border:0;border-radius:6px;background:none;color:#d7d9cc;font:500 12px Manrope,sans-serif;text-align:left;cursor:pointer}
+aside .sidebarbottom .settingsbutton:hover{background:#36392f;color:#fffdf1}
+aside .sidebarbottom .settingsbutton.active{background:#dbe3c8;color:#282f23;font-weight:700}
+aside .sidebarbottom .settingsbutton:focus-visible{outline:2px solid #9b7841;outline-offset:2px}
+@media (max-width:1000px){aside .sidebarbottom .settingsbutton{font-size:11px;padding:10px}}
+@media (max-width:850px) and (min-width:641px){aside .sidebarbottom .settingsbutton{justify-content:center;padding:12px}}
+
+/* Umgebungsmenü: Untertitel gut lesbar (≥ 4,5:1 auf Papier). */
+.environmentpicker .environmentmenu a small{color:#5f6157}
+.environmentpicker .environmentmenu a[aria-current="page"] small{color:#6b5320}
+
+/* Absenderdaten leben in den Einstellungen; der Knopf bleibt für die Einstellungen im DOM. */
+#invoices #senderbutton{display:none}
+
+/* Jahresauswahl nur dort, wo sie etwas bewirkt. */
+body[data-page="settings"] #year,body[data-page="guide"] #year,body[data-page="online-billing"] #year{display:none}
+
+/* Einstellungsseite */
+#settings{max-width:980px;display:grid;gap:20px}
+#settings .settings-group{padding:8px 24px 10px}
+#settings .settings-group h2{font-size:16px;font-weight:650;letter-spacing:-.015em;margin:16px 0 4px;color:#292b25}
+#settings .settings-list{list-style:none;margin:0;padding:0}
+#settings .settings-list li{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-top:1px solid #deddd3}
+#settings .settings-list li:first-child{border-top:0}
+#settings .settings-text{min-width:0}
+#settings .settings-text strong{display:block;font-size:14px;font-weight:650;color:#292b25}
+#settings .settings-text p{margin:3px 0 0;font-size:12px;line-height:1.5;color:#68685e;max-width:62ch;overflow-wrap:anywhere}
+#settings .settings-list .btn{flex-shrink:0;min-width:92px;justify-content:center}
+#settings .settings-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#settings .settings-links a{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:150px;padding:9px 13px;line-height:1.3}
+#settings .settings-links a span{font-weight:650;color:#292b25}
+#settings .settings-links a small{font-size:11px;font-weight:400;color:#5f6157}
+#settings .settings-links a[aria-current="page"]{background:#dbe3c8;border-color:#b9c6a4}
+#settings .settings-links a[aria-current="page"] small{color:#3f4a37}
+#settings .btn:focus-visible,#settings a:focus-visible{outline:2px solid #9b7841;outline-offset:2px}
+@media (max-width:640px){
+  #settings{gap:16px}
+  #settings .settings-group{padding:4px 19px 6px}
+  #settings .settings-list li{flex-direction:column;align-items:stretch;gap:10px}
+  #settings .settings-list .btn{align-self:flex-start;min-height:44px}
+  #settings .settings-links{justify-content:flex-start}
+  #settings .settings-links a{flex:1 1 140px;min-height:44px}
+}

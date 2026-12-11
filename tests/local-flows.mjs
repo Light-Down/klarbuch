@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import worker from '../dist/server/index.js';
+import { createStore, sha } from '../local-storage.mjs';
+import { createServices } from '../local-services.mjs';
+import { readZip } from '../local-zip.mjs';
+import { monthHtml } from '../local-pdf.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url)),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-local-test-'));
+const store=createStore(root,path.join(temp,'data')),archiveRoot=path.join(temp,'archive'),driveRoot=path.join(temp,'drive');
+fs.mkdirSync(archiveRoot);fs.mkdirSync(driveRoot);
+const services=createServices({root,archiveRoot,driveRoot,store,worker}),env={DB:store.DB,BUCKET:store.BUCKET},origin='http://127.0.0.1:8787';
+async function api(url,body,method=body===undefined?'GET':'POST'){
+  const r=await worker.fetch(new Request(origin+url,{method,headers:{Origin:origin,...(body instanceof FormData?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)}),env);
+  const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;
+}
+async function local(url,body){const r=await services.route(new Request(origin+'/api/local/'+url,{method:'POST',headers:{Origin:origin,...(body instanceof FormData?{}:{'Content-Type':'application/json'})},body:body instanceof FormData?body:JSON.stringify(body)}));assert.equal(r.status,200);return r.json();}
+const form=(description,amount,file)=>{const f=new FormData();for(const [k,v]of Object.entries({date:'2026-09-30',description,type:'expense',amount,category:'Software',note:'',classification:'operating',turnover:0}))f.set(k,String(v));if(file)f.set('file',file);return f;};
+await api('/api/entries',form('Originalbeleg',12.50,new File([fs.readFileSync(path.join(root,'Anleitung.pdf'))],'original.pdf',{type:'application/pdf'})));
+const invoiceData={sender:'Test Fotografie',address:'Musterstraße 1\n60311 Frankfurt',taxId:'TEST-123',iban:'',email:'',customer:'Testkunde',customerAddress:'Testweg 2\n60311 Frankfurt',date:'2026-09-30',serviceDate:'2026-09-30',dueDate:'2026-10-15',note:'Testrechnung',items:[{description:'Fotoshooting mit Bildbearbeitung',quantity:1,unit:'Pauschale',price:18000}],advanceIds:[]};
+let invoice=await api('/api/invoices',{data:invoiceData,kind:'standard'});invoice=await api('/api/invoices/'+invoice.id+'/issue',{});
+await api('/api/invoices/'+invoice.id+'/pay',{date:'2026-09-30',amount:18000,idempotencyKey:crypto.randomUUID()});
+let lastDayInvoice=await api('/api/invoices',{data:{...invoiceData,items:[{description:'Noch offen am Monatsletzten',quantity:1,unit:'Pauschale',price:5000}]},kind:'standard'});
+await api('/api/invoices/'+lastDayInvoice.id+'/issue',{});
+await services.reconcile();
+const issued=path.join(archiveRoot,'2026','Rechnungen','2026-09-30_'+invoice.number+'.pdf');assert.ok(fs.readFileSync(issued).subarray(0,5).toString()==='%PDF-');
+const originalHash=sha(fs.readFileSync(issued));await services.reconcile();assert.equal(sha(fs.readFileSync(issued)),originalHash);
+await api('/api/month-note?month=2026-09',{note:'Test-Absprachen',agreedAmount:2000,transferredAmount:1500});
+const month=await api('/api/month-report?month=2026-09');assert.equal(month.income,18000);assert.equal(month.expense,1250);assert.equal(month.openAmount,5000);assert.ok(monthHtml(month).includes('Test-Absprachen'));
+const m=await local('export',{kind:'month',period:'2026-09'}),a=await local('export',{kind:'annual',period:'2026'}),csv=await local('export',{kind:'csv',period:'2026'});
+assert.ok(fs.existsSync(m.path)&&fs.existsSync(a.path));assert.ok(fs.readFileSync(csv.path,'utf8').includes('Originalbeleg'));
+const backup=await services.backup('Test');const bytes=fs.readFileSync(backup.path);assert.equal(sha(bytes),sha(fs.readFileSync(path.join(driveRoot,path.basename(backup.path)))));
+assert.equal(services.needsBackup(),false);await local('export',{kind:'csv',period:'2026'});assert.equal(services.needsBackup(),true);
+const files=readZip(bytes);assert.ok(files.has('lokal/klarbuch.sqlite'));assert.ok([...files.keys()].some(x=>x.startsWith('ablage/2026/Berichte/')));assert.ok([...files.keys()].some(x=>x.startsWith('lokal/issued/')&&x.endsWith('.pdf')));
+const dataBefore=store.read(),beforeState=store.state;
+const f=new FormData();f.set('file',new File([bytes],'backup.zip',{type:'application/zip'}));const preview=await local('restore/preview',f);assert.equal(preview.entries,2);assert.equal(preview.income,18000);assert.equal(preview.files,1);assert.equal(store.state,beforeState);
+await api('/api/entries',form('Nach der Prüfung geändert',1));await assert.rejects(()=>local('restore/confirm',{token:preview.token}),/Seit der Prüfung/);
+const f2=new FormData();f2.set('file',new File([bytes],'backup.zip',{type:'application/zip'}));const preview2=await local('restore/preview',f2);await local('restore/confirm',{token:preview2.token});
+assert.notEqual(store.state,beforeState);assert.ok(fs.existsSync(beforeState));assert.deepEqual(store.read(),dataBefore);assert.equal(sha(fs.readFileSync(issued)),originalHash);
+const portable=new Uint8Array(await (await worker.fetch(new Request(origin+'/api/backup'),env)).arrayBuffer());
+const f3=new FormData();f3.set('file',new File([portable],'online-export.zip',{type:'application/zip'}));const legacyPreview=await local('restore/preview',f3);assert.equal(legacyPreview.native,false);await local('restore/confirm',{token:legacyPreview.token});assert.deepEqual(store.read(),dataBefore);
+const corrupt=Buffer.from(bytes);corrupt[70]^=1;assert.throws(()=>readZip(corrupt));
+await assert.rejects(()=>services.route(new Request(origin+'/api/local/backup',{method:'POST',headers:{Origin:'https://evil.local'},body:'{}'})),/nicht akzeptiert/);
+// Changing an archived original must be detected rather than overwritten.
+const saved=fs.readFileSync(issued);fs.writeFileSync(issued,'changed');await assert.rejects(()=>services.reconcile(),/verändert/);assert.equal(fs.readFileSync(issued,'utf8'),'changed');fs.writeFileSync(issued,saved);await services.reconcile();
+store.close();
+const restarted=createStore(root,path.join(temp,'data'));assert.deepEqual(restarted.read(),dataBefore);restarted.close();
+console.log('PASS: persistent database, original receipt mirror, immutable invoice PDF, period PDFs/CSV, native ZIP with hashes, Drive copy, preview, stale-preview rejection, non-destructive restore, portable online import, CRC, cross-origin rejection, original tamper detection, restart');
+console.log('TEST_OUTPUT='+temp);

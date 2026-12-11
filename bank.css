@@ -1,0 +1,129 @@
+/* Bankkonto: Einrichtung und Prüfliste, im Stil der KI-Belege. */
+#bank .panel{margin-bottom:20px}
+#bank h2{margin:0 0 10px}
+#bank p{margin:6px 0;max-width:80ch}
+#bank .bank-muted{color:var(--muted,#68685e);font-size:12px}
+#bank .bank-warn{color:#8a4b14;font-size:12px}
+#bank .bank-steps{margin:14px 0 0;padding-left:20px;display:grid;gap:18px}
+#bank .bank-steps li.is-done>strong::after{content:' ✓';color:var(--green,#315b48)}
+#bank .bank-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:8px 0 4px}
+#bank .bank-row label{min-width:200px;flex:1}
+#bank .bank-row .bank-wide{flex-basis:100%}
+#bank .bank-status{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;flex-wrap:wrap}
+#bank .bank-actions{display:flex;gap:8px;flex-wrap:wrap}
+/* Prüfliste als Karten: wer, wofür, wann, wie viel; darunter der Vorschlag und eine Hauptaktion. Mobil zuerst, nichts seitlich. */
+:is(#bank,#receipt-ai) .bk-status{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:14px 18px}
+:is(#bank,#receipt-ai) .bk-bank{display:flex;flex-direction:column;gap:2px;min-width:0}
+:is(#bank,#receipt-ai) .bk-bank strong{font-size:15px}
+:is(#bank,#receipt-ai) .bk-bank span{font-size:12.5px;color:var(--muted,#68685e)}
+:is(#bank,#receipt-ai) .bk-status-actions{display:flex;gap:6px;align-items:center;position:relative}
+:is(#bank,#receipt-ai) .bk-status .bank-warn{flex-basis:100%;margin:0}
+:is(#bank,#receipt-ai) .bk-menu{position:relative}
+:is(#bank,#receipt-ai) .bk-menu>summary{list-style:none;cursor:pointer;min-width:36px;text-align:center}
+:is(#bank,#receipt-ai) .bk-menu>summary::-webkit-details-marker{display:none}
+:is(#bank,#receipt-ai) .bk-menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:260px;display:grid;gap:8px;padding:12px;border:1px solid var(--line,#deddd3);border-radius:12px;background:var(--paper,#fffef9);box-shadow:0 14px 36px rgba(0,0,0,.18)}
+:is(#bank,#receipt-ai) .bk-menu>div .btn{width:100%;justify-content:center}
+:is(#bank,#receipt-ai) .bk-panel{padding:6px 18px 10px}
+:is(#bank,#receipt-ai) .bk-group{padding:12px 0 6px}
+:is(#bank,#receipt-ai) .bk-group+.bk-group{border-top:1px solid var(--line,#deddd3);margin-top:8px}
+:is(#bank,#receipt-ai) .bk-grouphead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
+:is(#bank,#receipt-ai) .bk-grouphead h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+:is(#bank,#receipt-ai) .bk-grouphead p{margin:2px 0 0}
+:is(#bank,#receipt-ai) .bk-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--chip-ground,#eeede4);color:var(--chip-ink,#4a4a42);font-size:12px;font-weight:700}
+:is(#bank,#receipt-ai) .bk-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+:is(#bank,#receipt-ai) .bk-card{padding:14px;border:1px solid var(--line,#deddd3);border-radius:14px;background:var(--raised,#fff);transition:opacity .2s,transform .2s}
+:is(#bank,#receipt-ai) .bk-card.is-leaving{opacity:0;transform:translateY(-6px) scale(.98)}
+:is(#bank,#receipt-ai) .bk-top{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center}
+:is(#bank,#receipt-ai) .bk-avatar{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:16px;background:#fbe3e0;color:#a2392d}
+:is(#bank,#receipt-ai) .is-in .bk-avatar{background:#ddf3e8;color:#1f7a53}
+:is(#bank,#receipt-ai) .bk-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+:is(#bank,#receipt-ai) .bk-who strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#bank,#receipt-ai) .bk-who span{font-size:12.5px;color:var(--muted,#68685e);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#bank,#receipt-ai) .bk-amt{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(#bank,#receipt-ai) .is-in .bk-amt,:is(#bank,#receipt-ai) .bk-amt.is-in{color:#1f7a53}
+:is(#bank,#receipt-ai) .bk-plan{margin:10px 0 0;padding:8px 10px;border-radius:10px;font-size:13px;font-weight:600;background:var(--chip-ground,#f2f1ea);max-width:none}
+:is(#bank,#receipt-ai) .bk-plan::before{content:'→ ';opacity:.6}
+:is(#bank,#receipt-ai) .bk-plan.tone-in{color:#1f7a53}
+:is(#bank,#receipt-ai) .bk-plan.tone-out{color:inherit}
+:is(#bank,#receipt-ai) .bk-plan.tone-off{color:var(--muted,#68685e);font-weight:500}
+:is(#bank,#receipt-ai) .bk-plan.tone-warn{color:#9a5a12}
+:is(#bank,#receipt-ai) .bk-plan em{font-style:normal;font-weight:500;font-size:11.5px;color:var(--muted,#68685e);margin-left:4px}
+:is(#bank,#receipt-ai) .bk-note{margin:8px 0 0;padding:8px 10px;border-left:3px solid #d9822b;border-radius:6px;background:#fdf0e1;font-size:13px;max-width:none}
+:is(#bank,#receipt-ai) .bk-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+:is(#bank,#receipt-ai) .bk-actions .btn{min-height:40px;padding-inline:16px}
+:is(#bank,#receipt-ai) .bk-actions .btn.primary{min-width:120px}
+:is(#bank,#receipt-ai) .btn.ghost{background:transparent;border-color:transparent;color:var(--muted,#68685e)}
+:is(#bank,#receipt-ai) .bk-edit{display:grid;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--line,#deddd3);border-radius:12px}
+:is(#bank,#receipt-ai) .bk-edit label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+:is(#bank,#receipt-ai) .bk-seg{display:flex;flex-wrap:wrap;gap:6px}
+:is(#bank,#receipt-ai) .bk-seg button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line,#deddd3);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+:is(#bank,#receipt-ai) .bk-seg button[aria-checked=true]{background:#ece8ff;border-color:#8f7bff;color:#4b38c9;font-weight:650}
+:is(#bank,#receipt-ai) .bk-share{display:grid;gap:6px;font-size:12.5px}
+:is(#bank,#receipt-ai) .bk-pct{flex-direction:row!important;align-items:center;gap:4px!important}
+:is(#bank,#receipt-ai) .bk-pct input{width:72px}
+:is(#bank,#receipt-ai) .bk-raw{margin-top:10px;font-size:12.5px}
+:is(#bank,#receipt-ai) .bk-raw summary{cursor:pointer;color:var(--muted,#68685e);width:max-content}
+:is(#bank,#receipt-ai) .bk-raw dl{margin:8px 0 0;display:grid;gap:2px}
+:is(#bank,#receipt-ai) .bk-raw dt{color:var(--muted,#68685e);font-size:11.5px;margin-top:6px}
+:is(#bank,#receipt-ai) .bk-raw dd{margin:0;word-break:break-word}
+:is(#bank,#receipt-ai) .bk-text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.5}
+:is(#bank,#receipt-ai) .bk-empty{text-align:center;padding:28px 18px}
+:is(#bank,#receipt-ai) .bk-done{padding:12px 18px}
+:is(#bank,#receipt-ai) .bk-done summary{cursor:pointer;font-weight:650;display:flex;align-items:center;gap:8px}
+:is(#bank,#receipt-ai) .bk-done ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+:is(#bank,#receipt-ai) .bk-done li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;font-size:13px}
+:is(#bank,#receipt-ai) .bk-done li>div{display:flex;flex-direction:column;min-width:0}
+:is(#bank,#receipt-ai) .bk-done li strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){
+  :is(#bank,#receipt-ai) .bk-panel{padding:4px 12px 8px}
+  :is(#bank,#receipt-ai) .bk-grouphead>.btn{width:100%;min-height:44px}
+  :is(#bank,#receipt-ai) .bk-card{padding:12px}
+  :is(#bank,#receipt-ai) .bk-actions{flex-wrap:nowrap}
+  :is(#bank,#receipt-ai) .bk-actions .btn{flex:0 1 auto;padding-inline:14px;min-width:0}
+  :is(#bank,#receipt-ai) .bk-actions .btn.primary{flex:1 1 auto;min-width:0}
+  :is(#bank,#receipt-ai) .bk-actions .btn.ghost{padding-inline:8px}
+  :is(#bank,#receipt-ai) .bk-done li{grid-template-columns:minmax(0,1fr) auto}
+  :is(#bank,#receipt-ai) .bk-done li .btn{grid-column:1/-1;justify-self:start}
+  :is(#bank,#receipt-ai) .bk-menu>div{right:-4px;width:min(280px,80vw)}
+  #bank{padding-bottom:90px}
+}
+/* Reiter KI */
+.ki-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:auto;border-radius:9px;background:#b5522b;color:#fff;font-size:11px;font-weight:700}
+.ki-badge.hide{display:none}
+#ki .panel{margin-bottom:20px}
+#ki h2{margin:0 0 10px}
+#ki p{margin:6px 0;max-width:85ch}
+#ki .ki-intro{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;flex-wrap:wrap}
+#ki .ki-intro>div:first-child{flex:1 1 420px}
+#ki .ki-muted{color:var(--muted,#68685e);font-size:13px}
+#ki .ki-warn{color:#8a4b14;font-size:13px}
+#ki .ki-toggle{display:flex!important;flex-direction:row!important;gap:8px;align-items:center;margin-top:10px;font-weight:600;width:auto}
+#ki .ki-toggle input{width:auto!important;margin:0;flex:none}
+#ki .ki-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#ki .ki-list{list-style:none;margin:0;padding:0}
+#ki .ki-note{padding:14px 0 14px 14px;border-bottom:1px solid var(--line,#deddd3);border-left:3px solid transparent}
+#ki .ki-note.is-open{border-left-color:#b5522b}
+#ki .ki-note.is-gebucht{border-left-color:var(--green,#315b48)}
+#ki .ki-meta{display:flex;gap:12px;font-size:12px;color:var(--muted,#68685e);margin-bottom:3px}
+#ki .ki-kind{font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+#ki .ki-actions{display:flex;gap:8px;margin-top:6px}
+#ki .ki-actions:empty{display:none}
+
+/* Frag Klarbuch */
+.ki-ask{margin-bottom:20px}
+.ki-ask-log{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px}
+.ki-ask-q{align-self:flex-end;max-width:80%;padding:8px 12px;border-radius:12px;background:rgba(44,82,60,.1);font-weight:500}
+.ki-ask-a{max-width:90%;line-height:1.55}
+.ki-ask-a p{margin:0 0 8px}.ki-ask-a ul{margin:0 0 8px;padding-left:20px}
+.ki-ask-a.is-error{color:#8a2b17}
+.ki-ask-examples{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.ki-ask-form{display:flex;gap:8px;margin:0 0 8px}
+.ki-ask-form input{flex:1;min-width:0}
+
+/* Entscheidung direkt in der KI-Liste */
+.ki-decide{display:grid;grid-template-columns:2fr 1.4fr 1fr;gap:10px 12px;margin:10px 0 4px;padding:12px;border:1px solid rgba(0,0,0,.1);border-radius:10px}
+.ki-decide label{display:flex;flex-direction:column;gap:4px;font-size:.88em}
+.ki-decide .ki-share{display:flex;align-items:center;gap:6px}.ki-decide .ki-share input{width:80px}
+.ki-decide .ki-presets,.ki-decide .ki-actions,.ki-decide p{grid-column:1/-1}
+.ki-decide .ki-presets{display:flex;gap:6px}
+@media (max-width:760px){.ki-decide{grid-template-columns:1fr}}

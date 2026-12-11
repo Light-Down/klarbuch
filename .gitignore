@@ -1,0 +1,46 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.local-data/
+dist/
+.DS_Store
+mac/Klarbuch.iconset/
+local-config.json
+output/
+tmp/
+*.tar.gz
+
+# Persönliche Einstellungen und Daten – nie ins git
+owner.local.json
+*.local.txt
+*.local.pdf
+daten/
+archiv*/
+**/archiv/
+Sicherungen/
+Backups/
+Belege/
+*.db
+*.sqlite
+*.sqlite-*
+*.log
+*.pem
+*.key
+private-credentials/
+contract-sync.json
+online-sync.json
+fuji-live
+ersatz-bereit.json
+# Screenshots mit echten Kundendaten, Tests mit echten Gehaltsdaten
+final/
+tests/payroll-import.mjs
+*.bundle
+
+# Private Betriebsnotizen (Server, Sicherungen, Abläufe) – nur lokal
+README-MAC.txt
+VERTRAGSUEBERNAHME.md
+AUTOVERSAND-ANZAHLUNG.md
+BCC-VERSAND.md
+CRM.md
+*.local.md

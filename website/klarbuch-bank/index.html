@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Zurück zu Klarbuch</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:520px;margin:15vh auto;padding:0 20px;color:#263b32}a{color:#216352}</style>
+</head>
+<body>
+<h1 style="font-size:22px">Zurück zu Klarbuch …</h1>
+<p id="msg">Du wirst gleich weitergeleitet. Diese Seite speichert nichts.</p>
+<script>
+// Weiterleitung nach der Bank-Freigabe (Enable Banking) an die lokale Klarbuch-Adresse.
+// Der Port steckt im state (kb8787., kb8789., kb8794.). Nichts wird hier gespeichert oder verschickt.
+(function(){
+  var p=new URLSearchParams(location.search),s=p.get('state')||'',m=/^kb(8787|8789|8794)\.[A-Za-z0-9_-]{10,64}$/.exec(s);
+  if(!m){document.getElementById('msg').textContent='Diese Adresse ist nur für die Rückkehr von der Bank zu Klarbuch gedacht.';return;}
+  var keep=new URLSearchParams();['state','code','error','error_description'].forEach(function(k){if(p.has(k))keep.set(k,p.get(k));});
+  var target='http://127.0.0.1:'+m[1]+'/bank/rueckkehr?'+keep.toString();
+  document.getElementById('msg').innerHTML='Falls nichts passiert: <a id="go">hier weiter zu Klarbuch</a>.';
+  document.getElementById('go').href=target;
+  history.replaceState(null,'',location.pathname);
+  location.replace(target);
+})();
+</script>
+</body>
+</html>

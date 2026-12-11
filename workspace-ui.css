@@ -1,0 +1,38 @@
+/* Struktur für Seitenleiste, Seitenköpfe und Übersicht (body.ws-on, beide Umgebungen). Farben aus DESIGN.md. */
+aside .navlabel,.ws-on aside .tagline{display:none}
+.ws-on .ws-tucked{display:none!important}
+.ws-on .navmobile button{position:relative}
+.ws-on aside nav.nav{gap:2px}
+.ws-on aside .ws-sep{height:1px;background:#3b3e34;margin:10px 12px}
+.ws-on aside nav.nav button{position:relative}
+.ws-on .ws-badge{margin-left:auto;min-width:20px;padding:1px 7px;border-radius:10px;background:#3b3e34;color:#d7d9cc;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.ws-on .ws-badge.ws-badge-warn{background:#c9a36a;color:#272923}
+.ws-on aside nav.nav button.active .ws-badge{background:#315b48;color:#fffef9}
+.ws-on .heading .eyebrow,.ws-on .reportcard .eyebrow{display:none}
+.ws-on #subtitle{display:none}
+body.ws-on #overview .grid>.reportcard{display:none!important}
+.ws-on .ws-todo{margin:20px 0}
+.ws-on .ws-todo .paneltitle{margin-bottom:6px}
+.ws-on .ws-list{list-style:none;margin:0;padding:0}
+.ws-on .ws-list li{padding:11px 0;border-top:1px solid #deddd3}
+.ws-on .ws-list li:first-child{border-top:0}
+.ws-on .ws-list p{margin:0;font-size:13px;line-height:1.5;color:#292b25}
+.ws-on .ws-list li.ws-warn p{color:#7a3a2c}
+.ws-on .ws-list li.ws-warn strong{color:#973d2c}
+.ws-on .ws-list strong{font-weight:650}
+.ws-on .ws-more{font-size:12px;color:#68685e;margin:4px 0 0}
+.ws-on .ws-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ws-on .ws-done{font-size:13px;color:#4d5645;margin:0}
+.ws-on .ws-invoicecard{display:flex;flex-direction:column;gap:14px}
+.ws-on .ws-invoicecard h2{margin:0;font-size:16px}
+.ws-on .ws-sums{margin:0;display:flex;flex-direction:column;gap:0}
+.ws-on .ws-sums>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid #deddd3}
+.ws-on .ws-sums>div:first-child{border-top:0}
+.ws-on .ws-sums dt{font-size:12px;color:#68685e}
+.ws-on .ws-sums dd{margin:0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:#292b25}
+.ws-on .ws-sums .ws-warn dt,.ws-on .ws-sums .ws-warn dd{color:#973d2c}
+.ws-on .ws-link{font:inherit;font-size:12px;font-weight:600;color:#315b48;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ws-on .ws-link:hover{color:#234a38}
+.ws-on .ws-todo button:focus-visible,.ws-on .ws-invoicecard button:focus-visible{outline:2px solid #9b7841;outline-offset:2px}
+@media (max-width:850px){.ws-on aside .ws-sep{margin:8px 6px}.ws-on .ws-badge{position:absolute;top:4px;right:6px;min-width:16px;padding:0 4px;line-height:16px;font-size:10px}}
+body.ws-on #overview .grid>.ws-invoicecard{display:flex!important}

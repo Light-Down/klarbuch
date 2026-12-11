@@ -1,0 +1,503 @@
+/* Klarbuch · Nacht
+   Dunkles Design (Standard). Aufbau: night-base.css rechnet jede vorhandene Farbregel ins Dunkle um,
+   diese Datei setzt darauf die eigentliche Gestaltung: Flächen, Rollenfarben, Seitenleiste, Bewegung.
+   Rollen: Violett = Aktion, Auswahl, Marke. Orange = offen, Hinweis, Rückfrage. Rot = überfällig, Ausgabe, Fehler.
+   Grün = Geld, das hereinkommt (und nur das). */
+html[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#121017;--paper:#1a1721;--raised:#221e2c;--sunken:#0e0c12;
+  --line:#2d2838;--line-strong:#3d374b;
+  --ink:#edeaf3;--muted:#a49eb3;--faint:#7d778c;
+  --accent:#8f7bff;--accent-fill:#7862f2;--accent-fill-hover:#8a76f7;--accent-ink:#b9adff;--accent-ground:#261f45;
+  --orange:#ffa24d;--orange-ground:#3a2714;
+  --red:#ff7366;--red-ground:#3d1c1d;
+  --income:#44d39a;--income-ground:#12352a;
+  --signature:linear-gradient(135deg,#8f7bff 0%,#ff6f7d 55%,#ffa24d 100%);
+  /* Namen aus dem bisherigen Design, damit alle Bereiche mitziehen */
+  --green:var(--accent-ink);--dark:var(--ink);--hover:#262231;--focus:var(--accent);
+  --sidebar:var(--sunken);--sidebar-text:#c9c3d6;
+  --nav-active:var(--accent-ground);--nav-active-ink:#fff;
+  --input-line:var(--line-strong);--input-paper:#15121b;--chip-ground:#272333;--chip-ink:#bdb7cb;
+  --radius:14px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+html[data-theme=dark] body{background:var(--bg);color:var(--ink);caret-color:var(--accent)}
+html[data-theme=dark] ::selection{background:#4a3da0;color:#fff}
+html[data-theme=dark] *{scrollbar-color:#3d374b transparent}
+html[data-theme=dark] :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Seitenleiste ---------- */
+html[data-theme=dark] aside{background:var(--sunken);color:var(--sidebar-text);border-right:1px solid #1d1a25}
+html[data-theme=dark] .brand{color:#fff}
+html[data-theme=dark] .brandmark{background:var(--signature);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=dark] .brand>span:last-child>span{color:var(--orange)!important}
+html[data-theme=dark] .nav button{color:#b5afc3;border-radius:9px}
+html[data-theme=dark] .nav button:hover{background:#1b1823;color:#fff}
+html[data-theme=dark] .nav button.active{background:#1f1b2b;color:#fff;font-weight:650}
+html[data-theme=dark] .nav button.active::before{content:"";position:absolute;left:-19px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--signature)}
+html[data-theme=dark] .nav button.active .ico{color:var(--accent-ink)}
+html[data-theme=dark].ws-on aside .ws-sep,html[data-theme=dark] .ws-on aside .ws-sep{background:#221f2b}
+html[data-theme=dark] .ws-on .ws-badge{background:#262231;color:#c9c3d6}
+html[data-theme=dark] .ws-on .ws-badge.ws-badge-warn{background:var(--orange);color:#231405}
+html[data-theme=dark] .ws-on aside nav.nav button.active .ws-badge{background:var(--accent-fill);color:#fff}
+html[data-theme=dark] .ws-on aside nav.nav button.active .ws-badge.ws-badge-warn{background:var(--orange);color:#231405}
+html[data-theme=dark] .profile{border-color:#221f2b}
+html[data-theme=dark] .profile small{color:var(--faint)}
+html[data-theme=dark] .environmentpicker summary:hover{background:#1b1823}
+html[data-theme=dark] .environmentpicker .avatar{background:#262231!important;color:#fff!important;border-radius:8px}
+html[data-theme=dark] .environmentname{color:#edeaf3}
+html[data-theme=dark] .environmentmenu{background:var(--raised);border-color:var(--line-strong);box-shadow:0 16px 40px #000a}
+html[data-theme=dark] .environmentmenu a{color:var(--ink)}
+html[data-theme=dark] .environmentmenu a:hover{background:#2c2739}
+html[data-theme=dark] .environmentmenu small{color:var(--muted)}
+/* Umschalter Buchhaltung / CRM / Finanzen */
+html[data-theme=dark] .crm-switch{background:#15121b;border-color:#262231;border-radius:11px}
+html[data-theme=dark] .crm-switch button{color:#a49eb3;background:transparent;border-radius:8px}
+html[data-theme=dark] .crm-switch button:hover{color:#fff}
+html[data-theme=dark] .crm-switch button[aria-pressed=true]{background:#2a2540;color:#fff;box-shadow:inset 0 0 0 1px #3b3360}
+/* Handy-Leiste */
+html[data-theme=dark] .navmobile{background:#0e0c12f2;border-top:1px solid #221f2b;backdrop-filter:blur(14px)}
+html[data-theme=dark] .navmobile button{color:#a49eb3}
+html[data-theme=dark] .navmobile button.active{color:#fff;background:#1f1b2b}
+html[data-theme=dark] .navmobile button.active .ico{color:var(--accent-ink)}
+html[data-theme=dark] .mobile-more{background:#16131c;color:#c9c3d6;border-color:#221f2b}
+
+/* ---------- Kopfzeile ---------- */
+html[data-theme=dark] .topbar{border-color:var(--line);color:var(--faint)}
+html[data-theme=dark] #crumb{color:var(--muted)!important}
+html[data-theme=dark] .breadcrumb>span:first-child{color:#4a4458!important}
+html[data-theme=dark] #saveStatus{color:var(--faint)}
+html[data-theme=dark] .pill{border-color:var(--line-strong);color:var(--muted)}
+html[data-theme=dark] .pill .dot{background:var(--income)}
+html[data-theme=dark] .testbadge{background:var(--orange-ground);color:var(--orange);border:0;border-radius:999px;padding:5px 11px}
+html[data-theme=dark] h1{color:#fff;font-weight:700;letter-spacing:-.035em}
+html[data-theme=dark] h2,html[data-theme=dark] h3{color:var(--ink)}
+
+/* ---------- Knöpfe und Felder ---------- */
+html[data-theme=dark] .btn{background:#211d2b;border:1px solid var(--line-strong);color:var(--ink);border-radius:9px}
+html[data-theme=dark] .btn:hover{background:#2b2637;border-color:#4b4460}
+html[data-theme=dark] .btn:active{transform:translateY(1px)}
+html[data-theme=dark] .btn.primary,html[data-theme=dark] dialog.klarbuch-dialog .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;box-shadow:0 1px 0 #ffffff26 inset,0 6px 18px -8px #7862f2}
+html[data-theme=dark] .btn.primary:hover{background:var(--accent-fill-hover);border-color:var(--accent-fill-hover)}
+html[data-theme=dark] dialog.klarbuch-dialog .btn:not(.primary){background:#211d2b;color:var(--ink);border-color:var(--line-strong)}
+html[data-theme=dark] .btn.danger,html[data-theme=dark] .rowaction.danger,html[data-theme=dark] .il-danger{color:var(--red)}
+html[data-theme=dark] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]){background-color:var(--input-paper);border-color:var(--line-strong);color:var(--ink);border-radius:9px}
+html[data-theme=dark] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):hover{border-color:#4b4460}
+html[data-theme=dark] :is(input,select,textarea):focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px #8f7bff33}
+html[data-theme=dark] ::placeholder{color:var(--faint)}
+html[data-theme=dark] input[type=checkbox],html[data-theme=dark] input[type=radio]{accent-color:var(--accent-fill)}
+html[data-theme=dark] label{color:var(--muted)}
+html[data-theme=dark] a{color:var(--accent-ink)}
+html[data-theme=dark] .err{color:var(--red)}
+
+/* ---------- Flächen ---------- */
+html[data-theme=dark] .panel,html[data-theme=dark] .cards{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+html[data-theme=dark] .info{background:#1f1b2b;border:1px solid var(--line);color:var(--muted);border-radius:11px}
+html[data-theme=dark] dialog{background:var(--raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:18px;box-shadow:0 30px 90px #000c}
+html[data-theme=dark] dialog::backdrop{background:#07060acc;backdrop-filter:blur(3px)}
+html[data-theme=dark] .dialoghead{border-color:var(--line)}
+html[data-theme=dark] .close{color:var(--muted)}
+html[data-theme=dark] .close:hover{color:#fff;background:#2c2739}
+html[data-theme=dark] .toast,html[data-theme=dark] #toast{background:#2c2739;color:#fff;border:1px solid #4b4460;box-shadow:0 14px 36px #000a}
+
+/* ---------- Kennzahlen der Übersicht ---------- */
+html[data-theme=dark] .cards{overflow:hidden}
+html[data-theme=dark] .card{background:transparent;border-color:var(--line)}
+html[data-theme=dark] .card .cardhead{color:var(--muted)}
+html[data-theme=dark] .card .amount{color:#fff;font-weight:700}
+html[data-theme=dark] .card .sub{color:var(--faint)}
+html[data-theme=dark] .card.featured{background:radial-gradient(120% 140% at 0% 0%,#2a2152 0%,#1f1a36 45%,#1a1721 100%);border-color:var(--line);position:relative}
+html[data-theme=dark] .card.featured::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--signature)}
+html[data-theme=dark] .card.featured .cardhead,html[data-theme=dark] .card.featured .sub{color:#c9c0f2}
+html[data-theme=dark] .card.featured .amount{color:#fff}
+html[data-theme=dark] .badgeicon{background:#262231;color:var(--muted)}
+
+/* ---------- Tabellen ---------- */
+html[data-theme=dark] table{color:var(--ink)}
+html[data-theme=dark] th{background:#1f1b28;color:var(--faint);border-color:var(--line);font-weight:600}
+html[data-theme=dark] td{border-color:#262130}
+html[data-theme=dark] tbody tr:hover td{background:#201c29}
+html[data-theme=dark] .tablepanel{overflow:hidden}
+
+/* ---------- Status ---------- */
+html[data-theme=dark] .chip,html[data-theme=dark] .il-chip{background:var(--chip-ground);color:var(--chip-ink);border-radius:999px;padding:3px 10px;font-weight:600}
+html[data-theme=dark] .il-chip-open,html[data-theme=dark] .il-chip-partial,html[data-theme=dark] .status.open{background:var(--orange-ground);color:var(--orange)}
+html[data-theme=dark] .il-chip-paid,html[data-theme=dark] .status.paid{background:var(--income-ground);color:var(--income)}
+html[data-theme=dark] .il-chip-overdue{background:var(--red-ground);color:var(--red)}
+html[data-theme=dark] .il-chip-draft,html[data-theme=dark] .il-chip-cancelled{background:#262231;color:var(--muted)}
+
+/* ---------- Zu erledigen (Übersicht) ---------- */
+html[data-theme=dark] .ws-on .ws-list li{border-color:var(--line);padding:13px 0 13px 18px;position:relative}
+html[data-theme=dark] .ws-on .ws-list li::before{content:"";position:absolute;left:0;top:19px;width:7px;height:7px;border-radius:50%;background:var(--orange)}
+html[data-theme=dark] .ws-on .ws-list li.ws-warn::before{background:var(--red)}
+html[data-theme=dark] .ws-on .ws-list p{color:var(--ink)}
+html[data-theme=dark] .ws-on .ws-list li.ws-warn p{color:var(--ink)}
+html[data-theme=dark] .ws-on .ws-list li.ws-warn strong{color:var(--red)}
+html[data-theme=dark] .ws-on .ws-more,html[data-theme=dark] .ws-on .ws-sums dt{color:var(--muted)}
+html[data-theme=dark] .ws-on .ws-sums>div{border-color:var(--line)}
+html[data-theme=dark] .ws-on .ws-sums dd{color:#fff}
+html[data-theme=dark] .ws-on .ws-sums .ws-warn dt,html[data-theme=dark] .ws-on .ws-sums .ws-warn dd{color:var(--red)}
+html[data-theme=dark] .ws-on .ws-link{color:var(--accent-ink)}
+html[data-theme=dark] .ws-on .ws-done{color:var(--income)}
+
+/* ---------- Rechnungsliste ---------- */
+html[data-theme=dark] .il-summary{border-color:var(--line);background:transparent}
+html[data-theme=dark] .il-summary>*{border-color:var(--line)}
+html[data-theme=dark] .il-summary .il-overdue,html[data-theme=dark] .il-summary .il-warn{background:linear-gradient(180deg,#3d1c1d99,#3d1c1d33);color:var(--red)}
+html[data-theme=dark] .il-todo{border-color:var(--line);background:transparent}
+html[data-theme=dark] .il-todoitem{border-color:var(--line)}
+html[data-theme=dark] .il-tabs button{color:var(--muted);border-radius:9px}
+html[data-theme=dark] .il-tabs button.il-on,html[data-theme=dark] .il-tabs button[aria-pressed=true],html[data-theme=dark] .il-tabs button[aria-selected=true]{background:var(--accent-ground);color:#fff;border-color:#3b3360}
+html[data-theme=dark] .il-tablewrap{border-color:var(--line);border-radius:12px}
+html[data-theme=dark] .il-menu{background:var(--raised);border-color:var(--line-strong);box-shadow:0 16px 40px #000a}
+html[data-theme=dark] .il-menu button:hover{background:#2c2739}
+html[data-theme=dark] .il-muted,html[data-theme=dark] .il-nr{color:var(--muted)}
+
+/* ---------- Bewegung: kurz, einmal, mit Anlass ---------- */
+@media (prefers-reduced-motion:no-preference){
+  html[data-theme=dark] main>section:not(.hide),html[data-theme=dark] main#crm,html[data-theme=dark] main#finance{animation:kb-enter .26s var(--ease)}
+  html[data-theme=dark] dialog[open]{animation:kb-pop .22s var(--ease)}
+  html[data-theme=dark] dialog[open]::backdrop{animation:kb-fade .2s ease-out}
+  html[data-theme=dark] .btn{transition:background-color .16s ease-out,border-color .16s ease-out,transform .08s ease-out,box-shadow .16s ease-out}
+  html[data-theme=dark] .nav button.active::before{animation:kb-bar .28s var(--ease)}
+  html[data-theme=dark] .kb-grow{transform-origin:bottom;animation:kb-grow .6s var(--ease) both}
+  html[data-theme=dark] .kb-growx{transform-origin:left;animation:kb-growx .6s var(--ease) both}
+}
+@keyframes kb-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes kb-pop{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes kb-fade{from{opacity:0}to{opacity:1}}
+@keyframes kb-bar{from{transform:scaleY(0)}to{transform:none}}
+@keyframes kb-grow{from{transform:scaleY(0)}to{transform:none}}
+@keyframes kb-growx{from{transform:scaleX(0)}to{transform:none}}
+
+/* ---------- Übersicht als Dashboard ----------
+   Oben links die eine große Zahl (Überschuss), rechts daneben das Jahr. Darunter, was zu tun ist. */
+html[data-theme=dark] #overview:not(.hide){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:stretch}
+html[data-theme=dark] #overview>*{grid-column:1/-1;margin:0!important;order:10}
+html[data-theme=dark] #overview>.grid{display:contents}
+html[data-theme=dark] #overview>.cards{order:1;grid-column:1/6;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}
+html[data-theme=dark] #overview>.grid>.panel:first-child{order:2;grid-column:6/-1;display:flex;flex-direction:column}
+html[data-theme=dark] #overview>.ws-todo{order:3;grid-column:1/9}
+html[data-theme=dark] #overview>.grid>.ws-invoicecard{order:4;grid-column:9/-1}
+html[data-theme=dark] #overview>#tax-reserve{order:5;grid-column:1/7}
+html[data-theme=dark] #overview>#taxbanner{order:6;grid-column:7/-1;background:var(--paper);border-radius:var(--radius);padding:24px}
+html[data-theme=dark] #overview>#recent{order:7}
+html[data-theme=dark] #overview>#localbanner{order:20;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0 0!important;color:var(--faint);font-size:11px}
+html[data-theme=dark] #overview>#localbanner p{color:var(--orange)!important}
+/* Kennzahlen: Überschuss groß, Einnahmen grün, Ausgaben rot */
+html[data-theme=dark] #overview .card{border:0;border-top:1px solid var(--line);padding:22px 24px;min-width:0}
+html[data-theme=dark] #overview .card.featured{order:-1;grid-column:1/-1;border-top:0;padding:28px 24px 30px}
+html[data-theme=dark] #overview .card.featured .cardhead{font-size:13px}
+html[data-theme=dark] #overview .card.featured .amount{font-size:clamp(34px,3.4vw,50px);font-weight:800;letter-spacing:-.04em;line-height:1.1;margin:10px 0 8px}
+html[data-theme=dark] #overview .card:not(.featured) .amount{font-size:22px;margin:8px 0 4px}
+html[data-theme=dark] #overview .card:nth-child(2){border-left:1px solid var(--line)}
+html[data-theme=dark] #overview .card:last-child{grid-column:1/-1}
+html[data-theme=dark] #overview #income{color:var(--income)}
+html[data-theme=dark] #overview #expense{color:var(--red)}
+html[data-theme=dark] #overview .badgeicon{display:none}
+html[data-theme=dark] #overview .card:last-child{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:baseline}
+html[data-theme=dark] #overview .card:last-child .cardhead{grid-column:1/-1}
+html[data-theme=dark] #overview .card:last-child .amount span{color:var(--faint)!important}
+/* Jahresdiagramm */
+html[data-theme=dark] #overview .chart{flex:1;min-height:250px}
+html[data-theme=dark] .bars .bar{background:var(--income);border-radius:4px 4px 0 0;min-width:9px}
+html[data-theme=dark] .bars .bar.e{background:var(--red);opacity:.85}
+html[data-theme=dark] .bars .month:hover .bar{filter:brightness(1.2)}
+html[data-theme=dark] .bars .month span{color:var(--faint)}
+html[data-theme=dark] .legend i{background:var(--income);border-radius:3px}
+html[data-theme=dark] .legend i.expense{background:var(--red)}
+html[data-theme=dark] .legend,html[data-theme=dark] .axis,html[data-theme=dark] .chartfooter{color:var(--faint)}
+html[data-theme=dark] .chartfooter{border-color:var(--line)}
+@media (prefers-reduced-motion:no-preference){
+  html[data-theme=dark] #overview:not(.hide) .bars .bar{transform-origin:bottom;animation:kb-grow .7s var(--ease) both}
+  html[data-theme=dark] #overview:not(.hide) .bars .month:nth-child(n+4) .bar{animation-delay:.06s}
+  html[data-theme=dark] #overview:not(.hide) .bars .month:nth-child(n+7) .bar{animation-delay:.12s}
+  html[data-theme=dark] #overview:not(.hide) .bars .month:nth-child(n+10) .bar{animation-delay:.18s}
+}
+/* Steuerrücklage und Kleinunternehmer-Grenze */
+html[data-theme=dark] #taxbanner progress,html[data-theme=dark] progress{accent-color:var(--accent-fill)}
+@media (max-width:1200px){
+  html[data-theme=dark] #overview>.cards,html[data-theme=dark] #overview>.grid>.panel:first-child,html[data-theme=dark] #overview>.ws-todo,html[data-theme=dark] #overview>.grid>.ws-invoicecard,html[data-theme=dark] #overview>#tax-reserve,html[data-theme=dark] #overview>#taxbanner{grid-column:1/-1}
+}
+
+/* ---------- Einstellungen-Knopf in der Seitenleiste ---------- */
+html[data-theme=dark] aside .sidebarbottom .settingsbutton{color:#b5afc3;border-radius:9px;background:transparent}
+html[data-theme=dark] aside .sidebarbottom .settingsbutton:hover{background:#1b1823;color:#fff}
+html[data-theme=dark] aside .sidebarbottom .settingsbutton.active{background:#1f1b2b;color:#fff;font-weight:650}
+
+/* ---------- Finanzen ----------
+   Zuerst die eine Frage: Was bleibt am Monatsende frei? Dann, woraus sich das ergibt. */
+html[data-theme=dark] #finance{--fin-data:var(--accent);--fin-prev:#6b657a;--fin-warn-ground:var(--orange-ground);--fin-warn-ink:var(--orange)}
+html[data-theme=dark] .fin-strip{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));background:var(--paper);border-color:var(--line);border-radius:var(--radius)}
+html[data-theme=dark] .fin-strip>div{border-color:var(--line);padding:22px 24px 24px}
+html[data-theme=dark] .fin-strip .fin-key{order:-1;border-left:0;position:relative;background:radial-gradient(130% 150% at 0% 0%,#2a2152 0%,#1f1a36 50%,#1a1721 100%);color:#fff}
+html[data-theme=dark] .fin-strip .fin-key::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--signature)}
+html[data-theme=dark] .fin-strip .fin-key+div,html[data-theme=dark] .fin-strip>div:first-child{border-left:1px solid var(--line)}
+html[data-theme=dark] .fin-strip .fin-key span,html[data-theme=dark] .fin-strip .fin-key small{color:#c9c0f2}
+html[data-theme=dark] .fin-strip .fin-key strong{font-size:clamp(34px,3.4vw,48px);font-weight:800;letter-spacing:-.04em;color:#fff}
+html[data-theme=dark] .fin-strip strong{color:#fff;font-weight:700;font-size:24px}
+html[data-theme=dark] .fin-strip>div:nth-child(2) strong{color:var(--income)}
+html[data-theme=dark] .fin-tabs,html[data-theme=dark] .fin-month,html[data-theme=dark] .fin-seg{background:#15121b;border-color:#262231;border-radius:11px}
+html[data-theme=dark] .fin-tabs button,html[data-theme=dark] .fin-seg button{color:var(--muted);border-radius:8px}
+html[data-theme=dark] .fin-tabs button:not([aria-pressed=true]):hover,html[data-theme=dark] .fin-seg button:not([aria-pressed=true]):hover,html[data-theme=dark] .fin-month button:hover:not(:disabled){background:#211d2b;color:#fff}
+html[data-theme=dark] .fin-tabs [aria-pressed=true],html[data-theme=dark] .fin-seg [aria-pressed=true]{background:#2a2540;color:#fff;box-shadow:inset 0 0 0 1px #3b3360}
+html[data-theme=dark] .fin-month button,html[data-theme=dark] .fin-month strong{color:var(--ink)}
+html[data-theme=dark] .fin-panel{background:var(--paper);border-color:var(--line);border-radius:var(--radius)}
+html[data-theme=dark] .fin-bar:hover{background:#211d2b}
+html[data-theme=dark] .fin-bar .track{background:#221e2c;border-radius:4px}
+html[data-theme=dark] .fin-bar .track i{border-radius:4px;background:linear-gradient(90deg,#6f5bea,#a394ff)}
+html[data-theme=dark] .fin-meter{background:#262231}
+html[data-theme=dark] .fin-meter i{background:linear-gradient(90deg,#6f5bea,#a394ff)}
+html[data-theme=dark] .fin-next li{border-color:var(--line)}
+html[data-theme=dark] .fin-next time{color:var(--faint);text-transform:none;letter-spacing:0}
+html[data-theme=dark] .fin-next time b{color:#fff}
+html[data-theme=dark] .fin-next span small{color:var(--faint)}
+html[data-theme=dark] .fin-q{background:linear-gradient(90deg,#3a2714,#2a1f1a);color:#ffe2c4;border:1px solid #5a3c1d}
+html[data-theme=dark] .fin-q .btn{border-color:#6b4a26;background:#2b1d10;color:#ffe2c4}
+html[data-theme=dark] .fin-q .btn.primary{background:var(--orange);border-color:var(--orange);color:#231405;box-shadow:none}
+html[data-theme=dark] .fin-chip.new{background:var(--income-ground);color:var(--income)}
+html[data-theme=dark] .fin-chip.ask{background:var(--orange-ground);color:var(--orange)}
+html[data-theme=dark] .fin-chip.off{background:#262231;color:var(--faint)}
+html[data-theme=dark] .fin-chip{border-radius:999px;padding:3px 10px}
+html[data-theme=dark] .fin-tip{background:#2c2739;color:#fff;border:1px solid #4b4460;box-shadow:0 14px 36px #000a}
+html[data-theme=dark] .fin-link{color:var(--accent-ink)}
+html[data-theme=dark] .fin-note,html[data-theme=dark] .fin-hint,html[data-theme=dark] .fin-empty{color:var(--muted)}
+/* Diagramm: Farben stehen als Attribute im SVG, hier ihre dunklen Gegenstücke */
+html[data-theme=dark] #finance svg [stroke="#315b48"]{stroke:var(--accent)}
+html[data-theme=dark] #finance svg [fill="#315b48"]{fill:var(--accent)}
+html[data-theme=dark] #finance svg [stroke="#8a8b7d"]{stroke:#5d566d}
+html[data-theme=dark] #finance svg [stroke="#e9e8df"]{stroke:#231f2d}
+html[data-theme=dark] #finance svg [stroke="#cfcec1"]{stroke:#3d374b}
+html[data-theme=dark] #finance svg [stroke="#68685e"]{stroke:#7d778c}
+html[data-theme=dark] #finance svg [stroke="#fffef9"]{stroke:var(--paper)}
+html[data-theme=dark] #finance svg [fill="#fffef9"]{fill:var(--paper)}
+html[data-theme=dark] #finance svg text{fill:var(--faint)}
+html[data-theme=dark] #finance svg text.fin-end{fill:#fff}
+html[data-theme=dark] .fin-legend{color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){
+  html[data-theme=dark] .fin-chart svg{animation:kb-draw .9s var(--ease) both}
+  html[data-theme=dark] .fin-bar .track i,html[data-theme=dark] .fin-meter i{transform-origin:left;animation:kb-growx .6s var(--ease) both}
+}
+@keyframes kb-draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media (max-width:1000px){html[data-theme=dark] .fin-strip{grid-template-columns:repeat(3,minmax(0,1fr))}html[data-theme=dark] .fin-strip .fin-key{grid-column:1/-1}html[data-theme=dark] .fin-strip .fin-key+div{border-left:0}html[data-theme=dark] .fin-strip>div:not(.fin-key){border-top:1px solid var(--line)}}
+@media (max-width:640px){html[data-theme=dark] .fin-strip{grid-template-columns:1fr 1fr}html[data-theme=dark] .fin-strip>div:nth-child(3){grid-column:1/-1}}
+
+/* ---------- Echte Daten übernehmen (Testumgebung) ---------- */
+html[data-theme=dark] .livecopy>button{color:var(--ink);background:#211d2b;border-color:var(--line-strong)}
+html[data-theme=dark] .livecopy>button:hover{border-color:var(--accent)}
+html[data-theme=dark] .livecopy>button.on{background:var(--income-ground);border-color:#1f5a45;color:var(--income)}
+html[data-theme=dark] .livecopy-panel{background:var(--raised);border-color:var(--line-strong);color:var(--ink);box-shadow:0 16px 40px #000a}
+html[data-theme=dark] .livecopy-panel .muted{color:var(--muted)}
+html[data-theme=dark] .livecopy-panel button{background:#211d2b;border-color:var(--line-strong);color:var(--ink)}
+html[data-theme=dark] .livecopy-panel button.go{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}
+html[data-theme=dark] .livecopy-panel .err{color:var(--red)}
+
+/* ---------- Einstellungen ---------- */
+html[data-theme=dark] #settings .settings-group h2,html[data-theme=dark] #settings .settings-text strong,html[data-theme=dark] #settings .settings-links a span{color:var(--ink)}
+html[data-theme=dark] #settings .settings-list li{border-color:var(--line)}
+html[data-theme=dark] #settings .settings-text p,html[data-theme=dark] #settings .settings-links a small{color:var(--muted)}
+html[data-theme=dark] #settings .settings-links a[aria-current="page"]{background:var(--accent-ground);border-color:#3b3360}
+html[data-theme=dark] #settings .settings-links a[aria-current="page"] small{color:#c9c0f2}
+
+/* ---------- Buchungen: Beträge mit Richtung ---------- */
+html[data-theme=dark] td.plus,html[data-theme=dark] .amount.plus,html[data-theme=dark] .income,html[data-theme=dark] .positive{color:var(--income)}
+
+/* ---------- Dialoge und Rechnungseditor ---------- */
+html[data-theme=dark] dialog .close{border:1px solid var(--line-strong);border-radius:9px;background:#211d2b}
+html[data-theme=dark] #invoicedialog #invoiceform>.formactions,html[data-theme=dark] .ie-on .formactions{background:var(--raised);border-color:var(--line);box-shadow:0 -12px 24px #0006}
+html[data-theme=dark] .ie-on .ie-segment{background:#15121b;border:1px solid #262231;border-radius:11px;padding:4px}
+html[data-theme=dark] .ie-on .ie-segment button{color:var(--muted);background:transparent;border-radius:8px}
+html[data-theme=dark] .ie-on .ie-segment button[aria-checked="true"]{background:#2a2540;color:#fff;box-shadow:inset 0 0 0 1px #3b3360}
+html[data-theme=dark] .ie-on .ie-chips button{background:#211d2b;border-color:var(--line-strong);color:var(--ink);border-radius:999px}
+html[data-theme=dark] .ie-on .ie-chips button[aria-pressed="true"]{background:var(--accent-ground);border-color:var(--accent);color:#fff}
+html[data-theme=dark] .ie-on .ie-results{background:var(--raised);border-color:var(--line-strong)}
+html[data-theme=dark] .ie-on .ie-results button:hover,html[data-theme=dark] .ie-on .ie-results button:focus-visible{background:#2c2739}
+html[data-theme=dark] .ie-on .ie-section+.ie-section{border-color:var(--line)}
+html[data-theme=dark] .ie-on .ie-paper{background:#fff;border-radius:6px;box-shadow:0 10px 40px #0008}
+html[data-theme=dark] input[type=file]::file-selector-button{background:#2b2637;color:var(--ink);border:1px solid var(--line-strong);border-radius:7px;padding:6px 10px;margin-right:10px;font:inherit;font-size:12px;cursor:pointer}
+html[data-theme=dark] details>summary{color:var(--ink)}
+
+/* ---------- Belege, Tabs, Zustände in den Bereichen ---------- */
+html[data-theme=dark] [role=tablist] [role=tab][aria-selected=true]{color:#fff;border-color:var(--accent)}
+html[data-theme=dark] .receipt{color:var(--accent-ink)}
+html[data-theme=dark] .entryicon{background:#262231;color:var(--muted)}
+html[data-theme=dark] tr:has(.positive) .entryicon{background:var(--income-ground);color:var(--income)}
+@media (max-width:1200px){html[data-theme=dark] #overview>.ws-todo{order:1}html[data-theme=dark] #overview>.cards{order:0}}
+
+/* ---------- Handy: Listen laufen nur von oben nach unten, nichts wird seitlich gewischt ---------- */
+@media (max-width:640px){
+  .fin-tablewrap{overflow-x:visible}
+  .fin-table.fin-tx,.fin-table.fin-items,.fin-table.fin-outlook,.fin-table.fin-tx tbody,.fin-table.fin-items tbody,.fin-table.fin-outlook tbody,.fin-table.fin-items tfoot{display:block;width:auto}
+  .fin-table.fin-tx thead,.fin-table.fin-items thead,.fin-table.fin-outlook thead{display:none}
+  .fin-table.fin-tx tr,.fin-table.fin-items tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 19px;border-top:1px solid var(--line,#deddd3)}
+  .fin-table.fin-tx td,.fin-table.fin-items td,.fin-table.fin-outlook td{display:block;padding:0!important;border:0;min-width:0}
+  /* Umsätze: Händler und Betrag oben, Datum und Kategorie darunter */
+  .fin-table.fin-tx td:nth-child(2){grid-column:1;grid-row:1;font-size:14px;line-height:1.35}
+  .fin-table.fin-tx td:nth-child(2) strong{display:inline;margin-right:4px}
+  .fin-table.fin-tx td:nth-child(2) small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fin-table.fin-tx td:nth-child(2) .fin-chip{font-size:10px;padding:1px 7px}
+  .fin-table.fin-tx td:nth-child(4){grid-column:2;grid-row:1;font-size:14px;font-weight:650;align-self:start}
+  .fin-table.fin-tx td:nth-child(1){grid-column:1;grid-row:2;font-size:11.5px;color:var(--muted,#68685e)}
+  .fin-table.fin-tx td:nth-child(3){grid-column:2;grid-row:2;justify-self:end}
+  .fin-table.fin-tx select{max-width:150px;min-height:30px;font-size:11.5px;padding:3px 6px}
+  /* Abos: Name und Betrag oben, Rhythmus und nächste Abbuchung darunter, Knöpfe in eigener Zeile */
+  .fin-table.fin-items td:nth-child(1){grid-column:1;grid-row:1;font-size:14px}
+  .fin-table.fin-items td:nth-child(2){grid-column:2;grid-row:1;font-size:14px;font-weight:650}
+  .fin-table.fin-items td:nth-child(3){grid-column:1;grid-row:2;font-size:11.5px;color:var(--muted,#68685e)}
+  .fin-table.fin-items td:nth-child(5){grid-column:2;grid-row:2;font-size:11.5px;color:var(--muted,#68685e);text-align:right}
+  .fin-table.fin-items td:nth-child(4){display:none}
+  .fin-table.fin-items td:nth-child(6){grid-column:1/-1;grid-row:3}
+  .fin-table.fin-items td:nth-child(6):empty{display:none}
+  .fin-table.fin-items .fin-row-actions{justify-content:flex-start;margin-top:6px}
+  .fin-table.fin-items tfoot tr{background:transparent}
+  .fin-table.fin-items tfoot td:nth-child(4){display:block;grid-column:2;grid-row:1}
+  .fin-table.fin-items tfoot td:nth-child(5){grid-column:1/-1;grid-row:2;text-align:left}
+  /* Ausblick: Monat und „frei“ groß, der Rest als beschriftete Zeile darunter */
+  .fin-table.fin-outlook tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:13px 19px;border-top:1px solid var(--line,#deddd3)}
+  .fin-table.fin-outlook td:nth-child(1){flex:1 1 50%;order:1;font-size:14px;font-weight:650;text-align:left}
+  .fin-table.fin-outlook td:nth-child(7){order:2;font-size:14px;font-weight:700}
+  .fin-table.fin-outlook td:nth-child(n+2):nth-child(-n+6){order:3;font-size:11.5px;color:var(--muted,#68685e);text-align:left}
+  .fin-table.fin-outlook td:nth-child(2)::before{content:"Eingänge "}
+  .fin-table.fin-outlook td:nth-child(3)::before{content:"Fest "}
+  .fin-table.fin-outlook td:nth-child(4)::before{content:"Alltag "}
+  .fin-table.fin-outlook td:nth-child(5)::before{content:"Rücklage "}
+  .fin-table.fin-outlook td:nth-child(6)::before{content:"Anschaffung "}
+  #finance{overflow-x:clip}
+}
+@media (max-width:640px){
+  .fin-table.fin-tx td,.fin-table.fin-items td,.fin-table.fin-outlook td{border:0!important;background:transparent!important}
+  .fin-table.fin-tx select{border-color:transparent;background-color:transparent;color:var(--muted,#68685e);text-align:right;padding-right:0;max-width:170px}
+  html[data-theme=dark] .fin-table.fin-tx select:not(:focus){border-color:transparent;background-color:transparent;color:var(--muted)}
+  .fin-tabs{display:grid;grid-template-columns:repeat(4,auto);width:100%}
+  .fin-tabs button{padding:8px 6px;font-size:11.5px;white-space:nowrap}
+  .fin-tabs button:nth-child(2){white-space:normal;line-height:1.2}
+}
+
+/* ---------- Handy: Kopfzeile, untere Leiste mit fünf festen Plätzen, Listen als Karten ---------- */
+.kb-more,.kb-sheet{display:none}
+@media (max-width:640px){
+  html,body{overflow-x:clip}
+  main{min-width:0}
+  .topbar{gap:10px}
+  .topright{min-width:0;flex-wrap:nowrap}
+  #saveStatus,.topright .testbadge{display:none}
+  .heading{gap:12px}
+  .heading .actions,.heading>div:last-child{flex-wrap:wrap}
+  .table-scroll-hint{display:none!important}
+  /* Untere Leiste: vier feste Bereiche und „Mehr“, nichts zum Wischen */
+  body .navmobile{right:0!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));overflow:hidden!important;padding-left:6px;padding-right:6px}
+  body:is([data-workspace=crm],[data-workspace=finance]) :is(.navmobile,.kb-more){display:none!important}
+  .navmobile>button{display:none!important;min-width:0!important;width:auto}
+  .navmobile>button:is([data-page=overview],[data-page=invoices],[data-page=entries],[data-page=receipts]){display:flex!important}
+  .mobile-more{display:none!important}
+  .kb-more{display:flex;position:fixed;right:6px;bottom:0;z-index:32;width:calc((100vw - 12px)/5);height:73px;padding-bottom:env(safe-area-inset-bottom);flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:10px;font-weight:600;color:#a49eb3;background:transparent;border:0}
+  .kb-more svg{width:20px;height:20px}
+  .kb-more[aria-expanded=true],.kb-more.kb-current{color:#fff}
+  .kb-sheet{display:block;position:fixed;inset:auto 0 0 0;z-index:40;margin:0;width:100%;max-width:none;border:0;border-top:1px solid var(--line-strong,#ccc);border-radius:20px 20px 0 0;padding:10px 14px calc(18px + env(safe-area-inset-bottom));background:var(--raised,#fff);color:var(--ink,#222)}
+  .kb-sheet:not([open]){display:none}
+  .kb-sheet:focus{outline:0}
+  .kb-sheet::backdrop{background:#07060acc}
+  .kb-sheet .kb-grip{width:38px;height:4px;border-radius:2px;background:var(--line-strong,#ccc);margin:2px auto 12px}
+  .kb-sheet ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kb-sheet li button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:12px 14px;border-radius:12px;background:var(--paper,#f6f6f6);border:1px solid var(--line,#ddd);color:inherit;font-size:13.5px;font-weight:600;text-align:left}
+  .kb-sheet li button[aria-current=page]{border-color:var(--accent,#666);background:var(--accent-ground,#eee)}
+  .kb-sheet li button svg{width:19px;height:19px;flex-shrink:0;color:var(--accent-ink,currentColor)}
+  html[data-theme=dark] dialog.kb-sheet[open]{animation:kb-sheet .24s var(--ease)}
+
+  /* Buchungen: eine Karte je Buchung */
+  .tablewrap{overflow-x:visible!important}
+  :is(#allentries,#recent) table,:is(#allentries,#recent) tbody{display:block;width:auto;min-width:0}
+  :is(#allentries,#recent) thead{display:none}
+  :is(#allentries,#recent) tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:14px 18px;border-top:1px solid var(--line,#deddd3)}
+  :is(#allentries,#recent) tbody td{display:block;padding:0!important;border:0!important;background:transparent!important;min-width:0;white-space:normal}
+  :is(#allentries,#recent) tbody td:nth-child(2){grid-column:1;grid-row:1;font-size:14px}
+  :is(#allentries,#recent) tbody td:nth-child(2) small{display:none}
+  :is(#allentries,#recent) tbody td:nth-child(5){grid-column:2;grid-row:1;font-size:14px;font-weight:650;white-space:nowrap}
+  :is(#allentries,#recent) tbody td:nth-child(1){grid-column:1;grid-row:2;font-size:11.5px;color:var(--muted,#68685e);padding-left:0!important}
+  :is(#allentries,#recent) tbody td:nth-child(3){grid-column:2;grid-row:2;justify-self:end}
+  :is(#allentries,#recent) tbody td:nth-child(4){grid-column:1;grid-row:3;font-size:12px}
+  :is(#allentries,#recent) tbody td:nth-child(6){grid-column:2;grid-row:3;justify-self:end}
+  :is(#allentries,#recent) tbody td:nth-child(6):empty{display:none}
+  :is(#allentries,#recent) .entryicon{display:none}
+  :is(#allentries,#recent) tbody td[colspan]{grid-column:1/-1}
+
+  /* Rechnungen: eine Karte je Rechnung */
+  .il-tablewrap{overflow-x:visible;border:0;background:transparent}
+  .il-table,.il-table tbody{display:block;width:auto}
+  .il-table thead{display:none}
+  .il-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;padding:14px 16px;margin-bottom:10px;border:1px solid var(--line,#deddd3);border-radius:14px;background:var(--paper,#fffef9)}
+  .il-table tbody td{display:block;padding:0!important;border:0!important;background:transparent!important;white-space:normal;min-width:0}
+  .il-table tbody td:nth-child(2){grid-column:1;grid-row:1;font-size:14.5px;max-width:none!important;width:auto!important}
+  .il-table tbody td:nth-child(5){grid-column:2;grid-row:1;font-size:14.5px;font-weight:700;color:var(--ink,#292b25)}
+  .il-table tbody td:nth-child(1){grid-column:1;grid-row:2;font-size:11.5px}
+  .il-table tbody td:nth-child(4){display:none}
+  .il-table tbody td:nth-child(3){display:none}
+  .il-table tbody td:nth-child(7){grid-column:2;grid-row:2;justify-self:end}
+  .il-table tbody td:nth-child(6){display:none}
+  .il-table tbody td.il-due:nth-child(6){display:block;grid-column:1;grid-row:3;font-size:12px;font-weight:600;align-self:center;text-align:left!important;white-space:normal;line-height:1.35}
+  .il-table tbody td.il-due:nth-child(6)::before{content:"noch offen";display:block;font-weight:400;font-size:11px}
+  .il-table tbody td.il-actions{grid-column:1/-1;grid-row:3;display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px}
+  .il-table tbody td.il-due{position:relative;z-index:1;justify-self:start}
+  .il-table tbody tr:not(:has(.il-actions .btn)){grid-template-columns:minmax(0,1fr) auto auto}
+  .il-table tbody tr:not(:has(.il-actions .btn)) td.il-actions{grid-column:3;grid-row:1/span 2;margin:0 -6px 0 -4px}
+  .il-table tbody td[colspan]{grid-column:1/-1}
+  .il-summary{grid-template-columns:1fr 1fr!important}
+  .il-summary>*:first-child{grid-column:1/-1}
+}
+@media(max-width:640px){
+  /* Berichte: Zahlungslisten als Karten */
+  :is(#report,#month) .tablewrap{overflow-x:visible}
+  :is(#report,#month) .tablewrap table,:is(#report,#month) .tablewrap tbody{display:block;width:auto;white-space:normal}
+  :is(#report,#month) .tablewrap thead{display:none}
+  :is(#report,#month) .tablewrap tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line,#e4e2d8)}
+  :is(#report,#month) .tablewrap tbody tr:last-child{border-bottom:0}
+  :is(#report,#month) .tablewrap tbody td{display:block;padding:0!important;border:0!important;background:transparent!important;min-width:0;white-space:normal}
+  :is(#report,#month) tr:has(.datecell) td:nth-child(2){grid-column:1;grid-row:1;font-size:14px}
+  :is(#report,#month) tr:has(.datecell) td:nth-child(5){grid-column:2;grid-row:1;font-size:14px;white-space:nowrap}
+  :is(#report,#month) tr:has(.datecell) td:nth-child(1){grid-column:1;grid-row:2;font-size:11.5px;color:var(--muted,#777)}
+  :is(#report,#month) tr:has(.datecell) td:nth-child(3){grid-column:2;grid-row:2;justify-self:end}
+  :is(#report,#month) tr:has(.datecell) td:nth-child(4){grid-column:1/-1;grid-row:3;font-size:11.5px}
+  #month tr:not(:has(.datecell)) td:nth-child(2){grid-column:1;grid-row:1;font-size:14px;font-weight:600}
+  #month tr:not(:has(.datecell)) td:nth-child(4){grid-column:2;grid-row:1;font-size:14px;font-weight:700;white-space:nowrap}
+  #month tr:not(:has(.datecell)) td:nth-child(1){grid-column:1;grid-row:2;font-size:11.5px;color:var(--muted,#777)}
+  #month tr:not(:has(.datecell)) td:nth-child(3){grid-column:2;grid-row:2;font-size:11.5px;color:var(--muted,#777);justify-self:end}
+  #month tr:not(:has(.datecell)) td:nth-child(3)::before{content:"fällig "}
+  :is(#report,#month) .tablewrap td[colspan]{grid-column:1/-1}
+  /* Steuern: Zahlenlisten umbrechen, Monatstabellen als Karten je Monat */
+  #taxes table.tax-figures{width:100%;table-layout:auto;white-space:normal}
+  #taxes table.tax-figures td{white-space:normal;overflow-wrap:anywhere;padding-left:0;padding-right:0}
+  #taxes table.tax-figures td:last-child{white-space:nowrap;padding-left:12px;overflow-wrap:normal}
+  #taxes .tablewrap:has(.tax-months){overflow-x:visible}
+  #taxes table.tax-months,#taxes .tax-months tbody{display:block;width:auto}
+  #taxes .tax-months thead{display:none}
+  #taxes .tax-months tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:14px 0;border-bottom:1px solid var(--line,#e4e2d8)}
+  #taxes .tax-months tbody th{grid-column:1/-1;padding:0!important;border:0!important;background:transparent!important;font-size:14px!important;font-weight:700!important;text-align:left}
+  #taxes .tax-months tbody td{display:block;padding:0!important;border:0!important;background:transparent!important;min-width:0;white-space:normal!important}
+  #taxes .tax-months tbody td::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted,#777);margin-bottom:4px}
+  #taxes .tax-months :is(input,select){width:100%!important;min-width:0!important}
+}
+@keyframes kb-sheet{from{transform:translateY(100%)}to{transform:none}}
+
+/* Bankkonto (Thread „Bankkonto-Seite“): Rollenfarben im dunklen Thema */
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-card{background:var(--raised);border-color:var(--line)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-avatar{background:var(--red-ground);color:var(--red)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .is-in .bk-avatar{background:var(--income-ground);color:var(--income)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .is-in .bk-amt,html[data-theme=dark] :is(#bank,#receipt-ai) .bk-amt.is-in,html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan.tone-in{color:var(--income)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan{background:var(--chip-ground)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan.tone-warn{color:var(--orange)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-note{background:var(--orange-ground);border-left-color:var(--orange);color:var(--ink)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-seg button{border-color:var(--line-strong)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-seg button[aria-checked=true]{background:var(--accent-ground);border-color:var(--accent);color:#fff}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-menu>div{background:var(--raised);border-color:var(--line-strong);box-shadow:0 16px 40px #000a}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-edit{border-color:var(--line);background:var(--paper)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-count{background:var(--chip-ground);color:var(--chip-ink)}
+html[data-theme=dark] #receipt-ai .rai-missing{color:var(--orange)}
+html[data-theme=dark] #receipt-ai .linkish,html[data-theme=dark] #receipt-ai .rai-drop strong{color:var(--accent-ink)}
+html[data-theme=dark] #receipt-ai .rk-row{background:var(--raised);border-color:var(--line)}
+html[data-theme=dark] #receipt-ai .rk-row.is-open{border-color:var(--line-strong)}
+html[data-theme=dark] #receipt-ai .rk-sum:hover{background:var(--hover)}
+html[data-theme=dark] #receipt-ai .rk-body{border-top-color:var(--line)}
+html[data-theme=dark] #receipt-ai .rk-chip{background:var(--chip-ground);color:var(--chip-ink)}
+html[data-theme=dark] #receipt-ai .rk-chip.is-warn{background:var(--orange-ground);color:var(--orange)}
+html[data-theme=dark] #receipt-ai .rk-chip.is-ok{background:var(--accent-ground);color:var(--accent-ink)}
+html[data-theme=dark] #receipt-ai .rk-form :is(input,select){color:var(--ink)}

@@ -1,0 +1,16 @@
+.assist-hint{display:block;margin-top:4px;font-size:12px;color:#4d6b5c;line-height:1.35}
+.assist-hint:empty{display:none}
+.assist-month{margin-top:18px}
+.assist-rules{margin-top:18px}
+.assist-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.assist-list li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:10px 12px;border:1px solid #e3e7dd;border-radius:8px;background:#fff}
+.assist-list li>div{flex:1;min-width:0}
+.assist-list li .chip{flex:none;margin-top:2px}
+.assist-list small{display:block;color:#5f6d63;margin-top:2px;overflow-wrap:anywhere}
+.assist-hoch .chip{background:#fbe9e5;color:#8a3a26}
+.assist-mittel .chip{background:#f6f0dc;color:#7a5f1c}
+.assist-edit{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.assist-list li>.assist-edit{margin-top:0;flex:none}
+.assist-sub{font-size:12px;color:#5f6d63;margin-top:8px}
+.assist-own{margin-top:14px}
+@media (max-width:640px){.assist-list li{flex-direction:column}}

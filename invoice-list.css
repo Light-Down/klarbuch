@@ -1,0 +1,67 @@
+/* Neue Rechnungsübersicht (nur aktiv, wenn invoice-list.js body.il-on setzt). Farben aus DESIGN.md. */
+.il-on #invoicelist{display:none!important}
+.il-on #invoices .paneltitle + p{display:none}
+#il-root{display:flex;flex-direction:column;gap:22px;margin-top:4px;min-width:0;max-width:100%}
+#il-root>*{min-width:0;max-width:100%}
+#il-root .il-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.il-loading{font-size:13px;color:#68685e}
+.il-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #deddd3;border-radius:12px;overflow:hidden;background:#fffef9}
+.il-summary>div{padding:16px 20px;display:flex;flex-direction:column;gap:2px}
+.il-summary>div+div{border-left:1px solid #deddd3}
+.il-summary span{font-size:12px;color:#68685e;font-weight:600}
+.il-summary strong{font-size:25px;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#292b25}
+.il-summary small{font-size:12px;color:#68685e}
+.il-summary .il-warn{background:#f6e6dd}
+.il-summary .il-warn span,.il-summary .il-warn small{color:#7a3a2c}
+.il-summary .il-warn strong{color:#973d2c}
+.il-todo{border:1px solid #deddd3;border-radius:12px;padding:16px 20px 6px;background:#fffef9}
+.il-todo h3{margin:0 0 6px;font-size:15px;font-weight:700;letter-spacing:-.015em}
+.il-todoitem{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 0;border-top:1px solid #deddd3}
+.il-todoitem:first-of-type{border-top:0}
+.il-todoitem p{flex:1 1 380px;margin:0;font-size:13px;line-height:1.5;color:#292b25}
+.il-todoitem strong{font-weight:650}
+.il-todoactions{display:flex;gap:8px;flex-wrap:wrap}
+.il-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.il-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.il-tabs button{font:inherit;font-size:13px;font-weight:600;color:#292b25;background:transparent;border:1px solid transparent;border-radius:6px;padding:8px 12px;min-height:36px;cursor:pointer;transition:background-color .16s ease-out}
+.il-tabs button:hover{background:#ebe9df}
+.il-tabs button[aria-pressed="true"]{background:#dbe3c8;border-color:#b9c4a4;color:#282f23}
+.il-tabs button span{color:#68685e;font-weight:500;margin-left:2px}
+.il-search input{font:inherit;font-size:13px;width:250px;max-width:100%;padding:9px 12px;border:1px solid #c9cbbc;border-radius:6px;background:#fffefb;color:#292b25}
+.il-tablewrap{border:1px solid #deddd3;border-radius:12px;overflow-x:auto;background:#fffef9}
+.il-tablewrap:focus-visible{outline:2px solid #9b7841;outline-offset:-2px}
+.il-table{width:100%;border-collapse:collapse;font-size:13px}
+.il-table th{background:#eeede4;text-align:left;font-size:11px;font-weight:600;color:#4d5645;padding:11px 12px;white-space:nowrap}
+.il-table th:first-child,.il-table td:first-child{padding-left:18px}
+.il-table th:last-child,.il-table td:last-child{padding-right:14px}
+.il-table td{padding:12px;border-top:1px solid #deddd3;vertical-align:middle;color:#4d5645;white-space:nowrap}
+.il-table td strong{display:block;font-weight:600;color:#292b25;white-space:normal}
+.il-table td small{display:block;font-size:12px;color:#68685e;margin-top:2px;white-space:normal;max-width:300px}
+.il-row:hover td{background:#f6f5ee}
+.il-nr{font-weight:500;color:#292b25!important}
+.il-nr em{font-style:italic;color:#68685e;font-weight:400}
+.il-num{text-align:right!important;font-variant-numeric:tabular-nums}
+.il-table td.il-num{color:#292b25}
+.il-table td.il-due{font-weight:600}
+.il-table td.il-muted{color:#68685e}
+.il-overdue td.il-due{color:#973d2c}
+.il-chip{display:inline-block;font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;background:#ecefe4;color:#59604e}
+.il-chip-draft{background:#eaece1;color:#4d5645}
+.il-chip-open,.il-chip-partial{background:#f0e6c9;color:#765c23}
+.il-chip-overdue{background:#f6e6dd;color:#973d2c}
+.il-chip-paid{background:#dfebde;color:#263d2d}
+.il-chip-cancelled{background:#ecebe6;color:#68685e}
+.il-actions{text-align:right;position:relative}
+.il-actions .btn{margin-right:4px}
+.il-more{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;vertical-align:middle;border:1px solid transparent;border-radius:6px;background:transparent;color:#4d5645;cursor:pointer;transition:background-color .16s ease-out}
+.il-more svg{fill:currentColor}
+.il-more:hover,.il-more[aria-expanded="true"]{background:#ebe9df}
+.il-menu{position:absolute;right:14px;top:calc(100% - 6px);z-index:20;min-width:240px;display:flex;flex-direction:column;padding:6px;background:#fffef9;border:1px solid #deddd3;border-radius:8px;box-shadow:0 8px 24px #27292320;text-align:left}
+.il-menu button{font:inherit;font-size:13px;text-align:left;color:#292b25;background:transparent;border:0;border-radius:6px;padding:9px 10px;cursor:pointer}
+.il-menu button:hover,.il-menu button:focus-visible{background:#ebe9df}
+.il-menu button.il-danger{color:#973d2c}
+.il-menu button:not(.il-danger)+button.il-danger{border-top:1px solid #deddd3;margin-top:4px}
+.il-empty{text-align:center;padding:28px 12px!important;color:#68685e;white-space:normal!important}
+#il-root button:focus-visible,#il-root input:focus-visible{outline:2px solid #9b7841;outline-offset:2px}
+@media (max-width:850px){.il-summary{grid-template-columns:1fr}.il-summary>div+div{border-left:0;border-top:1px solid #deddd3}.il-search,.il-search input{width:100%}}
+@media (prefers-reduced-motion:reduce){.il-tabs button,.il-more{transition:none}}

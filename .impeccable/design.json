@@ -1,0 +1,637 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-02T21:02:52.430715+00:00",
+  "title": "Design System: Klarbuch · Atelier",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary",
+        "canonical": "#315b48",
+        "tonalRamp": [
+          "oklch(15% 0.0573 163.23)",
+          "oklch(26% 0.0573 163.23)",
+          "oklch(38% 0.0573 163.23)",
+          "oklch(49% 0.0573 163.23)",
+          "oklch(61% 0.0573 163.23)",
+          "oklch(72% 0.0573 163.23)",
+          "oklch(84% 0.0573 163.23)",
+          "oklch(95% 0.0573 163.23)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Primary Hover",
+        "canonical": "#234a38",
+        "tonalRamp": [
+          "oklch(15% 0.0548 162.13)",
+          "oklch(26% 0.0548 162.13)",
+          "oklch(38% 0.0548 162.13)",
+          "oklch(49% 0.0548 162.13)",
+          "oklch(61% 0.0548 162.13)",
+          "oklch(72% 0.0548 162.13)",
+          "oklch(84% 0.0548 162.13)",
+          "oklch(95% 0.0548 162.13)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f4f2eb",
+        "tonalRamp": [
+          "oklch(15% 0.0095 93.57)",
+          "oklch(26% 0.0095 93.57)",
+          "oklch(38% 0.0095 93.57)",
+          "oklch(49% 0.0095 93.57)",
+          "oklch(61% 0.0095 93.57)",
+          "oklch(72% 0.0095 93.57)",
+          "oklch(84% 0.0095 93.57)",
+          "oklch(95% 0.0095 93.57)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#fffef9",
+        "tonalRamp": [
+          "oklch(15% 0.0067 97.35)",
+          "oklch(26% 0.0067 97.35)",
+          "oklch(38% 0.0067 97.35)",
+          "oklch(49% 0.0067 97.35)",
+          "oklch(61% 0.0067 97.35)",
+          "oklch(72% 0.0067 97.35)",
+          "oklch(84% 0.0067 97.35)",
+          "oklch(95% 0.0067 97.35)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#292b25",
+        "tonalRamp": [
+          "oklch(15% 0.0111 122.12)",
+          "oklch(26% 0.0111 122.12)",
+          "oklch(38% 0.0111 122.12)",
+          "oklch(49% 0.0111 122.12)",
+          "oklch(61% 0.0111 122.12)",
+          "oklch(72% 0.0111 122.12)",
+          "oklch(84% 0.0111 122.12)",
+          "oklch(95% 0.0111 122.12)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#68685e",
+        "tonalRamp": [
+          "oklch(15% 0.0154 106.93)",
+          "oklch(26% 0.0154 106.93)",
+          "oklch(38% 0.0154 106.93)",
+          "oklch(49% 0.0154 106.93)",
+          "oklch(61% 0.0154 106.93)",
+          "oklch(72% 0.0154 106.93)",
+          "oklch(84% 0.0154 106.93)",
+          "oklch(95% 0.0154 106.93)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#deddd3",
+        "tonalRamp": [
+          "oklch(15% 0.0135 102.04)",
+          "oklch(26% 0.0135 102.04)",
+          "oklch(38% 0.0135 102.04)",
+          "oklch(49% 0.0135 102.04)",
+          "oklch(61% 0.0135 102.04)",
+          "oklch(72% 0.0135 102.04)",
+          "oklch(84% 0.0135 102.04)",
+          "oklch(95% 0.0135 102.04)"
+        ]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Sidebar",
+        "canonical": "#272923",
+        "tonalRamp": [
+          "oklch(15% 0.0111 122.15)",
+          "oklch(26% 0.0111 122.15)",
+          "oklch(38% 0.0111 122.15)",
+          "oklch(49% 0.0111 122.15)",
+          "oklch(61% 0.0111 122.15)",
+          "oklch(72% 0.0111 122.15)",
+          "oklch(84% 0.0111 122.15)",
+          "oklch(95% 0.0111 122.15)"
+        ]
+      },
+      "sidebar-text": {
+        "role": "neutral",
+        "displayName": "Sidebar Text",
+        "canonical": "#d7d9cc",
+        "tonalRamp": [
+          "oklch(15% 0.0177 113.86)",
+          "oklch(26% 0.0177 113.86)",
+          "oklch(38% 0.0177 113.86)",
+          "oklch(49% 0.0177 113.86)",
+          "oklch(61% 0.0177 113.86)",
+          "oklch(72% 0.0177 113.86)",
+          "oklch(84% 0.0177 113.86)",
+          "oklch(95% 0.0177 113.86)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "#ebe9df",
+        "tonalRamp": [
+          "oklch(15% 0.0135 97.45)",
+          "oklch(26% 0.0135 97.45)",
+          "oklch(38% 0.0135 97.45)",
+          "oklch(49% 0.0135 97.45)",
+          "oklch(61% 0.0135 97.45)",
+          "oklch(72% 0.0135 97.45)",
+          "oklch(84% 0.0135 97.45)",
+          "oklch(95% 0.0135 97.45)"
+        ]
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus",
+        "canonical": "#9b7841",
+        "tonalRamp": [
+          "oklch(15% 0.0848 77.24)",
+          "oklch(26% 0.0848 77.24)",
+          "oklch(38% 0.0848 77.24)",
+          "oklch(49% 0.0848 77.24)",
+          "oklch(61% 0.0848 77.24)",
+          "oklch(72% 0.0848 77.24)",
+          "oklch(84% 0.0848 77.24)",
+          "oklch(95% 0.0848 77.24)"
+        ]
+      },
+      "nav-active": {
+        "role": "neutral",
+        "displayName": "Nav Active",
+        "canonical": "#dbe3c8",
+        "tonalRamp": [
+          "oklch(15% 0.0370 120.57)",
+          "oklch(26% 0.0370 120.57)",
+          "oklch(38% 0.0370 120.57)",
+          "oklch(49% 0.0370 120.57)",
+          "oklch(61% 0.0370 120.57)",
+          "oklch(72% 0.0370 120.57)",
+          "oklch(84% 0.0370 120.57)",
+          "oklch(95% 0.0370 120.57)"
+        ]
+      },
+      "nav-active-ink": {
+        "role": "neutral",
+        "displayName": "Nav Active Ink",
+        "canonical": "#282f23",
+        "tonalRamp": [
+          "oklch(15% 0.0233 132.40)",
+          "oklch(26% 0.0233 132.40)",
+          "oklch(38% 0.0233 132.40)",
+          "oklch(49% 0.0233 132.40)",
+          "oklch(61% 0.0233 132.40)",
+          "oklch(72% 0.0233 132.40)",
+          "oklch(84% 0.0233 132.40)",
+          "oklch(95% 0.0233 132.40)"
+        ]
+      },
+      "nav-hover": {
+        "role": "neutral",
+        "displayName": "Nav Hover",
+        "canonical": "#36392f",
+        "tonalRamp": [
+          "oklch(15% 0.0175 120.92)",
+          "oklch(26% 0.0175 120.92)",
+          "oklch(38% 0.0175 120.92)",
+          "oklch(49% 0.0175 120.92)",
+          "oklch(61% 0.0175 120.92)",
+          "oklch(72% 0.0175 120.92)",
+          "oklch(84% 0.0175 120.92)",
+          "oklch(95% 0.0175 120.92)"
+        ]
+      },
+      "control-line": {
+        "role": "neutral",
+        "displayName": "Control Line",
+        "canonical": "#cfcec1",
+        "tonalRamp": [
+          "oklch(15% 0.0177 103.20)",
+          "oklch(26% 0.0177 103.20)",
+          "oklch(38% 0.0177 103.20)",
+          "oklch(49% 0.0177 103.20)",
+          "oklch(61% 0.0177 103.20)",
+          "oklch(72% 0.0177 103.20)",
+          "oklch(84% 0.0177 103.20)",
+          "oklch(95% 0.0177 103.20)"
+        ]
+      },
+      "input-paper": {
+        "role": "neutral",
+        "displayName": "Input Paper",
+        "canonical": "#fffefb",
+        "tonalRamp": [
+          "oklch(15% 0.0041 91.45)",
+          "oklch(26% 0.0041 91.45)",
+          "oklch(38% 0.0041 91.45)",
+          "oklch(49% 0.0041 91.45)",
+          "oklch(61% 0.0041 91.45)",
+          "oklch(72% 0.0041 91.45)",
+          "oklch(84% 0.0041 91.45)",
+          "oklch(95% 0.0041 91.45)"
+        ]
+      },
+      "input-line": {
+        "role": "neutral",
+        "displayName": "Input Line",
+        "canonical": "#c9cbbc",
+        "tonalRamp": [
+          "oklch(15% 0.0206 113.00)",
+          "oklch(26% 0.0206 113.00)",
+          "oklch(38% 0.0206 113.00)",
+          "oklch(49% 0.0206 113.00)",
+          "oklch(61% 0.0206 113.00)",
+          "oklch(72% 0.0206 113.00)",
+          "oklch(84% 0.0206 113.00)",
+          "oklch(95% 0.0206 113.00)"
+        ]
+      },
+      "balance-highlight": {
+        "role": "neutral",
+        "displayName": "Balance Highlight",
+        "canonical": "#e3e9d8",
+        "tonalRamp": [
+          "oklch(15% 0.0235 122.74)",
+          "oklch(26% 0.0235 122.74)",
+          "oklch(38% 0.0235 122.74)",
+          "oklch(49% 0.0235 122.74)",
+          "oklch(61% 0.0235 122.74)",
+          "oklch(72% 0.0235 122.74)",
+          "oklch(84% 0.0235 122.74)",
+          "oklch(95% 0.0235 122.74)"
+        ]
+      },
+      "balance-ink": {
+        "role": "neutral",
+        "displayName": "Balance Ink",
+        "canonical": "#263d2d",
+        "tonalRamp": [
+          "oklch(15% 0.0404 153.44)",
+          "oklch(26% 0.0404 153.44)",
+          "oklch(38% 0.0404 153.44)",
+          "oklch(49% 0.0404 153.44)",
+          "oklch(61% 0.0404 153.44)",
+          "oklch(72% 0.0404 153.44)",
+          "oklch(84% 0.0404 153.44)",
+          "oklch(95% 0.0404 153.44)"
+        ]
+      },
+      "table-head": {
+        "role": "neutral",
+        "displayName": "Table Head",
+        "canonical": "#eeede4",
+        "tonalRamp": [
+          "oklch(15% 0.0120 101.49)",
+          "oklch(26% 0.0120 101.49)",
+          "oklch(38% 0.0120 101.49)",
+          "oklch(49% 0.0120 101.49)",
+          "oklch(61% 0.0120 101.49)",
+          "oklch(72% 0.0120 101.49)",
+          "oklch(84% 0.0120 101.49)",
+          "oklch(95% 0.0120 101.49)"
+        ]
+      },
+      "row-hover": {
+        "role": "neutral",
+        "displayName": "Row Hover",
+        "canonical": "#f6f5ee",
+        "tonalRamp": [
+          "oklch(15% 0.0093 99.98)",
+          "oklch(26% 0.0093 99.98)",
+          "oklch(38% 0.0093 99.98)",
+          "oklch(49% 0.0093 99.98)",
+          "oklch(61% 0.0093 99.98)",
+          "oklch(72% 0.0093 99.98)",
+          "oklch(84% 0.0093 99.98)",
+          "oklch(95% 0.0093 99.98)"
+        ]
+      },
+      "chip-ground": {
+        "role": "neutral",
+        "displayName": "Chip Ground",
+        "canonical": "#ecefe4",
+        "tonalRamp": [
+          "oklch(15% 0.0149 119.11)",
+          "oklch(26% 0.0149 119.11)",
+          "oklch(38% 0.0149 119.11)",
+          "oklch(49% 0.0149 119.11)",
+          "oklch(61% 0.0149 119.11)",
+          "oklch(72% 0.0149 119.11)",
+          "oklch(84% 0.0149 119.11)",
+          "oklch(95% 0.0149 119.11)"
+        ]
+      },
+      "chip-ink": {
+        "role": "neutral",
+        "displayName": "Chip Ink",
+        "canonical": "#59604e",
+        "tonalRamp": [
+          "oklch(15% 0.0294 124.80)",
+          "oklch(26% 0.0294 124.80)",
+          "oklch(38% 0.0294 124.80)",
+          "oklch(49% 0.0294 124.80)",
+          "oklch(61% 0.0294 124.80)",
+          "oklch(72% 0.0294 124.80)",
+          "oklch(84% 0.0294 124.80)",
+          "oklch(95% 0.0294 124.80)"
+        ]
+      },
+      "info-ground": {
+        "role": "neutral",
+        "displayName": "Info Ground",
+        "canonical": "#eaece1",
+        "tonalRamp": [
+          "oklch(15% 0.0148 115.05)",
+          "oklch(26% 0.0148 115.05)",
+          "oklch(38% 0.0148 115.05)",
+          "oklch(49% 0.0148 115.05)",
+          "oklch(61% 0.0148 115.05)",
+          "oklch(72% 0.0148 115.05)",
+          "oklch(84% 0.0148 115.05)",
+          "oklch(95% 0.0148 115.05)"
+        ]
+      },
+      "info-ink": {
+        "role": "neutral",
+        "displayName": "Info Ink",
+        "canonical": "#4d5645",
+        "tonalRamp": [
+          "oklch(15% 0.0294 130.33)",
+          "oklch(26% 0.0294 130.33)",
+          "oklch(38% 0.0294 130.33)",
+          "oklch(49% 0.0294 130.33)",
+          "oklch(61% 0.0294 130.33)",
+          "oklch(72% 0.0294 130.33)",
+          "oklch(84% 0.0294 130.33)",
+          "oklch(95% 0.0294 130.33)"
+        ]
+      },
+      "open-ground": {
+        "role": "neutral",
+        "displayName": "Open Ground",
+        "canonical": "#f0e6c9",
+        "tonalRamp": [
+          "oklch(15% 0.0397 91.21)",
+          "oklch(26% 0.0397 91.21)",
+          "oklch(38% 0.0397 91.21)",
+          "oklch(49% 0.0397 91.21)",
+          "oklch(61% 0.0397 91.21)",
+          "oklch(72% 0.0397 91.21)",
+          "oklch(84% 0.0397 91.21)",
+          "oklch(95% 0.0397 91.21)"
+        ]
+      },
+      "open-ink": {
+        "role": "neutral",
+        "displayName": "Open Ink",
+        "canonical": "#765c23",
+        "tonalRamp": [
+          "oklch(15% 0.0814 84.09)",
+          "oklch(26% 0.0814 84.09)",
+          "oklch(38% 0.0814 84.09)",
+          "oklch(49% 0.0814 84.09)",
+          "oklch(61% 0.0814 84.09)",
+          "oklch(72% 0.0814 84.09)",
+          "oklch(84% 0.0814 84.09)",
+          "oklch(95% 0.0814 84.09)"
+        ]
+      },
+      "paid-ground": {
+        "role": "neutral",
+        "displayName": "Paid Ground",
+        "canonical": "#dfebde",
+        "tonalRamp": [
+          "oklch(15% 0.0215 143.21)",
+          "oklch(26% 0.0215 143.21)",
+          "oklch(38% 0.0215 143.21)",
+          "oklch(49% 0.0215 143.21)",
+          "oklch(61% 0.0215 143.21)",
+          "oklch(72% 0.0215 143.21)",
+          "oklch(84% 0.0215 143.21)",
+          "oklch(95% 0.0215 143.21)"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#973d2c",
+        "tonalRamp": [
+          "oklch(15% 0.1249 32.57)",
+          "oklch(26% 0.1249 32.57)",
+          "oklch(38% 0.1249 32.57)",
+          "oklch(49% 0.1249 32.57)",
+          "oklch(61% 0.1249 32.57)",
+          "oklch(72% 0.1249 32.57)",
+          "oklch(84% 0.1249 32.57)",
+          "oklch(95% 0.1249 32.57)"
+        ]
+      },
+      "tax-critical": {
+        "role": "neutral",
+        "displayName": "Tax Critical",
+        "canonical": "#f6e6dd",
+        "tonalRamp": [
+          "oklch(15% 0.0213 51.52)",
+          "oklch(26% 0.0213 51.52)",
+          "oklch(38% 0.0213 51.52)",
+          "oklch(49% 0.0213 51.52)",
+          "oklch(61% 0.0213 51.52)",
+          "oklch(72% 0.0213 51.52)",
+          "oklch(84% 0.0213 51.52)",
+          "oklch(95% 0.0213 51.52)"
+        ]
+      },
+      "tax-near": {
+        "role": "neutral",
+        "displayName": "Tax Near",
+        "canonical": "#f1ead6",
+        "tonalRamp": [
+          "oklch(15% 0.0275 90.91)",
+          "oklch(26% 0.0275 90.91)",
+          "oklch(38% 0.0275 90.91)",
+          "oklch(49% 0.0275 90.91)",
+          "oklch(61% 0.0275 90.91)",
+          "oklch(72% 0.0275 90.91)",
+          "oklch(84% 0.0275 90.91)",
+          "oklch(95% 0.0275 90.91)"
+        ]
+      },
+      "expense-bar": {
+        "role": "neutral",
+        "displayName": "Expense Bar",
+        "canonical": "#b8bea4",
+        "tonalRamp": [
+          "oklch(15% 0.0364 117.80)",
+          "oklch(26% 0.0364 117.80)",
+          "oklch(38% 0.0364 117.80)",
+          "oklch(49% 0.0364 117.80)",
+          "oklch(61% 0.0364 117.80)",
+          "oklch(72% 0.0364 117.80)",
+          "oklch(84% 0.0364 117.80)",
+          "oklch(95% 0.0364 117.80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Seitenüberschrift"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Abschnittstitel"
+      },
+      "amount": {
+        "displayName": "Amount",
+        "purpose": "Bilanzbeträge mit tabellarischen Ziffern"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Grundschrift"
+      },
+      "field": {
+        "displayName": "Field",
+        "purpose": "Formularwert"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Aktions- und Feldlabel"
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Begleittext"
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu",
+        "value": "0 8px 24px #27292320",
+        "purpose": "Umgebungsmenü"
+      },
+      {
+        "name": "dialog",
+        "value": "0 20px 70px #27292340",
+        "purpose": "Dialog"
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 25px #27292330",
+        "purpose": "Toast"
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-color",
+        "value": "160ms ease-out",
+        "purpose": "Farb- und Konturzustände; unter prefers-reduced-motion entfernt."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile-max",
+        "value": "640px"
+      },
+      {
+        "name": "compact-sidebar-max",
+        "value": "850px"
+      },
+      {
+        "name": "two-column-balance-max",
+        "value": "1000px"
+      },
+      {
+        "name": "dense-desktop-max",
+        "value": "1200px"
+      },
+      {
+        "name": "wide-desktop-min",
+        "value": "1450px"
+      }
+    ],
+    "tonalRampNote": "Synthetische OKLCH-Vorschaurampen für den Designpanel; keine zusätzlichen implementierten App-Tokens."
+  },
+  "components": [
+    {
+      "name": "Primäraktion",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Vorhandene Aktion mit Hover, Fokus und deaktiviertem Zustand.",
+      "html": "<button class=\"ds-primary\">Buchung speichern</button>",
+      "css": ".ds-primary{font-family:Manrope,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--green,#315b48);color:var(--paper,#fffef9);border:1px solid var(--green,#315b48);border-radius:6px;padding:11px 14px;font-size:12px;font-weight:600;min-height:40px;cursor:pointer;transition:background-color 160ms ease-out,color 160ms ease-out,border-color 160ms ease-out}.ds-primary:hover{background:#234a38;border-color:#234a38}.ds-primary:focus-visible{outline:2px solid var(--focus,#9b7841);outline-offset:3px}.ds-primary:disabled{opacity:.55;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
+    },
+    {
+      "name": "Sekundäraktion",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Vorhandene Aktion mit Hover, Fokus und deaktiviertem Zustand.",
+      "html": "<button class=\"ds-secondary\">Abbrechen</button>",
+      "css": ".ds-secondary{font-family:Manrope,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--paper,#fffef9);color:var(--ink,#292b25);border:1px solid #cfcec1;border-radius:6px;padding:11px 14px;font-size:12px;font-weight:600;min-height:40px;cursor:pointer;transition:background-color 160ms ease-out,color 160ms ease-out,border-color 160ms ease-out}.ds-secondary:hover{background:var(--hover,#ebe9df);border-color:#aaa99b}.ds-secondary:focus-visible{outline:2px solid var(--focus,#9b7841);outline-offset:3px}.ds-secondary:disabled{opacity:.55;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
+    },
+    {
+      "name": "Formularfeld",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Beschriftete Eingabe; Fehler werden durch vorhandene separate Fehlertexte angezeigt.",
+      "html": "<label class=\"ds-label\">Beschreibung<input class=\"ds-field\" placeholder=\"z. B. Rechnung an Kunde Müller\"></label>",
+      "css": ".ds-label{font-family:Manrope,sans-serif;display:block;font-size:12px;font-weight:600;color:#555b4c}.ds-field{font-family:Manrope,sans-serif;display:block;width:100%;margin-top:6px;border:1px solid #c9cbbc;border-radius:6px;padding:11px;background:#fffefb;color:var(--ink,#292b25);font-size:13px;font-weight:400}.ds-field::placeholder{color:#737669;opacity:1}.ds-field:focus-visible{outline:2px solid var(--focus,#9b7841);outline-offset:3px}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Desktopnavigation mit aktivem und Hover-Zustand.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-navitem ds-selected\" aria-current=\"page\">Übersicht</button><button class=\"ds-navitem\">Buchungen</button></nav>",
+      "css": ".ds-nav{padding:12px;background:var(--sidebar,#272923);display:grid;gap:4px}.ds-navitem{font-family:Manrope,sans-serif;text-align:left;padding:11px 13px;min-height:43px;border:0;border-radius:6px;color:var(--sidebar-text,#d7d9cc);background:transparent;font-size:12px;font-weight:500;cursor:pointer;transition:background-color 160ms ease-out}.ds-navitem:hover{background:#36392f;color:#fffdf1}.ds-navitem.ds-selected{background:#dbe3c8;color:#282f23;font-weight:700}.ds-navitem:focus-visible{outline:2px solid var(--focus,#9b7841);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-navitem{transition:none}}"
+    },
+    {
+      "name": "Kategoriechip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Nicht interaktives Kategorieetikett.",
+      "html": "<span class=\"ds-chip\">Dienstleistungen</span>",
+      "css": ".ds-chip{font-family:Manrope,sans-serif;display:inline-block;background:#ecefe4;color:#59604e;border-radius:4px;padding:4px 8px;font-size:10px}"
+    },
+    {
+      "name": "Datenpanel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Papierfläche mit Kontur, ohne Schatten.",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-title\">Jahresverlauf</h2><p class=\"ds-copy\">Erfasste Zahlungen</p></section>",
+      "css": ".ds-panel{font-family:Manrope,sans-serif;background:var(--paper,#fffef9);color:var(--ink,#292b25);border:1px solid var(--line,#deddd3);border-radius:12px;padding:24px}.ds-title{margin:0;font-size:16px;font-weight:650;letter-spacing:-.015em}.ds-copy{font-size:14px;line-height:1.5;color:var(--muted,#68685e)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Atelier-Arbeitsjournal",
+    "overview": "Atelier ist ein ruhiger Finanzarbeitsplatz: warme helle Arbeitsflächen, eine dunkle Navigation und präzise Tabellen. Manrope verbindet Navigation, Formulare und Zahlen. Die Gestaltung bleibt zurückhaltend, damit Beträge, Belege und Aktionen lesbar und auffindbar sind.",
+    "keyCharacteristics": [
+      "Warme Arbeitsflächen mit dunkler Orientierung.",
+      "Zusammenhängende Bilanzzeile und klare Datentabellen.",
+      "Kleine Rundungen, sichtbare Fokuszustände und kurze Farbwechsel."
+    ],
+    "rules": [],
+    "dos": [
+      "Do warme Arbeitsflächen und die dunkle Navigation zusammen verwenden.",
+      "Do Geldbeträge rechtsbündig und mit tabellarischen Ziffern darstellen.",
+      "Do Tabellen seitlich scrollbar lassen und mobil den Wischhinweis sowie Mehr/Zurück erhalten.",
+      "Do die vorhandenen Rechnungs-PDF-Designs eigenständig erhalten."
+    ],
+    "donts": [
+      "Don't Finanzinformationen oder vorhandene Aktionen für die Gestaltung verstecken.",
+      "Don't die zusammenhängende Bilanzfläche in schwebende Einzelkarten auflösen.",
+      "Don't dekorative Eingangsanimationen oder neue externe Schrift-Abhängigkeiten hinzufügen."
+    ]
+  }
+}

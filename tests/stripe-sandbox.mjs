@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import worker from '../dist/server/index.js';
+import {createStore,sha,berlinDate} from '../local-storage.mjs';
+import {createStripeSandbox,normalizeTransaction,StripeClient,validateTestKey} from '../local-stripe.mjs';
+import {createServices} from '../local-services.mjs';
+import {readZip} from '../local-zip.mjs';
+const root=new URL('../',import.meta.url).pathname,temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-stripe-test-')),store=createStore(root,path.join(temp,'test')),main=createStore(root,path.join(temp,'main'));
+const origin='http://127.0.0.1:8792',date=berlinDate(),created=Math.floor(Date.parse(date+'T12:00:00Z')/1000),key='rk_test_'+'x'.repeat(32),account='acct_sandboxFixture';
+let credential={key,account},mode=false,txs=[],calls=0,backupsBefore=0,backupsAfter=0,pageSize=100;
+const vault={get:async()=>credential,set:async c=>{credential=c;}};
+const make=(id,amount,fee,type,source,currency='eur')=>({id:'txn_'+id,object:'balance_transaction',amount,fee,net:amount-fee,created,currency,type,source});
+const charge=(id,metadata={})=>({object:'charge',id:'ch_'+id,livemode:false,paid:true,status:'succeeded',metadata});
+const fetchImpl=async(url,options)=>{calls++;assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(new URL(url).origin,'https://api.stripe.com');const p=new URL(url);if(p.pathname==='/v1/balance')return Response.json({object:'balance',livemode:mode});if(p.pathname==='/v1/account')return Response.json({id:account});assert.equal(p.pathname,'/v1/balance_transactions');const cursor=p.searchParams.get('starting_after'),start=cursor?txs.findIndex(t=>t.id===cursor)+1:0;return Response.json({object:'list',data:txs.slice(start,start+pageSize),has_more:start+pageSize<txs.length});};
+const options={environment:{id:'test',testing:true},store,worker,credentials:vault,fetchImpl,beforeImport:async()=>{backupsBefore++;},afterImport:async()=>{backupsAfter++;}};
+let stripe=createStripeSandbox(options);
+async function local(endpoint,body){const r=await stripe.route(new Request(origin+'/api/local/stripe/'+endpoint,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}));return r.json();}
+async function api(endpoint,body){const r=await worker.fetch(new Request(origin+'/api/'+endpoint,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}),{DB:store.DB,BUCKET:store.BUCKET});const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;}
+const digest=()=>sha(JSON.stringify(store.read()));
+// Oberfläche: Stripe lebt in den Einstellungen, Kontonummer nur gekürzt, Dialog so breit wie die Ablage.
+const ui=fs.readFileSync(path.join(root,'stripe-sandbox.js'),'utf8');
+assert.ok(ui.includes('klarbuchSettings')&&!ui.includes(".nav,.navmobile"));assert.ok(ui.includes("addEventListener('klarbuch-stripe-review'"));assert.ok(ui.includes('width:min(850px,96vw)'));
+assert.ok(!/\+s\.account\+|esc\(s\.pending\.account\)/.test(ui),'acct_ nicht im Klartext');
+const maskSource=ui.match(/const stripeMask=(account=>\{[^\n]*?\});/)[1],stripeMask=eval(maskSource);assert.equal(stripeMask('acct_1AbCdEfGhIj1234'),'acct_…1234');
+try {
+  const mainBefore=sha(JSON.stringify(main.read())),blocked=createStripeSandbox({...options,environment:{id:'main',testing:false},store:main});
+  assert.equal((await blocked.route(new Request(origin+'/api/local/stripe/status'))).status,200);await assert.rejects(()=>blocked.route(new Request(origin+'/api/local/stripe/connect',{method:'POST',headers:{Origin:origin},body:JSON.stringify({key})})),/Live/);assert.equal(calls,0);
+  assert.throws(()=>validateTestKey('rkcs_test_'+'x'.repeat(32)),/zuordnen/);
+  assert.throws(()=>normalizeTransaction({...make('badcurrency',100,0,'charge',charge('test')),currency:null}),/Währung/);
+  assert.throws(()=>validateTestKey('rk_live_'+'x'.repeat(32)),/Live/);
+  await assert.rejects(()=>local('connect',{key:'sk_live_'+'x'.repeat(32)}),/Live/);assert.equal(calls,0);
+  mode=true;await assert.rejects(()=>local('preview',{from:date,to:date}),/Live/);mode=false;
+  await assert.rejects(()=>stripe.route(new Request(origin+'/api/local/stripe/connect',{method:'POST',headers:{Origin:'https://evil.local'},body:'{}'})),/akzeptiert/);
+  const data={sender:'Test Fotografie',address:'Teststraße 1',taxId:'TEST',iban:'',email:'',customer:'Sandbox-Testkunde',customerAddress:'Testweg 2',date,serviceDate:date,dueDate:date,note:'',items:[{description:'Testleistung',quantity:1,unit:'Pauschale',price:10000}],advanceIds:[]};
+  let invoice=await api('invoices',{data,kind:'standard'});invoice=await api('invoices/'+invoice.id+'/issue',{});
+  txs=[make('payment',10000,300,'charge',charge('test',{klarbuch_invoice_id:invoice.id})),make('refund',-2000,0,'refund',{id:'re_test',object:'refund',livemode:false,status:'succeeded',charge:'ch_test'}),make('fee',-100,0,'stripe_fee',null),make('payout',-7800,0,'payout',{id:'po_test',object:'payout',livemode:false}),make('usd',1000,30,'charge',charge('usd'),'usd'),make('dispute',-1000,0,'adjustment',null)];
+  pageSize=2;const before=digest(),p=await local('preview',{from:date,to:date});assert.equal(digest(),before);assert.equal(p.rows.length,6);assert.equal(p.rows.filter(x=>x.importable).length,3);assert.equal(p.rows.find(r=>r.id==='txn_payment').invoiceId,invoice.id);
+  const result=await local('confirm',{token:p.token,items:p.rows.filter(x=>x.importable).map(r=>({id:r.id,invoiceId:r.kind==='fee'?null:invoice.id}))});assert.equal(result.transactions,3);assert.equal(result.entries,4);assert.equal(result.payments,2);assert.equal(backupsBefore,1);assert.equal(backupsAfter,1);
+  const entries=await api('entries');assert.equal(entries.filter(e=>e.type==='income').reduce((s,e)=>s+e.amount,0),10000);assert.equal(entries.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0),2400);assert.equal(entries.filter(e=>e.category==='Zahlungsgebühren').length,2);assert.equal((await api('invoices'))[0].remaining,2000);
+  assert.equal(store.read().settings.filter(s=>s.key.startsWith('stripe-sandbox/import/')).length,3);
+  let duplicate=await local('preview',{from:date,to:date});assert.equal(duplicate.rows.filter(r=>r.alreadyImported).length,3);await assert.rejects(()=>local('confirm',{token:duplicate.token,items:[{id:'txn_payment'}]}),/nicht übernommen/);
+  stripe=createStripeSandbox(options);duplicate=await local('preview',{from:date,to:date});assert.equal(duplicate.rows.filter(r=>r.alreadyImported).length,3);
+  txs=[make('small',1000,0,'charge',charge('small')),make('overpay',12000,300,'charge',charge('overpay'))];let preview=await local('preview',{from:date,to:date}),rollbackBefore=digest();await assert.rejects(()=>local('confirm',{token:preview.token,items:[{id:'txn_small'},{id:'txn_overpay',invoiceId:invoice.id}]}),/übersteigt/);assert.equal(digest(),rollbackBefore,'entire batch rolls back');
+  await assert.rejects(()=>local('confirm',{token:preview.token,items:[{id:'txn_small'},{id:'txn_small'}]}),/unterschiedliche/);
+  preview=await local('preview',{from:date,to:date});store.sqlite.prepare('INSERT INTO settings VALUES (?,?)').run('fixture-change','{}');await assert.rejects(()=>local('confirm',{token:preview.token,items:[{id:'txn_small'}]}),/Daten geändert/);
+  assert.throws(()=>normalizeTransaction(make('live',100,0,'charge',{...charge('live'),livemode:true})),/Live/);
+  assert.throws(()=>normalizeTransaction({...txs[0],net:999}),/Beträge/);
+  assert.equal(normalizeTransaction(make('unknownmode',100,0,'charge',{...charge('unknownmode'),livemode:undefined})).importable,false);
+  txs=[make('credit',100,-50,'stripe_fee',null)];preview=await local('preview',{from:date,to:date});await local('confirm',{token:preview.token,items:[{id:'txn_credit'}]});const credits=await api('entries');assert.equal(credits.filter(e=>e.category==='Zahlungsgebühren'&&e.type==='income').reduce((s,e)=>s+e.amount,0),150);
+  const missing=createStripeSandbox({...options,credentials:{get:async()=>null}});assert.equal((await (await missing.route(new Request(origin+'/api/local/stripe/status'))).json()).configured,false);
+  const pendingFile=path.join(store.dataRoot,'stripe-sandbox-pending.json');fs.writeFileSync(pendingFile,JSON.stringify({account,expires:'2026-10-08',claimUrl:'https://dashboard.stripe.com/onboard_sandbox/test-claim'}));let pendingStatus=await (await missing.route(new Request(origin+'/api/local/stripe/status'))).json();assert.equal(pendingStatus.pending.account,account);assert.equal(pendingStatus.configured,false);fs.writeFileSync(pendingFile,JSON.stringify({claimUrl:'https://evil.local/token'}));assert.equal((await (await missing.route(new Request(origin+'/api/local/stripe/status'))).json()).pending,null);
+  const forbidden=new StripeClient(key,async()=>new Response('',{status:403}));await assert.rejects(()=>forbidden.verify(),/Leserechte/);
+  const services=createServices({root,store,worker,archiveRoot:path.join(temp,'archive'),driveRoot:path.join(temp,'drive'),environment:{id:'test',testing:true},stripeOptions:{credentials:vault,fetchImpl}});
+  const serviceCall=async(endpoint,body)=>{const r=await services.route(new Request(origin+'/api/local/'+endpoint,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)}));assert.equal(r.status,200);return r.json();};
+  txs=[make('backuptest',1200,50,'charge',charge('backuptest'))];const bp=await serviceCall('stripe/preview',{from:date,to:date});const imported=await serviceCall('stripe/confirm',{token:bp.token,items:[{id:'txn_backuptest'}]});assert.equal(imported.backupWarning,null);
+  const backup=services.getStatus().lastBackup;assert.equal(backup.reason,'nach Stripe-Sandbox-Import');const zip=readZip(fs.readFileSync(backup.path)),portable=JSON.parse(zip.get('daten.json'));assert.ok(portable.settings.some(s=>s.key.endsWith('/txn_backuptest')));assert.ok(![...zip.keys()].some(k=>/stripe-sandbox.json|stripe-cli.toml/.test(k)));assert.ok(!Buffer.concat([...zip.values()]).includes(Buffer.from(key)));
+  const backupData=fs.readFileSync(backup.path),f=new FormData();f.set('file',new File([backupData],'backup.zip'));const pr=await services.route(new Request(origin+'/api/local/restore/preview',{method:'POST',headers:{Origin:origin},body:f}));assert.equal(pr.status,200);const prepared=await pr.json();await serviceCall('restore/confirm',{token:prepared.token});const restored=await serviceCall('stripe/preview',{from:date,to:date});assert.equal(restored.rows[0].alreadyImported,true);
+  assert.equal(sha(JSON.stringify(main.read())),mainBefore);
+  console.log('PASS: settings-only UI with masked account, test-only route, live key/data rejection, read-only API, pagination, unchanged preview, invoice receipt/refund mapping, gross/fees/credits, payout/USD/dispute exclusion, atomic rollback, stale preview, duplicate/restart/restore guards, full before/after backups without credentials, isolated main data');
+}finally{store.close();main.close();fs.rmSync(temp,{recursive:true,force:true});}

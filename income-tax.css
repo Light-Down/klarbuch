@@ -1,0 +1,115 @@
+/* Steuerseite im Atelier-Stil: eine Zahl oben, Rechenweg und Stellschrauben nebeneinander, Details eingeklappt. */
+#taxes .panel{margin-bottom:20px}
+#taxes p{max-width:70ch;margin:8px 0}
+#taxes h2{margin:0 0 14px}
+#taxes h3{font-size:13px;font-weight:650;margin:22px 0 8px}
+
+#taxes .tax-hero{padding:28px 30px}
+#taxes .tax-hero-amount{font-size:26px;font-weight:650;letter-spacing:-.025em;line-height:1.2;margin:0 0 8px;font-variant-numeric:tabular-nums;text-wrap:balance}
+#taxes .tax-hero-amount.is-due{color:var(--ink,#292b25)}
+#taxes .tax-hero-amount.is-refund{color:var(--green,#315b48)}
+#taxes .tax-hero-cause{color:var(--muted,#68685e);margin:0 0 22px}
+#taxes .tax-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;border-top:1px solid var(--line,#deddd3)}
+#taxes .tax-kpis>div{padding:16px 18px 2px 0}
+#taxes .tax-kpis>div+div{padding-left:18px;border-left:1px solid var(--line,#deddd3)}
+#taxes .tax-kpis dt{font-size:12px;color:var(--muted,#68685e)}
+#taxes .tax-kpis dd{margin:4px 0 0;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#taxes .tax-kpis dd.tax-sub{font-size:11px;font-weight:500;color:var(--muted,#68685e);letter-spacing:0}
+#taxes .tax-segment{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;margin-top:20px;border:1px solid var(--line,#deddd3);border-radius:8px}
+#taxes .tax-segment button{min-height:34px;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:600;color:var(--ink,#292b25)}
+#taxes .tax-segment button:hover{background:var(--hover,#ebe9df)}
+#taxes .tax-segment button[aria-checked=true]{background:#dbe3c8;color:#282f23}
+
+#taxes .tax-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+#taxes .tax-columns>.panel{margin-bottom:0}
+#taxes .tax-columns+.panel{margin-top:20px}
+
+#taxes .tax-figures{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#taxes .tax-figures td,#taxes .tax-figures th{padding:9px 0;border-bottom:1px solid var(--line,#deddd3);text-align:left}
+#taxes .tax-figures :is(td,th):not(:first-child){text-align:right;white-space:nowrap;padding-left:14px}
+#taxes .tax-figures th{font-size:12px;font-weight:600}
+#taxes .tax-steps tr.is-minus td{color:var(--muted,#68685e)}
+#taxes .tax-steps tr.is-sum td{font-weight:650;border-bottom-color:var(--ink,#292b25)}
+#taxes .tax-steps tr.is-total td{font-weight:700;font-size:15px;border-bottom:0;padding-top:14px}
+#taxes .tax-note{font-size:11px;color:var(--muted,#68685e);margin-top:14px}
+
+#taxes .tax-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:16px 0}
+#taxes .tax-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
+#taxes .tax-fields small{font-weight:500;color:var(--muted,#68685e);font-size:11px}
+#taxes input[type=number],#taxes select{border:1px solid var(--input-line,#c9cbbc);border-radius:6px;padding:10px 11px;background:var(--input-paper,#fffefb);color:inherit;font:inherit;min-height:42px;width:100%}
+#taxes input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+#taxes .tax-switches{display:grid;gap:12px;padding-top:16px;border-top:1px solid var(--line,#deddd3)}
+#taxes .tax-switches>label:not(.tax-check){display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
+#taxes .tax-check{display:flex;align-items:center;gap:9px;font-size:13px}
+#taxes .tax-check input{width:18px;height:18px;accent-color:var(--green,#315b48)}
+#taxes .tax-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 0}
+#taxes #tax-state{font-size:12px;color:var(--muted,#68685e)}
+#taxes .err:empty{display:none}
+
+#taxes .tax-todo{list-style:none;margin:0;padding:0}
+#taxes .tax-todo li{display:grid;gap:3px;padding:12px 0;border-bottom:1px solid var(--line,#deddd3)}
+#taxes .tax-todo li:last-child{border-bottom:0}
+#taxes .tax-todo span{color:var(--muted,#68685e)}
+
+#taxes details.tax-more>summary{cursor:pointer;font-weight:650;font-size:14px;list-style-position:inside}
+#taxes details.tax-more[open]>summary{margin-bottom:12px}
+#taxes .tax-evidence{margin:12px 0 18px}
+#taxes .tax-evidence summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0}
+#taxes .tax-insurance{max-width:360px;margin:4px 0 4px}
+#taxes .tax-months td,#taxes .tax-months th{padding:8px 10px;white-space:nowrap}
+#taxes .tax-months th{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
+#taxes .tax-months input[type=number]{min-width:105px;width:115px}
+#taxes .tax-months select{min-width:140px}
+#taxes .tax-disclaimer{font-size:11px;color:var(--muted,#68685e)}
+
+@media(max-width:900px){#taxes .tax-columns{grid-template-columns:1fr}}
+@media(max-width:640px){
+ #taxes .tax-hero{padding:22px 19px}
+ #taxes .tax-hero-amount{font-size:22px}
+ #taxes .tax-kpis{grid-template-columns:1fr}
+ #taxes .tax-kpis>div+div{padding-left:0;border-left:0;border-top:1px solid var(--line,#deddd3)}
+ #taxes .tax-fields{grid-template-columns:1fr}
+ #taxes input[type=number],#taxes select{font-size:16px}
+ #taxes .tax-segment{display:flex}#taxes .tax-segment button{flex:1}
+}
+@media print{#taxes details.tax-more,#taxes .tax-adjust,#taxes .tax-segment{display:none}}
+#taxes .tax-stored td small{display:block;font-size:11px;color:var(--muted,#68685e);font-weight:500;margin-top:2px}
+#taxes .tax-stored tr.is-missing td{color:#8a5a1c}
+#taxes .tax-stored tr.is-sum td{font-weight:650;border-bottom-color:var(--ink,#292b25)}
+#taxes .tax-stored tr.is-minus td:last-child{color:var(--muted,#68685e)}
+#taxes .tax-adjust h3{margin-top:22px}
+
+/* Vorschlag bis Jahresende */
+#taxes .tax-suggest{border:1px solid var(--line,#e4ded4);border-radius:10px;padding:12px 14px;margin:0 0 16px;background:var(--paper-2,#faf7f2)}
+#taxes .tax-suggest p{margin:0 0 6px}
+#taxes .tax-suggest ul{margin:0 0 10px;padding-left:18px}
+#taxes .tax-suggest small{display:block;color:var(--muted,#6b645a)}
+#taxes .tax-suggest-hint{display:block;margin-top:6px;color:var(--muted,#6b645a)}
+/* ELSTER-Hilfe */
+#taxes .tax-elster-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#taxes .tax-elster-head .tax-actions{margin:0}
+#taxes .tax-elster-form{margin-top:18px}
+#taxes .tax-elster-form h3{margin-bottom:2px}
+#taxes .tax-elster-form>p{margin:0 0 8px;color:var(--muted,#6b645a)}
+#taxes .tax-elster-form td small{display:block;color:var(--muted,#6b645a);font-size:.85em}
+#taxes .tax-more-lead{color:var(--muted,#6b645a)}
+@media print{
+ body.tax-printing *{visibility:hidden}
+ body.tax-printing #tax-elster,body.tax-printing #tax-elster *{visibility:visible}
+ body.tax-printing #tax-elster{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}
+ body.tax-printing #tax-elster .tax-actions{display:none}
+}
+
+/* Steuerrücklage auf der Übersicht */
+#tax-reserve{margin:0 0 20px}
+#tax-reserve .tax-reserve-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:8px 0 16px}
+#tax-reserve .tax-reserve-grid>div{display:flex;flex-direction:column;gap:4px}
+#tax-reserve .tax-reserve-grid strong{font-size:1.5em;font-weight:600}
+#tax-reserve .tax-reserve-label{font-size:.85em;opacity:.75}
+#tax-reserve .tax-reserve-sub{font-size:.82em;opacity:.7}
+#tax-reserve .tax-reserve-list{list-style:none;margin:0 0 12px;padding:0;border-top:1px solid rgba(0,0,0,.08)}
+#tax-reserve .tax-reserve-list li{display:grid;grid-template-columns:90px 1fr auto auto;gap:16px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.08);font-size:.9em}
+#tax-reserve .tax-reserve-list li span:last-child{opacity:.75}
+@media (max-width:760px){#tax-reserve .tax-reserve-grid{grid-template-columns:1fr}#tax-reserve .tax-reserve-list li{grid-template-columns:1fr auto}#tax-reserve .tax-reserve-list li span:nth-child(1),#tax-reserve .tax-reserve-list li span:nth-child(4){display:none}}
+
+.tax-provisional{font-size:13px;color:var(--muted,#5b6b63);margin-top:6px}
