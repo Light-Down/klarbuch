@@ -433,17 +433,17 @@
       ${stage ? `<details data-stage><summary>Günstige Vorstufe für den Mail-Vorfilter (${esc(stage.name)}): ${stage.mode === 'aus' ? 'aus' : stage.mode === 'vergleich' ? 'Vergleich läuft' : 'an'}</summary>
         <form class="ki-stage-form">
           <label>Modus <select name="mode">${stage.modes.map(m => `<option value="${m}" ${m === stage.mode ? 'selected' : ''}>${{ aus: 'aus', vergleich: 'Vergleich (Haiku entscheidet, beide werden verglichen)', an: 'an (Haiku nur bei Unsicherheit)' }[m]}</option>`).join('')}</select></label>
-          <label>Adresse <input name="url" value="${esc(stage.url)}" placeholder="https://…/v1/decide"></label>
-          <label>Schlüssel <input name="apiKey" type="password" placeholder="${stage.hasKey ? 'gespeichert' : 'noch keiner'}"></label>
+          <label>OpenRouter-Modell <input name="model" value="${esc(stage.model || '')}" placeholder="typesafe/jev-1.14"></label>
+          <label>OpenRouter-Schlüssel <input name="apiKey" type="password" autocomplete="off" placeholder="${stage.hasKey ? 'gespeichert' : 'noch keiner'}"></label>
           <label>Sicher ab <input name="threshold" type="number" min="50" max="99" value="${stage.threshold}"> %</label>
           <button class="btn small">Speichern</button>
         </form>
-        <p class="ki-muted">${s.calls ? `${num(s.calls)} Anfragen seit ${esc(String(s.since || '').split('-').reverse().join('.'))}, ${num(s.sure)} davon allein entschieden${s.compared ? `, mit Haiku verglichen: ${pct(s.agreed / s.compared)} gleich (${num(s.compared)})` : ''}${s.errors ? `, ${num(s.errors)} Fehler` : ''}.` : 'Noch keine Anfragen.'} Die Vorstufe bekommt Absender, Betreff und Text der Mail.</p>
+        <p class="ki-muted">${s.calls ? `${num(s.calls)} Anfragen seit ${esc(String(s.since || '').split('-').reverse().join('.'))}, ${num(s.sure)} davon allein entschieden${s.compared ? `, mit Haiku verglichen: ${pct(s.agreed / s.compared)} gleich (${num(s.compared)})` : ''}${s.errors ? `, ${num(s.errors)} Fehler` : ''}, Kosten ${usd(s.usd || 0)}.` : 'Noch keine Anfragen.'} Jev bekommt über OpenRouter (nur Anbieter ohne Speicherung) Absender, Betreff und Text der Mail.</p>
       </details>` : ''}`;
   }
   box.addEventListener('toggle', e => { if (e.target.matches('[data-usage-details]')) open = e.target.open; }, true);
   box.addEventListener('submit', async e => {
-    e.preventDefault(); const f = new FormData(e.target), body = { mode: f.get('mode'), url: f.get('url'), threshold: Number(f.get('threshold')) };
+    e.preventDefault(); const f = new FormData(e.target), body = { mode: f.get('mode'), model: f.get('model'), threshold: Number(f.get('threshold')) };
     if (f.get('apiKey')) body.apiKey = f.get('apiKey');
     const r = await fetch('/api/local/ai/vorstufe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.error || 'Speichern hat nicht geklappt.'); } else load();

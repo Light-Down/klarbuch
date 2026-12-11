@@ -73,30 +73,36 @@ const r = await fin.mailSignal(mail);
 assert.deepEqual(r, { queued: true });
 
 // ---- Vorstufe ----
-let answer = { is_receipt: false, reason: 'Newsletter', confidence: 0.93 }, posted = [];
+const jev = p => ({ id: 'd1', model: 'typesafe/jev-1.14', answers: { is_receipt: { type: 'noul', noul: p } }, usage: { input_tokens: 300, output_tokens: 0, cost: 0.0000126 } });
+let answer = jev(0.07), posted = [];
 const stage = createStage({ store, vault: { get: async () => 'jev-key', set: async () => {} }, fetchImpl: async (url, opts) => { posted.push({ url, opts }); return { ok: true, json: async () => answer }; }, today: () => '2026-12-11' });
 assert.equal(await stage.ask({ betreff: 'x' }), null, 'Standard: aus, nichts wird geschickt');
 assert.equal(posted.length, 0);
-sqlite.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('ai/vorstufe', JSON.stringify({ mode: 'an', url: 'https://vorstufe.example/v1/decide', threshold: 85 }));
+sqlite.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('ai/vorstufe', JSON.stringify({ mode: 'an', threshold: 85 }));
 let pre = await stage.ask({ betreff: 'x' });
 assert.equal(pre.sure, true); assert.equal(pre.is_receipt, false);
-assert.equal(JSON.parse(posted[0].opts.body).schema.is_receipt, 'boolean');
-answer = { is_receipt: true, reason: '', confidence: 61 };
+assert.equal(posted[0].url, 'https://openrouter.ai/api/alpha/decisions');
+const sent = JSON.parse(posted[0].opts.body);
+assert.equal(sent.model, 'typesafe/jev-1.14'); assert.equal(sent.questions.is_receipt.type, 'noul'); assert.equal(sent.provider.zdr, true); assert.equal(sent.state.betreff, 'x');
+assert.ok(stage.config().stats.usd > 0, 'Kosten der Vorstufe werden gezählt');
+answer = jev(0.61);
 pre = await stage.ask({ betreff: 'y' }); assert.equal(pre.sure, false, 'unter der Schwelle: Haiku fragt nach');
 // Mail-Vorfilter mit Vorstufe: sicher -> kein Haiku-Aufruf
 let haiku = 0;
 const assist = createAssist({ store, apiKey: async () => 'k', clientFactory: () => async () => { haiku++; return { data: { is_receipt: true, reason: '' }, usage: {} }; }, prefilterStage: stage, today: () => '2026-12-11' });
 const htmlMail = { from: 'news@shop.example', subject: 'Angebote', parts: [{ type: 'text/plain', data: new TextEncoder().encode('Nur heute 20 % Rabatt') }] };
-answer = { is_receipt: false, reason: 'Werbung', confidence: 0.97 };
+answer = jev(0.03);
 let v = await assist.mailPrefilter(htmlMail);
 assert.equal(v.receipt, false); assert.equal(haiku, 0);
-answer = { is_receipt: false, reason: 'Werbung', confidence: 0.5 };
+answer = jev(0.45);
 v = await assist.mailPrefilter(htmlMail);
 assert.equal(v.receipt, true); assert.equal(haiku, 1, 'unsicher: Haiku entscheidet');
 const st = stage.config().stats; assert.equal(st.compared, 1); assert.equal(st.agreed, 0);
 // Fehler der Vorstufe dürfen den Abruf nie aufhalten
 const broken = createStage({ store, vault: { get: async () => 'k' }, fetchImpl: async () => { throw Error('weg'); } });
 assert.equal(await broken.ask({}), null);
+const refusing = createStage({ store, vault: { get: async () => 'k' }, fetchImpl: async () => ({ ok: true, json: async () => ({ answers: { is_receipt: { type: 'refusal' } }, usage: {} }) }) });
+assert.equal(await refusing.ask({}), null, 'Ablehnung zählt als Fehler, Haiku übernimmt');
 
 fs.rmSync(temp, { recursive: true, force: true });
 console.log('KI-Kosten: Zähler, Vorspann, Batch, Vorstufe ok');
