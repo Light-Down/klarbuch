@@ -2,7 +2,9 @@
 // Rechner reicht Anfragen aus dem eigenen Tailnet durch. Ohne KLARBUCH_REMOTE_URLS bleibt alles wie bisher.
 // KLARBUCH_REMOTE_URLS: JSON, z. B. {"test":"https://fuji.beispiel.ts.net:8443"} (Schlüssel main, test, test2).
 // Erlaubt sind nur https-Adressen unter *.ts.net, also nie eine öffentliche Domain.
-// KLARBUCH_REMOTE_LOGINS (optional): Komma-Liste der Tailscale-Konten, die zugreifen dürfen.
+// KLARBUCH_REMOTE_LOGINS (Pflicht, sobald eine Adresse für diese Umgebung gesetzt ist): Komma-Liste der Tailscale-Konten,
+// die zugreifen dürfen. Ohne Liste startet der Server nicht, damit nie jedes Gerät im Tailnet hineinkommt.
+// Anfragen, die über Tailscale Funnel (also aus dem Internet) kommen, werden immer abgelehnt.
 export function remoteAccess(profile, env=process.env) {
   const urls={};
   if(env.KLARBUCH_REMOTE_URLS){
@@ -18,14 +20,16 @@ export function remoteAccess(profile, env=process.env) {
   const own=urls[key]?new URL(urls[key]):null;
   const logins=String(env.KLARBUCH_REMOTE_LOGINS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
   const local=`127.0.0.1:${profile.port}`;
+  if(own&&!logins.length)throw Error('KLARBUCH_REMOTE_LOGINS fehlt: Für den Zugriff über Tailscale muss mindestens ein Tailscale-Konto eingetragen sein.');
   return {
     enabled:!!own, origin:own?.origin||null, urls,
     // Prüft eine Anfrage, die über die Tailscale-Adresse kam. Ergebnis: null (nicht für uns), false (abgelehnt) oder true.
     // Bei true werden Host und Origin auf die lokale Adresse umgeschrieben, damit alle weiteren Prüfungen unverändert gelten.
     accept(headers){
       if(!own||headers.host!==own.host)return null;
+      if(headers['tailscale-funnel-request']!==undefined)return false;
       if(headers.origin&&headers.origin!==own.origin)return false;
-      if(logins.length&&!logins.includes(String(headers['tailscale-user-login']||'').toLowerCase()))return false;
+      if(!logins.includes(String(headers['tailscale-user-login']||'').toLowerCase()))return false;
       headers.host=local;if(headers.origin)headers.origin=profile.origin;
       return true;
     },

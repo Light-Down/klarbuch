@@ -17,38 +17,49 @@ async function stop(p){p.kill('SIGTERM');await p.exitPromise;}
 const profile={environment:{testing:true},port:8789,origin:'http://127.0.0.1:8789',urls:{main:'http://127.0.0.1:8787',test:'http://127.0.0.1:8789',test2:'http://127.0.0.1:8794'}};
 try {
   // Konfiguration: nur https unter .ts.net
-  for(const bad of ['{"test":"https://klarbuch.example.com"}','{"test":"http://fuji.beispiel.ts.net"}','{"test":"https://fuji.beispiel.ts.net/pfad"}','{"sonst":"https://fuji.beispiel.ts.net"}','kein json'])assert.throws(()=>remoteAccess(profile,{KLARBUCH_REMOTE_URLS:bad}));
+  const L={KLARBUCH_REMOTE_LOGINS:'mark@example.com'};
+  for(const bad of ['{"test":"https://klarbuch.example.com"}','{"test":"http://fuji.beispiel.ts.net"}','{"test":"https://fuji.beispiel.ts.net/pfad"}','{"sonst":"https://fuji.beispiel.ts.net"}','kein json'])assert.throws(()=>remoteAccess(profile,{...L,KLARBUCH_REMOTE_URLS:bad}));
   assert.equal(remoteAccess(profile,{}).enabled,false);
-  assert.equal(remoteAccess(profile,{KLARBUCH_REMOTE_URLS:'{"main":"https://fuji.beispiel.ts.net"}'}).enabled,false);
-  const ra=remoteAccess(profile,{KLARBUCH_REMOTE_URLS:'{"test":"'+remoteOrigin+'","main":"https://fuji.beispiel.ts.net"}'});
+  assert.equal(remoteAccess(profile,{KLARBUCH_REMOTE_URLS:'{"main":"https://fuji.beispiel.ts.net"}'}).enabled,false,'fremde Umgebung: aus, auch ohne Kontoliste');
+  // Kontoliste ist Pflicht, sobald die eigene Umgebung eine Adresse hat
+  assert.throws(()=>remoteAccess(profile,{KLARBUCH_REMOTE_URLS:'{"test":"'+remoteOrigin+'"}'}),/KLARBUCH_REMOTE_LOGINS/);
+  assert.throws(()=>remoteAccess(profile,{KLARBUCH_REMOTE_URLS:'{"test":"'+remoteOrigin+'"}',KLARBUCH_REMOTE_LOGINS:' , '}),/KLARBUCH_REMOTE_LOGINS/);
+  const ra=remoteAccess(profile,{...L,KLARBUCH_REMOTE_URLS:'{"test":"'+remoteOrigin+'","main":"https://fuji.beispiel.ts.net"}'});
   assert.equal(ra.rewrite('<a href="http://127.0.0.1:8787">x</a><a href="http://127.0.0.1:8789">y</a><a href="http://127.0.0.1:8794">z</a>'),'<a href="https://fuji.beispiel.ts.net">x</a><a href="'+remoteOrigin+'">y</a><a href="http://127.0.0.1:8794">z</a>');
+  // Funnel (Anfrage aus dem Internet) wird immer abgelehnt, auch mit passendem Konto
+  assert.equal(ra.accept({host:remoteHost,'tailscale-user-login':'mark@example.com'}),true);
+  assert.equal(ra.accept({host:remoteHost,'tailscale-user-login':'mark@example.com','tailscale-funnel-request':'?1'}),false);
+  assert.equal(ra.accept({host:remoteHost,'tailscale-user-login':'mark@example.com','tailscale-funnel-request':''}),false);
+  assert.equal(ra.accept({host:remoteHost}),false);
+  assert.equal(ra.accept({host:'127.0.0.1:8789'}),null);
 
   // Ohne Einrichtung: fremder Host wird wie bisher abgelehnt
   let server=start();await ready(server);
   assert.equal((await call('/',{headers:{Host:remoteHost}})).status,403);
   await stop(server);
 
-  // Mit Einrichtung
-  server=start({KLARBUCH_REMOTE_URLS:JSON.stringify({test:remoteOrigin})});await ready(server);
-  const page=await call('/',{headers:{Host:remoteHost}});assert.equal(page.status,200);
+  // Adresse ohne Kontoliste: Server startet nicht
+  server=start({KLARBUCH_REMOTE_URLS:JSON.stringify({test:remoteOrigin})});
+  const failed=await server.exitPromise;assert.notEqual(failed.code,0);assert.ok(failed.log.includes('KLARBUCH_REMOTE_LOGINS'));
+
+  // Mit Einrichtung: nur das eingetragene Tailscale-Konto, nie über Funnel
+  const me={'Tailscale-User-Login':'Mark@example.com'};
+  server=start({KLARBUCH_REMOTE_URLS:JSON.stringify({test:remoteOrigin}),...L});await ready(server);
+  assert.equal((await call('/',{headers:{Host:remoteHost}})).status,403,'ohne Konto');
+  assert.equal((await call('/',{headers:{Host:remoteHost,'Tailscale-User-Login':'jemand@example.com'}})).status,403,'fremdes Konto');
+  assert.equal((await call('/',{headers:{Host:remoteHost,...me,'Tailscale-Funnel-Request':'?1'}})).status,403,'Funnel');
+  const page=await call('/',{headers:{Host:remoteHost,...me}});assert.equal(page.status,200);
   assert.ok(page.text.includes(remoteOrigin)&&!page.text.includes('http://127.0.0.1:'+port),'Umgebungslink zeigt auf die Tailscale-Adresse');
   const localPage=await call('/',{headers:{Host:'127.0.0.1:'+port}});assert.equal(localPage.status,200);assert.ok(!localPage.text.includes(remoteOrigin));
-  assert.equal((await call('/',{headers:{Host:'fremd.beispiel.ts.net:8443'}})).status,403);
-  assert.equal((await call('/',{headers:{Host:remoteHost,Origin:'https://evil.example'}})).status,403);
-  assert.equal((await call('/api/entries',{headers:{Host:remoteHost}})).status,200);
+  assert.equal((await call('/',{headers:{Host:'fremd.beispiel.ts.net:8443',...me}})).status,403);
+  assert.equal((await call('/',{headers:{Host:remoteHost,...me,Origin:'https://evil.example'}})).status,403);
+  assert.equal((await call('/api/entries',{headers:{Host:remoteHost,...me}})).status,200);
   const form='date=2026-12-10&description=Remote-Test&type=expense&amount=1.00&category=Sonstiges&classification=operating&turnover=0';
   const post=h=>call('/api/entries',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Content-Length':Buffer.byteLength(form),...h},body:form});
-  assert.equal((await post({Host:remoteHost})).status,403,'Schreiben ohne Origin bleibt verboten');
-  assert.equal((await post({Host:remoteHost,Origin:'http://127.0.0.1:'+port})).status,403,'lokale Origin über die Tailscale-Adresse wird abgelehnt');
-  assert.equal((await post({Host:remoteHost,Origin:remoteOrigin})).status,200);
-  await stop(server);
-
-  // Mit Kontoliste: nur das eingetragene Tailscale-Konto
-  server=start({KLARBUCH_REMOTE_URLS:JSON.stringify({test:remoteOrigin}),KLARBUCH_REMOTE_LOGINS:'mark@example.com'});await ready(server);
-  assert.equal((await call('/',{headers:{Host:remoteHost}})).status,403);
-  assert.equal((await call('/',{headers:{Host:remoteHost,'Tailscale-User-Login':'jemand@example.com'}})).status,403);
-  assert.equal((await call('/',{headers:{Host:remoteHost,'Tailscale-User-Login':'Mark@example.com'}})).status,200);
-  assert.equal((await call('/',{headers:{Host:'127.0.0.1:'+port}})).status,200);
+  assert.equal((await post({Host:remoteHost,...me})).status,403,'Schreiben ohne Origin bleibt verboten');
+  assert.equal((await post({Host:remoteHost,...me,Origin:'http://127.0.0.1:'+port})).status,403,'lokale Origin über die Tailscale-Adresse wird abgelehnt');
+  assert.equal((await post({Host:remoteHost,Origin:remoteOrigin})).status,403,'Schreiben ohne Konto');
+  assert.equal((await post({Host:remoteHost,...me,Origin:remoteOrigin})).status,200);
   await stop(server);
   console.log('remote-access: OK');
 } finally { fs.rmSync(temp,{recursive:true,force:true}); }
