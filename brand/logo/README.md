@@ -27,12 +27,12 @@ Das Klarbuch-Signet ist ein offenes Buch, dessen rechte Seite mit dem Buchrücke
 ## Einbau in die App
 
 ```html
-<link rel="icon" href="/klarbuch-favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon-180.png">
+<link rel="icon" href="/brand/logo/klarbuch-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/logo/apple-touch-icon-180.png">
 <meta name="theme-color" content="#0b0a12">
 ```
 
-Web-App-Manifest: `icon-192.png` und `icon-512.png` (Hintergrundfarbe `#0b0a12`). Für iOS/macOS-Apps `klarbuch-appicon-ios-1024.png` (quadratisch, das System rundet selbst).
+Web-App-Manifest (`/brand/manifest.webmanifest`): `icon-192.png` und `icon-512.png` (Hintergrundfarbe `#0b0a12`). Für iOS/macOS-Apps `klarbuch-appicon-ios-1024.png` (quadratisch, das System rundet selbst).
 
 Die Glow-PNGs (App-Icon, `klarbuch-signet-dark-glow-512.png`) haben das Leuchten eingerechnet; die SVGs erzeugen es per Filter im Browser.
