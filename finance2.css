@@ -1,0 +1,101 @@
+/* Finanzen im Designsystem 2: MonthBudget, CategoryBreakdown, SubscriptionList, PlannedExpense, CashflowChart. Lädt nach finance.css/night.css. */
+html[data-theme] #finance .fin-tabs { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); background: var(--surface-raised); border-radius: var(--radius-md); padding: 3px; gap: 2px; margin: 0 0 var(--space-5); }
+html[data-theme] #finance .fin-tabs button { min-height: 34px; padding: 6px 14px; border-radius: calc(var(--radius-md) - 3px); font-size: 14px; font-weight: 500; color: var(--text-muted); background: transparent; box-shadow: none; }
+html[data-theme] #finance .fin-tabs button:not([aria-pressed=true]):hover { background: var(--surface-overlay); color: var(--text); }
+html[data-theme] #finance .fin-tabs [aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+html[data-theme] #finance .fin-tabs .ko-count { margin-left: 6px; }
+#finance .fin2-hide { display: none !important; }
+html[data-theme] #finance .fin-head p { color: var(--text-muted); font-size: 13px; }
+
+/* Karten */
+html[data-theme] #finance .fin2-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: none; display: flex; flex-direction: column; gap: var(--space-4); margin-bottom: 0; animation: ko-rise var(--duration-slow) var(--ease-out) both; }
+html[data-theme] #finance .fin2-panel > header { margin: 0; align-items: center; }
+html[data-theme] #finance .fin2-panel > header h2 { font-size: 18px; line-height: 26px; font-weight: 600; margin: 0; }
+html[data-theme] #finance .fin2-panel > header p, html[data-theme] #finance .fin-note { color: var(--text-subtle); font-size: 13px; }
+.fin2-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.fin2-head h3, #finance .ko-chart__head h3 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
+.fin2-chartsub { margin: 2px 0 0; font-size: 13px; }
+.fin2-small { font-size: 13px; }
+.fin2-name { font-weight: 600; font-size: 15px; }
+.fin2-amt { font-weight: 600; font-size: 15px; }
+html[data-theme] #finance .fin-link { color: var(--primary); background: none; border: 0; padding: 0; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; align-self: flex-start; }
+html[data-theme] #finance .fin-link:hover { text-decoration: underline; }
+html[data-theme] #finance .fin-grid { gap: var(--space-5); margin-bottom: var(--space-5); }
+html[data-theme] #finance .fin-col { gap: var(--space-5); }
+
+/* MonthBudget */
+html[data-theme] #finance .fin2-budget { margin-bottom: var(--space-5); padding: var(--space-6, 24px); }
+.fin2-monthnav { display: flex; align-items: center; gap: var(--space-2); }
+.fin2-monthnav h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; min-width: 160px; text-align: center; }
+.fin2-icon { width: 34px; padding: 0 !important; justify-content: center; }
+.fin2-icon svg { width: 18px; height: 18px; }
+.fin2-reason { margin: 6px 0 0; font-size: 14px; }
+.fin2-trio { display: flex; gap: var(--space-6, 24px); }
+.fin2-trio strong { display: block; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.fin2-budget .ko-ledger .num { font-weight: 500; }
+.fin2-budget .ko-toggle { align-self: flex-start; }
+
+/* Fragen */
+.fin2-questions { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-5); }
+.fin2-qhead { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; font-size: 15px; }
+.fin2-questions .ko-question .ko-chips .ko-btn { flex: 1 1 auto; }
+
+/* Kategorien */
+.fin2-cats { display: flex; flex-direction: column; gap: var(--space-2); }
+.fin2-catrow { width: 100%; background: none; border: 0; padding: var(--space-2); margin: 0 calc(-1 * var(--space-2)); width: calc(100% + 2 * var(--space-2)); border-radius: var(--radius-md); color: inherit; font: inherit; text-align: left; cursor: pointer; animation: ko-rise var(--duration-slow) var(--ease-out) both; transition: background var(--duration-fast); }
+.fin2-catrow:hover { background: var(--surface-raised); }
+.fin2-catrow .ko-progress > span { transform-origin: left; animation: ko-grow var(--duration-chart) var(--ease-out) both; }
+
+/* Abos */
+.fin2-sub { animation: ko-rise var(--duration-slow) var(--ease-out) both; }
+.fin2-subt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fin2-subamt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.fin2-subamt small { font-size: 12px; }
+.fin2-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+html[data-theme] #finance .fin-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--radius-full); font-size: 12px; font-weight: 500; background: var(--surface-raised); color: var(--text-muted); border: 0; }
+html[data-theme] #finance .fin-chip.new { background: var(--primary-soft); color: var(--primary); }
+html[data-theme] #finance .fin-chip.ask { background: var(--warning-soft); color: var(--warning); }
+html[data-theme] #finance .fin-chip.off { background: var(--surface-raised); color: var(--text-subtle); }
+.fin2-total { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-3); border-top: 1px solid var(--border-strong); font-size: 14px; }
+.fin2-items + .fin2-items, .fin2-items + div + .fin2-items { margin-top: var(--space-4); }
+html[data-theme] #finance .fin-filters .ko-segment { flex-wrap: wrap; }
+html[data-theme] #finance .fin-seg button[aria-pressed=true] { background: var(--surface); color: var(--text); }
+
+/* Geplant / Nächstes */
+.fin2-next { padding: var(--space-3) 0; }
+.fin2-next .ko-date { width: 48px; height: 48px; }
+.fin2-plan { animation: ko-rise var(--duration-slow) var(--ease-out) both; }
+.fin2-plan .ko-date b { font-size: 15px; }
+.fin2-done { opacity: .6; }
+
+/* Diagramm */
+#finance .ko-chart .fin2-prev { stroke: var(--chart-3); opacity: .55; }
+#finance .ko-chart .fin2-projdot { stroke: var(--chart-3); }
+#finance .ko-chart .fin2-cross { stroke: var(--border-strong); }
+html[data-theme] #finance .fin-chart text.fin-end { fill: var(--text); stroke: var(--surface); }
+html[data-theme] #finance .fin-legend li i { border-top-color: var(--chart-1); }
+html[data-theme] #finance .fin-legend li.prev i { border-top-color: var(--chart-3); }
+html[data-theme] #finance .fin-legend li.proj i { border-top-color: var(--chart-3); }
+html[data-theme] #finance .fin-tip { background: var(--surface-overlay); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+html[data-theme] #finance .fin-chart svg { animation: none; }
+
+/* Tabellen und Dialoge */
+html[data-theme] #finance .fin-table th { color: var(--text-subtle); font-size: 12px; font-weight: 500; }
+html[data-theme] #finance .fin-table td { border-color: var(--border); }
+html[data-theme] #finance #fin-search, html[data-theme] #finance #fin-catfilter, html[data-theme] #finance .fin-tx select { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); min-height: 38px; }
+html[data-theme] #finance dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 24px 64px rgba(0,0,0,.4); }
+html[data-theme] #finance dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
+html[data-theme] #finance dialog input, html[data-theme] #finance dialog select { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+
+@media (max-width: 640px) {
+  .fin2-trio { gap: var(--space-4); width: 100%; }
+  html[data-theme] #finance .fin2-budget { padding: var(--space-4); }
+  .ko-budget__free { font-size: 34px; line-height: 40px; }
+  .fin2-monthnav h2 { flex: 1; min-width: 0; }
+  html[data-theme] #finance .fin-tabs { display: flex; }
+  html[data-theme] #finance .fin-tabs button { flex: 1 1 auto; padding: 6px 8px; font-size: 13px; }
+  .fin2-plan { grid-template-columns: 48px 1fr; }
+  .fin2-plan .ko-planned__amt { grid-column: 2; align-items: flex-start; }
+}
+#finance .ko-chart .area-1 { opacity: 1; fill-opacity: .14; animation: none; }
+html[data-theme] #finance .fin2-budget .ko-ledger .total { background: none; color: inherit; }
