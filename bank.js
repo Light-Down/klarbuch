@@ -84,9 +84,9 @@
 
   function setup() {
     const s = state;
-    if (s.bankOff || s.mirrored) return `<div class="panel bank-setup"><h2>Bankkonto</h2><p class="bank-muted">${s.bankOff ? 'In dieser Testumgebung gibt es keinen Bankabruf und keine echten Bankdaten.' : 'Diese Testumgebung fragt die Bank nicht selbst ab. Sie übernimmt Konten und Umsätze aus der Buchhaltung, sobald diese erreichbar ist. Buchungen hier landen nur in den Testdaten.'}</p>${s.lastError ? `<p class="bank-warn">${esc(s.lastError)}</p>` : ''}${s.mirrored ? '<div class="bank-actions"><button class="btn small primary" id="bank-fetch">Aus der Buchhaltung übernehmen</button></div>' : ''}</div>`;
+    if (s.bankOff || s.mirrored) return `<div class="ko-card bank-setup"><h2>Bankkonto</h2><p class="bank-muted">${s.bankOff ? 'In dieser Testumgebung gibt es keinen Bankabruf und keine echten Bankdaten.' : 'Diese Testumgebung fragt die Bank nicht selbst ab. Sie übernimmt Konten und Umsätze aus der Buchhaltung, sobald diese erreichbar ist. Buchungen hier landen nur in den Testdaten.'}</p>${s.lastError ? `<p class="bank-warn">${esc(s.lastError)}</p>` : ''}${s.mirrored ? '<div class="bank-actions"><button class="btn small primary" id="bank-fetch">Aus der Buchhaltung übernehmen</button></div>' : ''}</div>`;
     const since = new Date(Date.now() - 30 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
-    return `<div class="panel bank-setup">
+    return `<div class="ko-card bank-setup">
       <h2>Bankkonto verbinden</h2>
       <p class="bank-muted">Klarbuch liest die Umsätze deines Geschäftskontos über Enable Banking. Zahlungseingänge werden den offenen Rechnungen zugeordnet, Ausgaben als Entwürfe vorgeschlagen. Gebucht wird erst, wenn du bestätigst.${s.environment === 'test' ? ' <strong>Testumgebung:</strong> Buchungen landen nur in den Testdaten.' : ''}</p>
       <ol class="bank-steps">
@@ -110,14 +110,17 @@
       </ol></div>`;
   }
 
-  // Der Vorschlag als kurzer Satz: was passiert, wenn man auf die Hauptaktion tippt.
+  // Der Vorschlag als ganzer Satz: was passiert, wenn man auf die Hauptaktion tippt, und warum.
+  const spark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  const refresh = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>';
+  const sentence = s => { const t = String(s || '').trim(); return t && !/[.!?]$/.test(t) ? t + '.' : t; };
   function plan(t, d) {
     const inv = state.invoices.find(i => i.id === d.invoiceId);
-    if (d.kind === 'invoice') return inv ? { text: `Zahlung zu ${inv.number} · ${inv.customer}`, tone: 'in' } : { text: 'Welche Rechnung? Bitte unter „Ändern“ wählen.', tone: 'warn' };
-    if (d.kind === 'income') return { text: `Einnahme · ${d.category}`, tone: 'in' };
-    if (d.kind === 'expense') return { text: `Geschäftlich · ${d.category}${d.share < 100 ? ' · ' + d.share + ' %' : ''}`, tone: 'out' };
-    if (d.kind === 'private') return { text: 'Privat, kommt nicht in die Buchhaltung', tone: 'off' };
-    return { text: 'Schon erfasst, wird nicht doppelt gebucht', tone: 'off' };
+    if (d.kind === 'invoice') return inv ? { html: `Passt zu <b>${esc(inv.number)}</b> (${esc(inv.customer)}, offen ${eur(inv.remaining)}). Die Rechnung wird als bezahlt markiert.`, tone: 'in' } : { html: 'Zahlungseingang zu einer Rechnung. <b>Welche?</b> Bitte unter „Ändern“ wählen.', tone: 'warn' };
+    if (d.kind === 'income') return { html: `Als <b>Einnahme, ${esc(d.category)}</b> buchen.`, tone: 'in' };
+    if (d.kind === 'expense') return { html: `Als <b>${esc(d.category)}, ${d.share} % geschäftlich</b> buchen.`, tone: 'out' };
+    if (d.kind === 'private') return { html: '<b>Privat</b>. Kommt nicht in die Buchhaltung.', tone: 'off' };
+    return { html: '<b>Schon erfasst</b>. Wird nicht doppelt gebucht.', tone: 'off' };
   }
   const mainLabel = d => ['private', 'skip'].includes(d.kind) ? 'Aussortieren' : 'Buchen';
 
@@ -125,37 +128,38 @@
     const income = t.amount > 0;
     const options = Object.keys(choice).filter(k => income ? k !== 'expense' : !['invoice', 'income'].includes(k));
     const cats = income ? state.categories.income : state.categories.expense;
-    const seg = `<div class="bk-seg" role="radiogroup" aria-label="Zuordnung">${options.map(k => `<button type="button" role="radio" aria-checked="${k === d.kind}" data-kind="${k}">${choice[k]}</button>`).join('')}</div>`;
+    const seg = `<div class="ko-chips" role="radiogroup" aria-label="Zuordnung">${options.map(k => `<button type="button" class="ko-tag" role="radio" aria-checked="${k === d.kind}" aria-pressed="${k === d.kind}" data-kind="${k}">${choice[k]}</button>`).join('')}</div>`;
     const fields = d.kind === 'invoice'
-      ? `<label>Rechnung<select data-f="invoiceId"><option value="">Bitte wählen</option>${state.invoices.map(i => `<option value="${esc(i.id)}" ${i.id === d.invoiceId ? 'selected' : ''} ${i.remaining < t.amount ? 'disabled' : ''}>${esc(i.number)} · ${esc(i.customer)} · offen ${eur(i.remaining)}</option>`).join('')}</select></label>`
+      ? `<label class="bk-field">Rechnung<select data-f="invoiceId"><option value="">Bitte wählen</option>${state.invoices.map(i => `<option value="${esc(i.id)}" ${i.id === d.invoiceId ? 'selected' : ''} ${i.remaining < t.amount ? 'disabled' : ''}>${esc(i.number)} · ${esc(i.customer)} · offen ${eur(i.remaining)}</option>`).join('')}</select></label>`
       : ['income', 'expense'].includes(d.kind)
-        ? `<label>Beschreibung<input data-f="description" maxlength="150" value="${esc(d.description)}"></label>
-           <label>Kategorie<select data-f="category">${[...new Set([...cats, d.category])].map(c => `<option ${c === d.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-           ${d.kind === 'expense' ? `<div class="bk-share"><span>Geschäftlicher Anteil</span><div class="bk-seg small">${[100, 50, 20].map(v => `<button type="button" role="radio" aria-checked="${d.share === v}" data-share="${v}">${v} %</button>`).join('')}<label class="bk-pct"><input type="number" min="0" max="100" step="1" data-f="share" value="${d.share}" aria-label="Anteil in Prozent"><span>%</span></label></div></div>` : ''}`
+        ? `<div class="bk-fields"><label class="bk-field">Beschreibung<input data-f="description" maxlength="150" value="${esc(d.description)}"></label>
+           <label class="bk-field">Kategorie<select data-f="category">${[...new Set([...cats, d.category])].map(c => `<option ${c === d.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
+           ${d.kind === 'expense' ? `<div class="bk-share"><span class="ko-label">Geschäftlicher Anteil</span><div class="ko-chips">${[100, 50, 20].map(v => `<button type="button" class="ko-tag" role="radio" aria-checked="${d.share === v}" aria-pressed="${d.share === v}" data-share="${v}">${v} %</button>`).join('')}<label class="bk-pct"><input type="number" min="0" max="100" step="1" data-f="share" value="${d.share}" aria-label="Anteil in Prozent"><span>%</span></label></div></div>` : ''}`
         : '';
-    return `<div class="bk-edit">${seg}${fields}</div>`;
+    return `<div class="ko-change bk-edit">${seg}${fields}</div>`;
   }
 
-  function card(t) {
-    const d = decisionFor(t), s = t.suggestion || {}, income = t.amount > 0, p = plan(t, d), open = editing === t.id;
+  function card(t, i = 0) {
+    const d = decisionFor(t), s = t.suggestion || {}, income = t.amount > 0, intern = t.title === 'Umbuchung', p = plan(t, d), open = editing === t.id;
     const meta = [t.what, t.via ? 'über ' + t.via : '', dayDe(t.date)].filter(Boolean);
     const initial = (t.title || t.party || '?').replace(/[^A-Za-zÄÖÜäöü0-9]/g, '').charAt(0).toUpperCase() || '?';
     const why = s.reason ? `${s.source === 'ki' ? 'Vorschlag der KI' : s.source === 'regel' ? 'Regel' : 'Hinweis'}: ${esc(s.reason)}${s.confidence && s.confidence !== 'hoch' ? ' (Sicherheit ' + esc(s.confidence) + ')' : ''}` : '';
-    return `<li class="bk-card ${income ? 'is-in' : 'is-out'} ${leaving.has(t.id) ? 'is-leaving' : ''}" data-id="${esc(t.id)}">
-      <div class="bk-top">
-        <span class="bk-avatar" aria-hidden="true">${esc(initial)}</span>
-        <div class="bk-who"><strong>${esc(t.title || t.party || 'Ohne Namen')}</strong><span>${meta.map(esc).join(' · ')}</span></div>
-        <span class="bk-amt">${income ? '+' : '−'}${eur(Math.abs(t.amount))}</span>
+    const reason = !changed(t) && s.reason && !['private', 'skip'].includes(d.kind) ? ' ' + esc(sentence(s.reason)) : '';
+    const amt = intern ? '± ' + eur(Math.abs(t.amount)) : (income ? '+ ' : '− ') + eur(Math.abs(t.amount));
+    return `<li class="ko-txn bk-card ${income ? 'is-in' : 'is-out'} ${leaving.has(t.id) ? 'is-leaving' : ''}" data-id="${esc(t.id)}" style="animation-delay:${Math.min(i, 8) * 60}ms">
+      <div class="ko-txn__head">
+        <span class="ko-merchant" aria-hidden="true">${esc(initial)}</span>
+        <div class="bk-who"><div class="ko-txn__name">${esc(t.title || t.party || 'Ohne Namen')}</div><div class="ko-txn__sub">${meta.map(esc).join(' · ')}</div></div>
+        <span class="ko-txn__amt num ${income && !intern ? 'num--pos' : ''}">${amt}</span>
       </div>
-      <p class="bk-plan tone-${p.tone}">${esc(p.text)}${changed(t) ? ' <em>geändert</em>' : ''}</p>
-      ${s.note ? `<p class="bk-note">${esc(s.note)}</p>` : ''}
+      <p class="ko-suggest bk-plan tone-${p.tone}">${spark}<span>${p.html}${reason}${s.note && !changed(t) ? ` <span class="bk-dev">${esc(sentence(s.note))}</span>` : ''}${changed(t) ? ' <em class="bk-changed">Von dir geändert.</em>' : ''}</span></p>
       ${open ? editor(t, d) : ''}
-      <div class="bk-actions">
-        <button class="btn primary" data-ok="${esc(t.id)}" ${busy || !ready(d) ? 'disabled' : ''}>${mainLabel(d)}</button>
-        <button class="btn" data-edit="${esc(t.id)}" aria-expanded="${open}">${open ? 'Fertig' : 'Ändern'}</button>
-        ${!open && !income && d.kind !== 'private' ? `<button class="btn ghost" data-private="${esc(t.id)}">Privat</button>` : ''}
+      <div class="ko-txn__actions">
+        <button type="button" class="ko-btn ko-btn--primary" data-ok="${esc(t.id)}" ${busy || !ready(d) ? 'disabled' : ''}>${mainLabel(d)}</button>
+        <button type="button" class="ko-btn ko-btn--secondary" data-bk-edit="${esc(t.id)}" aria-expanded="${open}">${open ? 'Fertig' : 'Ändern'}</button>
+        ${!open && !income && d.kind !== 'private' ? `<button type="button" class="ko-btn ko-btn--ghost" data-private="${esc(t.id)}">Privat</button>` : ''}
       </div>
-      <details class="bk-raw"><summary>Details von der Bank</summary>
+      <details class="ko-raw bk-raw"><summary>Details von der Bank</summary>
         <dl><dt>Datum</dt><dd>${dateDe(t.date)}</dd><dt>Absender/Empfänger</dt><dd>${esc(t.party || '–')}${t.iban ? ' · ' + esc(t.iban) : ''}</dd>${t.text ? `<dt>Verwendungszweck</dt><dd class="bk-text">${esc(t.text)}</dd>` : ''}${why ? `<dt>Warum dieser Vorschlag</dt><dd>${why}</dd>` : ''}</dl>
       </details>
     </li>`;
@@ -163,14 +167,15 @@
 
   function statusPanel() {
     const s = state.session, acc = s.accounts.map(a => esc(a.iban || a.name)).join(', ');
-    const last = state.lastFetch ? 'zuletzt ' + (new Date(state.lastFetch).toDateString() === new Date().toDateString() ? 'heute ' + clock(state.lastFetch) : timeDe(state.lastFetch)) : 'noch nie abgerufen';
-    const next = !state.mirrored && state.schedule?.length ? ' · nächster Abruf ' + (state.schedule.find(x => x > clock(Date.now())) || state.schedule[0]) : '';
-    return `<div class="panel bk-status">
-      <div class="bk-bank"><strong>${esc(s.aspsp?.name || 'Bank')}</strong><span>${acc} · ${last}${next}</span></div>
-      <div class="bk-status-actions"><button class="btn small" id="bank-fetch" ${state.fetching || busy ? 'disabled' : ''}>${state.fetching ? 'Wird abgerufen …' : state.mirrored ? 'Übernehmen' : 'Aktualisieren'}</button>
-        <details class="bk-menu"><summary class="btn small" aria-label="Weitere Aktionen">⋯</summary><div>
-          <button class="btn small" id="bank-resuggest" ${busy ? 'disabled' : ''}>Vorschläge neu erstellen</button>
-          ${state.mirrored ? '' : '<button class="btn small" id="bank-disconnect">Bank trennen</button>'}
+    const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : new Date(t).toDateString() === new Date().toDateString() ? 'heute ' + clock(t) : timeDe(t); };
+    const last = state.lastFetch ? 'abgerufen ' + ago(state.lastFetch) : 'noch nie abgerufen';
+    const next = !state.mirrored && state.schedule?.length ? ' · nächster Abruf ' + (state.schedule.find(x => x > clock(Date.now())) || state.schedule[0]) + ' Uhr' : '';
+    return `<div class="ko-card bk-status">
+      <div class="bk-bank"><strong>${esc(s.aspsp?.name || 'Bank')}</strong><span class="ko-auto">${refresh}${acc} · ${last}${next}</span></div>
+      <div class="bk-status-actions"><button type="button" class="ko-btn ko-btn--secondary ko-btn--sm" id="bank-fetch" ${state.fetching || busy ? 'disabled' : ''}>${state.fetching ? 'Wird abgerufen …' : state.mirrored ? 'Übernehmen' : 'Aktualisieren'}</button>
+        <details class="bk-menu"><summary class="ko-btn ko-btn--ghost ko-btn--sm" aria-label="Weitere Aktionen">⋯</summary><div>
+          <button type="button" class="ko-btn ko-btn--secondary ko-btn--sm" id="bank-resuggest" ${busy ? 'disabled' : ''}>Vorschläge neu erstellen</button>
+          ${state.mirrored ? '' : '<button type="button" class="ko-btn ko-btn--danger ko-btn--sm" id="bank-disconnect">Bank trennen</button>'}
           <p class="bank-muted">Freigabe bis ${dateDe(s.validUntil)}. ${state.mirrored ? 'Diese Testumgebung fragt die Bank nicht selbst ab; die Umsätze stammen aus der Buchhaltung.' : 'Klarbuch ruft täglich um ' + (state.schedule || []).join(', ') + ' Uhr ab und einmal beim Öffnen.'}</p>
         </div></details></div>
       ${state.lastError ? `<p class="bank-warn">${esc(state.lastError)}</p>` : ''}${state.aiReady ? '' : '<p class="bank-warn">Ohne KI-Schlüssel gibt es nur einfache Vorschläge. Den Schlüssel trägst du unter Belege → KI-Einstellungen ein.</p>'}
@@ -178,16 +183,17 @@
   }
 
   function render() {
-    if (!state) { section.innerHTML = '<div class="panel"><p class="bank-muted">Wird geladen …</p></div>'; return; }
+    if (!state) { section.innerHTML = '<div class="ko-card"><p class="bank-muted">Wird geladen …</p></div>'; return; }
     const open = state.transactions.filter(t => t.status === 'open'), done = state.transactions.filter(t => ['booked', 'ignored'].includes(t.status));
     badge(open.length);
     const check = open.filter(t => !sure(t) || changed(t)), easy = open.filter(t => sure(t) && !changed(t));
-    const list = (title, hint, rows, extra = '') => rows.length ? `<div class="bk-group"><div class="bk-grouphead"><div><h2>${title} <span class="bk-count">${rows.length}</span></h2><p class="bank-muted">${hint}</p></div>${extra}</div><ul class="bk-list">${rows.map(card).join('')}</ul></div>` : '';
-    const doneList = done.length ? `<details class="panel bk-done"><summary>Erledigt in den letzten Tagen <span class="bk-count">${done.length}</span></summary><ul>${done.map(t => `<li><div><strong>${esc(t.title || t.party || t.text)}</strong><span class="bank-muted">${dayDe(t.date)} · ${t.status === 'booked' ? (t.result?.number ? 'Zahlung zu ' + esc(t.result.number) : 'gebucht') : t.decision?.kind === 'skip' ? 'schon erfasst' : 'privat'}</span></div><span class="bk-amt ${t.amount > 0 ? 'is-in' : ''}">${t.amount > 0 ? '+' : '−'}${eur(Math.abs(t.amount))}</span>${t.status === 'ignored' ? `<button class="btn small" data-reopen="${esc(t.id)}">Zurückholen</button>` : ''}</li>`).join('')}</ul></details>` : '';
+    const list = (title, hint, rows, extra = '') => rows.length ? `<section class="bk-group"><div class="ko-group-head"><h3>${title} <span class="ko-count">${rows.length}</span></h3>${extra}</div><p class="bank-muted bk-hint">${hint}</p><ul class="bk-list">${rows.map(card).join('')}</ul></section>` : '';
+    const doneList = done.length ? `<details class="ko-card bk-done"><summary>Erledigt in den letzten Tagen <span class="ko-count">${done.length}</span></summary><ul>${done.map(t => `<li><div><strong>${esc(t.title || t.party || t.text)}</strong><span class="bank-muted">${dayDe(t.date)} · ${t.status === 'booked' ? (t.result?.number ? 'Zahlung zu ' + esc(t.result.number) : 'gebucht') : t.decision?.kind === 'skip' ? 'schon erfasst' : 'privat'}</span></div><span class="bk-amt num ${t.amount > 0 ? 'num--pos' : ''}">${t.amount > 0 ? '+ ' : '− '}${eur(Math.abs(t.amount))}</span>${t.status === 'ignored' ? `<button type="button" class="ko-btn ko-btn--ghost ko-btn--sm" data-reopen="${esc(t.id)}">Zurückholen</button>` : ''}</li>`).join('')}</ul></details>` : '';
+    const empty = `<div class="ko-card"><div class="ko-empty"><span class="ko-empty__mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><strong>Nichts zu klären.</strong><span>${state.mirrored ? 'Neue Umsätze kommen mit dem nächsten Abgleich aus der Buchhaltung.' : 'Die Bank wird viermal täglich abgeholt. Neues erscheint hier.'}</span></div></div>`;
     section.innerHTML = (!state.keyStored || !state.connected ? setup() : statusPanel())
       + (state.connected || open.length ? (open.length
-        ? `<div class="panel bk-panel">${list('Bitte ansehen', 'Hier ist sich Klarbuch nicht sicher. Ein Tipp auf die Hauptaktion übernimmt den Vorschlag.', check)}${list('Vorschlag passt', 'Eindeutig erkannt. Kurz drüberschauen und alle auf einmal übernehmen.', easy, `<button class="btn primary" id="bank-safe" ${busy ? 'disabled' : ''}>Alle ${easy.length} übernehmen</button>`)}</div>`
-        : '<div class="panel bk-empty"><strong>Alles erledigt.</strong><p class="bank-muted">Neue Umsätze erscheinen hier nach dem nächsten Abruf.</p></div>') + doneList : '');
+        ? `<div class="bk-panel">${list('Bitte ansehen', 'Hier ist sich Klarbuch nicht sicher. Ein Tipp auf „Buchen“ übernimmt den Vorschlag.', check)}${list('Vorschlag passt', 'Eindeutig erkannt. Kurz drüberschauen und alle auf einmal übernehmen.', easy, `<button type="button" class="ko-btn ko-btn--secondary ko-btn--sm" id="bank-safe" ${busy ? 'disabled' : ''}>Alle ${easy.length} übernehmen</button>`)}</div>`
+        : empty) + doneList : '');
   }
 
   async function load() {
@@ -237,7 +243,7 @@
     if (t.id === 'bank-safe') { const ids = state.transactions.filter(x => x.status === 'open' && sure(x) && !changed(x)).map(x => x.id); if (ids.length) finish(ids, id => decisionFor(tx(id))); }
     if (t.dataset.ok) { const d = decisionFor(tx(t.dataset.ok)); if (d.kind === 'invoice' && !d.invoiceId) { editing = t.dataset.ok; render(); return; } finish([t.dataset.ok], () => d); }
     if (t.dataset.private) finish([t.dataset.private], () => ({ kind: 'private', reason: 'Privat (Bankkonto-Seite)' }));
-    if (t.dataset.edit) { editing = editing === t.dataset.edit ? null : t.dataset.edit; render(); }
+    if (t.dataset.bkEdit) { editing = editing === t.dataset.bkEdit ? null : t.dataset.bkEdit; render(); }
     const item = t.closest('[data-id]'); if (!item) return;
     const d = decisionFor(tx(item.dataset.id));
     if (t.dataset.kind) {

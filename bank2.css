@@ -1,0 +1,62 @@
+/* Bankkonto im Designsystem 2 (Bausteine ko-txn, ko-suggest, ko-change aus ko.css). Überschreibt die älteren bk-Regeln nur auf #bank. */
+html[data-theme] #bank{display:flex;flex-direction:column;gap:var(--space-6);font-family:var(--font-sans);max-width:880px}
+html[data-theme] #bank.hide{display:none}
+html[data-theme] #bank>.ko-card{margin:0}
+html[data-theme] #bank .bank-muted{color:var(--text-subtle);font-size:13px}
+html[data-theme] #bank .bank-warn{color:var(--warning);font-size:13px}
+html[data-theme] #bank .bk-status{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-4);align-items:center;justify-content:space-between;padding:var(--space-4) var(--space-5)}
+html[data-theme] #bank .bk-bank strong{font-size:15px;font-weight:600;color:var(--text)}
+html[data-theme] #bank .bk-bank .ko-auto{font-size:12.5px;color:var(--text-subtle)}
+html[data-theme] #bank .bk-menu>summary{min-width:36px;padding:0 var(--space-3)}
+html[data-theme] #bank .bk-menu>div{background:var(--surface-overlay);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-lg)}
+html[data-theme] #bank .bk-menu>div .ko-btn{width:100%}
+html[data-theme] #bank .bk-panel{display:flex;flex-direction:column;gap:var(--space-8);padding:0;background:none;border:0}
+html[data-theme] #bank .bk-group{padding:0;border:0;margin:0}
+html[data-theme] #bank .bk-group .ko-group-head h3{font-size:18px;line-height:26px}
+html[data-theme] #bank .bk-hint{margin:0 0 var(--space-3)}
+html[data-theme] #bank .bk-list{display:flex;flex-direction:column;gap:var(--space-3)}
+html[data-theme] #bank .bk-card{padding:var(--space-4);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);transition:opacity var(--duration-base) var(--ease-out),transform var(--duration-base) var(--ease-out),max-height var(--duration-base)}
+html[data-theme] #bank .bk-card.is-leaving{opacity:0;transform:translateX(24px)}
+html[data-theme] #bank .bk-who{display:flex;flex-direction:column;min-width:0}
+html[data-theme] #bank .ko-txn__name,html[data-theme] #bank .ko-txn__sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-theme] #bank .ko-txn__amt{color:var(--text)}
+html[data-theme] #bank .ko-txn__amt.num--pos{color:var(--positive)}
+html[data-theme] #bank .bk-plan{margin:0;max-width:none;font-weight:400;font-size:14px;color:var(--text);background:var(--surface-raised);border-radius:var(--radius-md);padding:var(--space-3)}
+html[data-theme] #bank .bk-plan::before{content:none}
+html[data-theme] #bank .bk-plan.tone-in,html[data-theme] #bank .bk-plan.tone-out,html[data-theme] #bank .bk-plan.tone-warn{color:var(--text)}
+html[data-theme] #bank .bk-plan.tone-in b{color:var(--positive)}
+html[data-theme] #bank .bk-plan.tone-warn b{color:var(--warning)}
+html[data-theme] #bank .bk-plan.tone-off{color:var(--text-muted)}
+html[data-theme] #bank .bk-dev{color:var(--warning);font-weight:500}
+html[data-theme] #bank .bk-changed{font-style:normal;color:var(--text-subtle);font-size:12.5px}
+html[data-theme] #bank .ko-change{margin:0;background:none}
+html[data-theme] #bank .bk-fields{display:grid;grid-template-columns:2fr 1fr;gap:var(--space-3)}
+html[data-theme] #bank .bk-field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text-muted)}
+html[data-theme] #bank .bk-share{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);align-items:center}
+html[data-theme] #bank .ko-tag{height:32px;padding:0 var(--space-3);font-size:13px;background:transparent}
+html[data-theme] #bank .ko-tag[aria-pressed="true"]{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+html[data-theme] #bank .bk-pct{display:inline-flex;flex-direction:row;align-items:center;gap:4px;font-size:13px}
+html[data-theme] #bank .bk-pct input{width:72px;height:32px}
+html[data-theme] #bank .ko-txn__actions{margin:0}
+html[data-theme] #bank .ko-raw{margin:0}
+html[data-theme] #bank .ko-raw dl{margin:var(--space-2) 0 0;padding:var(--space-3);background:var(--surface-raised);border-radius:var(--radius-md);display:grid;gap:2px}
+html[data-theme] #bank .ko-raw dt{color:var(--text-subtle);font-size:12px;margin-top:6px}
+html[data-theme] #bank .ko-raw dt:first-child{margin-top:0}
+html[data-theme] #bank .ko-raw dd{margin:0;color:var(--text-muted);word-break:break-word}
+html[data-theme] #bank .bk-text{font:400 12px/18px var(--font-mono)}
+html[data-theme] #bank .bk-done{padding:var(--space-4) var(--space-5)}
+html[data-theme] #bank .bk-done summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:var(--space-2);color:var(--text)}
+html[data-theme] #bank .bk-done li{padding:var(--space-2) 0;border-bottom:1px solid var(--border)}
+html[data-theme] #bank .bk-done li:last-child{border-bottom:0}
+html[data-theme] #bank .bk-done .bk-amt{font-weight:600;color:var(--text)}
+html[data-theme] #bank .bk-done .bk-amt.num--pos{color:var(--positive)}
+html[data-theme] #bank .bank-setup h2{font-size:18px;font-weight:600}
+@media(max-width:640px){
+  html[data-theme] #bank{gap:var(--space-4)}
+  html[data-theme] #bank .bk-fields{grid-template-columns:1fr}
+  html[data-theme] #bank .ko-txn__actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+  html[data-theme] #bank .ko-txn__actions .ko-btn--primary{grid-column:1/-1;width:100%}
+  html[data-theme] #bank .ko-txn__actions .ko-btn:not(.ko-btn--primary):only-of-type,html[data-theme] #bank .ko-txn__actions .ko-btn:nth-child(2):last-child{grid-column:1/-1}
+  html[data-theme] #bank .bk-group .ko-group-head{flex-wrap:wrap}
+  html[data-theme] #bank .bk-status{padding:var(--space-4)}
+}
