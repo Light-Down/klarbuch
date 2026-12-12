@@ -65,10 +65,24 @@
   </li>`;
  }
 
+ const thumb='<span class="ko-docitem__thumb" aria-hidden="true"><i></i><i></i><i class="s"></i><i></i><i class="s"></i><i class="t"></i></span>';
+ function tile(i,withAmount,n){
+  if(editing===i.source+'/'+i.id)return `<div class="rp2-editwrap">${row(i,withAmount).replace(/^<li[^>]*>|<\/li>$/g,'')}</div>`;
+  const amount=withAmount&&i.amount!=null?`<span class="num ${i.type==='income'?'num--pos':''}">${i.type==='income'?'+ ':'− '}${eur(i.amount)}</span>`:'';
+  const ai=data.configured&&i.readable&&(i.origin!=='regel'||!i.clear);
+  return `<div class="ko-docitem rp2-tile${i.clear?'':' is-unclear'}" style="animation-delay:${Math.min(n,16)*30}ms">
+   <a class="rp2-open" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="${esc(i.title)} öffnen">${thumb}</a>
+   <a class="ko-docitem__name rp2-name" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>
+   <span class="ko-docitem__meta"><span>${esc([i.party&&i.party!==i.title?i.party:'',dateDe(i.date)].filter(Boolean).join(' · '))}</span>${amount}</span>
+   ${i.clear?'':'<span class="ko-badge ko-badge--review rp2-flag">Name unklar</span>'}
+   <span class="rp2-acts"><button type="button" class="ko-btn ko-btn--ghost ko-btn--sm" data-rp-edit="${i.source}/${esc(i.id)}">Umbenennen</button>${ai?`<button type="button" class="ko-btn ko-btn--ghost ko-btn--sm rp2-ai" data-rp-ai="${i.source}/${esc(i.id)}">Von KI benennen</button>`:''}</span>
+  </div>`;
+ }
+ function tiles(list,withAmount){return `<div class="ko-docs rp2-docs">${list.map((i,n)=>tile(i,withAmount,n)).join('')}</div>`;}
  function grouped(items,withAmount){
   const groups=new Map();
   for(const i of items){const k=(i.date||'').slice(0,7);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);}
-  return [...groups].map(([k,list])=>`<section class="rp-group"><h3>${k?monthName(k+'-01'):'Ohne Datum'}</h3><ul class="rp-list">${list.map(i=>row(i,withAmount)).join('')}</ul></section>`).join('');
+  return [...groups].map(([k,list])=>`<section class="rp-group"><h3 class="ko-day">${k?monthName(k+'-01'):'Ohne Datum'} <span class="ko-count">${list.length}</span></h3>${tiles(list,withAmount)}</section>`).join('');
  }
 
  function renderLibrary(){
@@ -87,15 +101,15 @@
  function renderMissing(){
   const el=document.querySelector('#rp-missing');
   el.innerHTML=`<div class="rp-head"><div><h2>Fehlt noch ${esc(currentYear())}</h2><p class="rp-lead">Diese Buchungen haben noch keinen Beleg. Fürs Finanzamt sollte zu jeder geschäftlichen Buchung einer da sein.</p></div></div>
-   ${data.missing.length?`<ul class="rp-list">${data.missing.map(m=>`<li class="rp-row"><div class="rp-main"><span class="rp-title">${esc(m.title)}</span><span class="rp-sub">${esc([m.category,dateDe(m.date)].filter(Boolean).join(' · '))}</span></div><span class="rp-amount ${m.type==='income'?'is-in':''}">${m.type==='income'?'+ ':'− '}${eur(m.amount)}</span><span class="rp-actions"><button class="btn small" data-rp-attach="${esc(m.id)}">Beleg anhängen</button></span></li>`).join('')}</ul>`:'<p class="rp-empty">Alles da. Zu jeder Buchung gibt es einen Beleg.</p>'}`;
+   ${data.missing.length?`<div class="ko-docs rp2-docs">${data.missing.map((m,n)=>`<button type="button" class="ko-docitem rp2-tile rp2-missing" data-rp-attach="${esc(m.id)}" style="animation-delay:${Math.min(n,16)*30}ms"><span class="ko-docitem__thumb ko-docitem__thumb--missing" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="ko-docitem__name">${esc(m.title)}</span><span class="ko-docitem__meta"><span>${esc([m.category,dateDe(m.date)].filter(Boolean).join(' · '))}</span><span class="num ${m.type==='income'?'num--pos':''}">${m.type==='income'?'+ ':'\u2212 '}${eur(m.amount)}</span></span><span class="rp2-hint">Beleg anhängen</span></button>`).join('')}</div>`:'<p class="rp-empty">Alles da. Zu jeder Buchung gibt es einen Beleg.</p>'}`;
  }
 
  function renderDocuments(){
   const el=document.querySelector('#rp-documents');
   const contracts=data.documents.filter(d=>/^Vertrag/.test(d.kind)),other=data.documents.filter(d=>!/^Vertrag/.test(d.kind));
   el.innerHTML=`<div class="rp-head"><div><h2>Verträge &amp; Dokumente</h2><p class="rp-lead">Unterschriebene Verträge von der Website und weitere Originale, die zu keiner einzelnen Buchung gehören.</p></div><span data-rp-upload></span></div>
-   <section class="rp-group"><h3>Verträge</h3>${contracts.length?`<ul class="rp-list">${contracts.map(i=>row(i,false)).join('')}</ul>`:'<p class="rp-empty">Noch keine Verträge.</p>'}</section>
-   <section class="rp-group"><h3>Weitere Dokumente</h3>${other.length?`<ul class="rp-list">${other.map(i=>row(i,false)).join('')}</ul>`:'<p class="rp-empty">Hier landen Kontoauszüge, E-Rechnungen und andere Originale.</p>'}</section>`;
+   <section class="rp-group"><h3>Verträge</h3>${contracts.length?tiles(contracts,false):'<p class="rp-empty">Noch keine Verträge.</p>'}</section>
+   <section class="rp-group"><h3>Weitere Dokumente</h3>${other.length?tiles(other,false):'<p class="rp-empty">Hier landen Kontoauszüge, E-Rechnungen und andere Originale.</p>'}</section>`;
   if(upload){upload.textContent='Dokument hochladen';el.querySelector('[data-rp-upload]').append(upload);}
  }
 

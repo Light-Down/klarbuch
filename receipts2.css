@@ -1,0 +1,82 @@
+/* Belege im Designsystem 2: Bereiche als Segment, Einlesen wie ReceiptInbox (ko-xrow), Sammlung als Kacheln (ReceiptArchive). */
+html[data-theme] #receipts{font-family:var(--font-sans)}
+/* Bereiche */
+html[data-theme] #receipts .rp-tabs{display:inline-flex;gap:2px;padding:3px;margin:0 0 var(--space-6);background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-md);max-width:100%;overflow-x:auto}
+html[data-theme] #receipts .rp-tab{height:34px;padding:0 var(--space-3);border:0;border-radius:7px;margin:0;color:var(--text-muted);font:500 14px var(--font-sans);background:transparent;transition:background var(--duration-base) var(--ease-in-out),color var(--duration-fast)}
+html[data-theme] #receipts .rp-tab:hover{color:var(--text);background:transparent}
+html[data-theme] #receipts .rp-tab[aria-selected=true]{background:var(--surface-overlay);color:var(--text);box-shadow:var(--shadow-sm);border:0}
+html[data-theme] #receipts .rp-count{min-width:20px;height:20px;padding:0 6px;border-radius:var(--radius-full);background:transparent;color:var(--text-muted);font-size:12px;font-weight:600;display:inline-grid;place-items:center}
+html[data-theme] #receipts .rp-count:empty{display:none}
+html[data-theme] #receipts .rp-count.is-alert{background:var(--warning-soft);color:var(--warning)}
+/* Karten */
+html[data-theme] #receipts .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:var(--space-6);max-width:none}
+html[data-theme] #receipts .panel h2,html[data-theme] #receipts .rp-head h2{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em;color:var(--text)}
+html[data-theme] #receipts .rp-lead,html[data-theme] #receipts .rai-muted{color:var(--text-muted);font-size:14px;line-height:20px}
+html[data-theme] #receipts .rai-warn,html[data-theme] #receipts .rp-note{color:var(--warning);font-size:14px}
+html[data-theme] #receipts .rp-pane{display:flex;flex-direction:column;gap:var(--space-6)}
+html[data-theme] #receipts .rp-pane[hidden]{display:none}
+/* Filter und Suche */
+html[data-theme] #receipts .rp-seg{display:inline-flex;gap:2px;padding:3px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-md)}
+html[data-theme] #receipts .rp-seg button{height:30px;padding:0 var(--space-3);border:0;border-radius:7px;background:transparent;color:var(--text-muted);font:500 13px var(--font-sans);cursor:pointer}
+html[data-theme] #receipts .rp-seg button[aria-pressed=true]{background:var(--surface-overlay);color:var(--text);box-shadow:var(--shadow-sm)}
+html[data-theme] #receipts .rp-search input{height:40px;border-radius:var(--radius-md);background:var(--surface-raised);border:1px solid var(--border-strong);color:var(--text);padding:0 var(--space-3) 0 36px;font:400 14px var(--font-sans);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a849a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:12px center}
+html[data-theme] #receipts .rp-search input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:none}
+/* Kacheln */
+html[data-theme] #receipts .rp-group{margin-top:var(--space-2)}
+html[data-theme] #receipts .rp-group>h3.ko-day{display:flex;gap:var(--space-2);align-items:center;font-size:14px;font-weight:600;color:var(--text-muted);margin:0 0 var(--space-3);padding:var(--space-4) 0 0;text-transform:none;letter-spacing:0}
+.rp2-docs{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important}
+.rp2-tile{position:relative;text-align:left;font:inherit;color:var(--text);min-width:0}
+.rp2-tile a{color:inherit;text-decoration:none}
+.rp2-open{display:block;border-radius:6px;outline-offset:2px}
+html[data-theme=dark] .rp2-tile .ko-docitem__thumb:not(.ko-docitem__thumb--missing){background:#ece9f2}
+.rp2-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rp2-name:hover{text-decoration:underline}
+.rp2-tile .ko-docitem__meta{flex-wrap:wrap}
+.rp2-tile .ko-docitem__meta .num{font-weight:600;color:var(--text)}
+.rp2-tile .ko-docitem__meta .num--pos{color:var(--positive)}
+.rp2-flag{align-self:flex-start;height:20px;font-size:11px}
+.rp2-acts{display:flex;flex-wrap:wrap;gap:2px;margin:0 calc(-1 * var(--space-2)) calc(-1 * var(--space-1))}
+.rp2-acts .ko-btn{height:28px;padding:0 var(--space-2);font-size:12px;color:var(--text-muted)}
+.rp2-acts .ko-btn:hover{color:var(--text)}
+.rp2-acts .rp2-ai{color:var(--ai)}
+@media (hover:hover){.rp2-acts{opacity:0;transition:opacity var(--duration-fast)}.rp2-tile:hover .rp2-acts,.rp2-tile:focus-within .rp2-acts{opacity:1}}
+.rp2-missing{cursor:pointer}
+.rp2-missing:hover{border-color:var(--warning)}
+.rp2-hint{font-size:12px;font-weight:500;color:var(--warning)}
+.rp2-editwrap{grid-column:1/-1;padding:var(--space-4);border-radius:var(--radius-lg);background:var(--surface-raised);border:1px solid var(--border);animation:ko-rise var(--duration-base) var(--ease-out) both}
+html[data-theme] #receipts .rp-empty{color:var(--text-muted);font-size:14px;padding:var(--space-6) 0;text-align:center}
+/* Einlesen: Zeilen wie ReceiptInbox */
+html[data-theme] #receipt-ai .rk-list{gap:0;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);overflow:hidden}
+html[data-theme] #receipt-ai .rk-row{border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;animation:ko-rise var(--duration-slow) var(--ease-out) both}
+html[data-theme] #receipt-ai .rk-row:last-child{border-bottom:0}
+html[data-theme] #receipt-ai .rk-row.is-open{background:var(--surface-raised)}
+html[data-theme] #receipt-ai .rk-sum{padding:var(--space-3) var(--space-4);grid-template-columns:40px minmax(0,1fr) auto auto 18px;gap:var(--space-3)}
+html[data-theme] #receipt-ai .rk-sum:hover{background:var(--surface-raised)}
+html[data-theme] #receipt-ai .rk-sum .bk-avatar{width:40px;height:40px;border-radius:var(--radius-md)}
+html[data-theme] #receipt-ai .rk-who strong{font-weight:500;font-size:14px;color:var(--text)}
+html[data-theme] #receipt-ai .rk-who span,html[data-theme] #receipt-ai .rk-date,html[data-theme] #receipt-ai .rk-src,html[data-theme] #receipt-ai .rk-amt small{color:var(--text-subtle)}
+html[data-theme] #receipt-ai .rk-amt{font-weight:500;font-size:15px;color:var(--text)}
+html[data-theme] #receipt-ai .rk-chip{height:22px;display:inline-flex;align-items:center;gap:6px;padding:0 var(--space-2);border-radius:var(--radius-sm);font-size:12px;font-weight:500;background:var(--surface-raised);color:var(--text-muted)}
+html[data-theme] #receipt-ai .rk-chip::before{content:"";width:6px;height:6px;border-radius:var(--radius-full);background:currentColor}
+html[data-theme] #receipt-ai .rk-chip.is-warn{background:var(--warning-soft);color:var(--warning)}
+html[data-theme] #receipt-ai .rk-chip.is-ok{background:var(--planned-soft);color:var(--planned)}
+html[data-theme] #receipt-ai .rk-chip.is-off{background:transparent;color:var(--text-subtle);box-shadow:inset 0 0 0 1px var(--border-strong)}
+html[data-theme] #receipt-ai .rk-chip.is-off::before{display:none}
+html[data-theme] #receipt-ai .rk-chev{color:var(--text-subtle)}
+html[data-theme] #receipt-ai .rk-body{border-top:1px solid var(--border);padding:var(--space-4);animation:ko-rise var(--duration-base) var(--ease-out) both}
+html[data-theme] #receipt-ai .rk-form label,html[data-theme] #receipt-ai .rk-f-share{color:var(--text-muted);font-size:13px;font-weight:500}
+html[data-theme] #receipt-ai .rk-grouphead h3{font-size:16px;font-weight:600;color:var(--text)}
+html[data-theme] #receipts :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-radius:var(--radius-md)}
+html[data-theme] #receipts .rai-drop{border:1.5px dashed var(--border-strong);border-radius:var(--radius-lg);background:transparent;color:var(--text-muted)}
+html[data-theme] #receipts .rai-drop:hover,html[data-theme] #receipts .rai-drop.is-over{border-color:var(--primary);background:var(--primary-soft);color:var(--text)}
+@media (max-width:640px){
+  html[data-theme] #receipts .panel{padding:var(--space-4)}
+  html[data-theme] #receipts .rp-tabs{display:flex;width:100%}
+  html[data-theme] #receipts .rp-tab{flex:1 0 auto;padding:0 var(--space-2);font-size:13px}
+  .rp2-docs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-theme] #receipt-ai .rk-sum{grid-template-columns:36px minmax(0,1fr) auto;padding:var(--space-3)}
+}
+@media (prefers-reduced-motion:reduce){#receipts *{animation:none!important;transition:none!important}}
+html[data-theme] #receipts .rp-seg button{border:0!important;box-shadow:none}
+html[data-theme] #receipts .rp-seg button[aria-pressed=true]{box-shadow:var(--shadow-sm)}
+html[data-theme] #receipts .rp2-tile a.rp2-name{color:var(--text)!important}
