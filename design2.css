@@ -220,3 +220,13 @@ html[data-theme] .livecopy>button.on{background:var(--surface-raised);border-col
 html[data-theme] .livecopy-panel{background:var(--surface-overlay);border-color:var(--border);color:var(--text);box-shadow:var(--shadow-lg)}
 html[data-theme] .testbadge{white-space:nowrap}
 @media(max-width:520px){html[data-theme] .testbadge{display:none}}
+/* Handy: Kopfknöpfe gleich hoch, Text einzeilig (Buchung hinzufügen brach um) */
+@media (max-width:640px){
+  html[data-theme] .actions>#year,html[data-theme] .actions>#export,html[data-theme] .actions>#add{height:42px;min-height:42px;white-space:nowrap}
+  html[data-theme] .actions>#export{flex:0 0 auto}
+  html[data-theme] .actions>#add{flex:1 1 auto;min-width:0}
+}
+@media (max-width:480px){
+  html[data-theme] .actions>#export{width:42px;padding:0;justify-content:center;position:relative}
+  html[data-theme] .actions>#export span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
