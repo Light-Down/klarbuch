@@ -16,7 +16,11 @@ Regeln:
 - Spalte „Anteil“: Bei anteilig gebuchten Ausgaben steht dort der geschäftliche Anteil und der volle Rechnungsbetrag. Eine Abbuchung über den vollen Betrag und eine Buchung über den Anteil sind dieselbe Zahlung, keine Dublette und keine Abweichung.
 - Ob eine Abbuchung schon gebucht ist, steht in der Liste BANKUMSÄTZE (Stand und zugehörige Buchung). Verlass dich darauf, statt aus Betrag und Datum zu raten.
 - Bankumsätze sind oft ein bis drei Tage später datiert als Beleg oder Buchung, auch auf morgen (Lastschrift, PayPal). Das ist normal: kein Tippfehler, kein Grund zur Rückfrage.
-- Du kannst nichts buchen oder ändern. Wenn Mark etwas ändern will, sag ihm, wo in Klarbuch das geht.`;
+- Du kannst nichts buchen oder ändern. Wenn Mark etwas ändern will, sag ihm, wo in Klarbuch das geht.
+Form der Antwort (Klarbuch zeigt sie als Karte an):
+- Hat die Antwort eine Kernzahl, steht sie allein in der ersten Zeile (nur die Zahl mit Einheit, z. B. 1.180,20 €), danach ein bis zwei Sätze Einordnung. Keine Einleitung wie „Gern“.
+- Listen höchstens fünf Posten, je Zeile „- Name: Betrag“.
+- Letzte Zeilen: „Quelle: “ und genau eine Ansicht aus Rechnungen, Buchungen, Belege, Bankkonto, Jahresübersicht, Monatsbericht, Steuern, Finanzen, Kunden; danach „Weiter: “ mit zwei kurzen Folgefragen, getrennt durch „ | “.`;
 
 export function anthropicAsker({ apiKey, model, meter = () => {} }) {
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000 });
