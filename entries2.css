@@ -1,0 +1,42 @@
+/* Buchungen im Designsystem 2 (entries2.js) */
+html[data-theme] #allentries.en2-wrap{padding:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:none;overflow:hidden;font-family:var(--font-sans)}
+.en2-toolbar{gap:var(--space-3)!important}
+.en2-toolbar .ko-segment .ko-count{height:18px;min-width:18px;font-size:11px;margin-left:2px;background:transparent}
+.en2-toolbar .ko-segment button[aria-pressed=true] .ko-count{background:var(--surface-raised);color:var(--text)}
+.en2-spacer{flex:1}
+.en2-search{height:36px;width:280px;max-width:100%}
+html[data-theme] .en2-search input,html[data-theme] .en2-search input:focus{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;height:auto;min-height:0;width:100%;font:400 14px var(--font-sans);color:var(--text);outline:none}
+.en2-sum{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-5);padding:var(--space-3) var(--space-5);border-bottom:1px solid var(--border);font-size:13px;color:var(--text-muted);background:var(--surface-raised)}
+.en2-sum b{font-weight:600;color:var(--text);margin-left:4px}
+.en2-sum b.num--pos{color:var(--positive)}.en2-sum b.num--neg{color:var(--negative)}
+.en2-miss{color:var(--warning)}
+.en2-table th:first-child,.en2-table td:first-child{padding-left:var(--space-5)}
+.en2-date{white-space:nowrap;color:var(--text-muted);width:1%}
+.en2-desc{display:flex;gap:var(--space-3);align-items:center}
+.en2-ic{width:32px;height:32px;flex:none;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--negative-soft);color:var(--negative)}
+.en2-ic.is-in{background:var(--positive-soft);color:var(--positive)}
+.en2-ic svg{width:16px;height:16px}
+.en2-table .ko-amount.num--pos{color:var(--positive)}.en2-table .ko-amount.num--neg,.en2-list .num--neg{color:var(--text)}
+a.en2-file{text-decoration:none}
+a.en2-file:hover{color:var(--primary)}
+.en2-actcell{width:1%;white-space:nowrap;text-align:right}
+.en2-acts{display:inline-flex;gap:2px}
+.en2-acts .ko-btn--icon{width:32px;height:32px;color:var(--text-muted)}
+.en2-acts .ko-btn--icon svg{width:16px;height:16px}
+.en2-acts .en2-del:hover{color:var(--negative);background:var(--negative-soft)}
+.en2-auto{font-size:12px}
+.en2-list li{grid-template-columns:40px minmax(0,1fr) auto}
+.en2-list .ko-list__icon.en2-ic{width:40px;height:40px}
+.en2-mid{min-width:0}.en2-mid .ko-table__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.en2-list .ko-amount{font-size:15px;font-weight:500;white-space:nowrap}
+.en2-lacts{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:-6px}
+@media (max-width:640px){.en2-search{width:100%;order:-1;height:44px}.en2-spacer{display:none}.en2-toolbar .ko-segment{width:100%}.en2-toolbar .ko-segment button{flex:1}.en2-sum{padding:var(--space-3) var(--space-4)}}
+@media (prefers-reduced-motion:reduce){#allentries *{animation:none!important;transition:none!important}}
+html[data-theme] #allentries .en2-list li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"ic mid right" "acts acts acts";align-items:center;gap:var(--space-1) var(--space-3)}
+html[data-theme] #allentries .en2-list li>.en2-ic{grid-area:ic}
+html[data-theme] #allentries .en2-list li>.en2-mid{grid-area:mid}
+html[data-theme] #allentries .en2-list li>.ko-list__right{grid-area:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+html[data-theme] #allentries .en2-list li>.en2-lacts{grid-area:acts;margin:0}
+@media (max-width:640px){.en2-toolbar .ko-segment .ko-count{display:none}}
+@media (max-width:640px){html[data-theme] #allentries table.en2-table{display:none!important}html[data-theme] #allentries ul.en2-list{display:block!important;margin:0;padding:0;list-style:none}}
+@media (min-width:641px){html[data-theme] #allentries ul.en2-list{display:none!important}}
