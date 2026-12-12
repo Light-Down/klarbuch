@@ -1,0 +1,31 @@
+/* Frag Klarbuch (Designsystem 2, AskKlarbuch): Feld in der Kopfleiste, Panel rechts bzw. Blatt von unten. */
+html[data-theme] main header.topbar .ask2-field { flex: 1 1 260px; max-width: 420px; margin: 0 var(--space-4); cursor: text; background: var(--surface-raised); border: 1px solid var(--border); }
+.ask2-field kbd { font: 500 11px var(--font-sans); color: var(--text-subtle); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; line-height: 16px; }
+.ask2-fab { display: none; width: 36px; height: 36px; border-radius: var(--radius-full); border: 1px solid var(--border); background: var(--surface-raised); color: var(--ai); place-items: center; padding: 0; cursor: pointer; flex: none; }
+.ask2-fab svg { width: 18px; height: 18px; }
+.ask2-backdrop { position: fixed; inset: 0; z-index: 90; background: transparent; }
+.ask2-panel { position: fixed; z-index: 91; top: 12px; right: 12px; bottom: 12px; width: min(460px, calc(100vw - 24px)); animation: ask2-in var(--duration-base) var(--ease-out) both; }
+.ask2-panel[hidden], .ask2-backdrop[hidden] { display: none !important; }
+@keyframes ask2-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ask2-grab { display: none; }
+.ask2-panel .ko-ai__head .ko-btn { white-space: nowrap; }
+.ask2-x svg { width: 16px; height: 16px; }
+.ask2-panel .ko-msg__open { text-decoration: none; color: var(--text); }
+.ask2-panel .ko-ai__prompts button { font: inherit; color: var(--text); background: transparent; cursor: pointer; }
+.ask2-panel .ko-followups button { font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+@media (hover: hover) { .ask2-panel .ko-followups button:hover { border-color: var(--ai); } }
+.ask2-panel textarea { font: 400 15px var(--font-sans); color: var(--text); }
+.ask2-error { color: var(--negative); }
+#ki-ask { display: none !important; }
+@media (max-width: 900px) {
+  html[data-theme] main header.topbar .ask2-field { display: none; }
+  .ask2-fab { display: grid; }
+  .ask2-backdrop { background: rgb(0 0 0 / .45); }
+  .ask2-panel { top: 8vh; left: 0; right: 0; bottom: 0; width: auto; border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-bottom: 0; animation-name: ko-sheet; padding-top: var(--space-2); }
+  .ask2-grab { display: block; margin: 0 auto var(--space-1); }
+  .ask2-panel .ko-composer { padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
+  body.ask2-open { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .ask2-panel { animation: none; } }
+html[data-theme] .ask2-field input, html[data-theme] .ask2-panel textarea { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; min-height: 0; height: auto; outline: none; border-radius: 0; width: auto; }
+html[data-theme] .ask2-panel textarea { padding: 6px 4px !important; line-height: 22px; }
