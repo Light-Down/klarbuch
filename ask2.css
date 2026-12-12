@@ -29,3 +29,17 @@ html[data-theme] main header.topbar .ask2-field { flex: 1 1 260px; max-width: 42
 @media (prefers-reduced-motion: reduce) { .ask2-panel { animation: none; } }
 html[data-theme] .ask2-field input, html[data-theme] .ask2-panel textarea { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; min-height: 0; height: auto; outline: none; border-radius: 0; width: auto; }
 html[data-theme] .ask2-panel textarea { padding: 6px 4px !important; line-height: 22px; }
+/* KI-Seite: Frag-Karte, Filter als Segment, Notizen mit Farbkante, Art als Badge statt Großbuchstaben. */
+html[data-theme] .ask2-kicard { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); padding: var(--space-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--glow-accent); }
+.ask2-kicard > div { flex: 1 1 280px; min-width: 0; }
+.ask2-kicard h2 { margin: 0 0 2px; font-size: 17px; font-weight: 600; color: var(--text); }
+.ask2-kicard p { margin: 0; font-size: 14px; color: var(--text-muted); }
+html[data-theme] #ki .ki-tabs.ko-segment { display: inline-flex; flex-wrap: wrap; margin-bottom: var(--space-4); }
+html[data-theme] #ki .ki-tabs.ko-segment button { font: 500 13px var(--font-sans); }
+html[data-theme] #ki .ki-warn { color: var(--warning); }
+html[data-theme] #ki .ki-note { border-bottom-color: var(--border); padding-left: var(--space-4); }
+html[data-theme] #ki .ki-note.is-open { border-left-color: var(--warning); }
+html[data-theme] #ki .ki-note.is-gebucht { border-left-color: var(--positive); }
+html[data-theme] #ki .ki-kind { text-transform: none; letter-spacing: 0; font-weight: 500; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--ai) 14%, transparent); color: var(--ai); }
+html[data-theme] #ki .ki-toggle input { accent-color: var(--primary); }
+.ask2-kicard:has(+ #ki.hide), .ask2-kicard:has(+ #ki[hidden]) { display: none !important; }

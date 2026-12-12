@@ -313,13 +313,13 @@
         <p>${data.autoBook ? 'Passt ein Eingang eindeutig zu einer offenen Rechnung (Betrag stimmt genau, dazu Name oder Rechnungsnummer), buche ich ihn selbst und schreibe es hier auf.' : 'Automatisches Buchen ist aus. Ich schlage nur vor, du bestätigst alles selbst.'} Alles andere lege ich dir unter Bankkonto zur Bestätigung hin. Wenn mir etwas unklar ist, schreibe ich dir hier eine Frage.</p>
         ${data.aiReady ? '' : '<p class="ki-warn">Ohne Claude-Schlüssel (Belege → KI-Einstellungen) kann ich nur einfache Regeln anwenden.</p>'}
         <label class="ki-toggle"><input type="checkbox" id="ki-auto" ${data.autoBook ? 'checked' : ''}> Eindeutige Rechnungszahlungen automatisch buchen</label></div>
-        <div class="ki-stats"><button class="btn small" data-page="bank">Bankkonto öffnen${data.waiting ? ` (${data.waiting} zu prüfen)` : ''}</button></div>
+        <div class="ki-stats"><button class="ko-btn ko-btn--secondary ko-btn--sm" data-page="bank">Bankkonto öffnen${data.waiting ? ` (${data.waiting} zu prüfen)` : ''}</button></div>
       </div>
-      <div class="panel"><div class="ki-tabs">${[['open', 'Offen (' + data.open + ')'], ['gebucht', 'Automatisch gebucht'], ['plan', 'Abrufe'], ['all', 'Alles']].map(([k, v]) => `<button class="btn small ${show === k ? 'primary' : ''}" data-ki-show="${k}">${v}</button>`).join('')}</div>
+      <div class="panel"><div class="ki-tabs ko-segment" role="group" aria-label="Anzeigen">${[['open', 'Offen (' + data.open + ')'], ['gebucht', 'Automatisch gebucht'], ['plan', 'Abrufe'], ['all', 'Alles']].map(([k, v]) => `<button type="button" aria-pressed="${show === k}" data-ki-show="${k}">${v}</button>`).join('')}</div>
       ${list.length ? `<ul class="ki-list">${list.map(n => `<li class="ki-note is-${esc(n.kind)} ${n.status === 'open' ? 'is-open' : ''}">
           <div class="ki-meta"><span class="ki-kind">${esc(labels[n.kind] || n.kind)}</span><span>${esc(timeDe(n.created))}</span></div>
           <strong>${esc(n.title)}</strong><p>${esc(n.text)}</p>
-          ${decideHtml(n)}<div class="ki-actions">${n.txId && n.txStatus === 'open' ? `<button class="btn small" data-ki-private="${esc(n.id)}">Privat</button><button class="btn small primary" data-ki-business="${esc(n.id)}">${n.txAmount > 0 ? 'Als Einnahme buchen' : 'Geschäftlich buchen'}</button>` : ''}${n.txId ? '<button class="btn small" data-page="bank">Zum Umsatz</button>' : ''}${n.txStatus && n.txStatus !== 'open' ? `<span class="ki-muted">${n.txStatus === 'ignored' ? 'Als privat aussortiert' : 'Gebucht'}</span>` : ''}${n.kind === 'frage' ? (n.status === 'open' ? `<button class="btn small primary" data-ki-done="${esc(n.id)}">Erledigt</button>` : `<button class="btn small" data-ki-open="${esc(n.id)}">Wieder offen</button>`) : ''}</div>
+          ${decideHtml(n)}<div class="ki-actions">${n.txId && n.txStatus === 'open' ? `<button class="ko-btn ko-btn--secondary ko-btn--sm" data-ki-private="${esc(n.id)}">Privat</button><button class="ko-btn ko-btn--primary ko-btn--sm" data-ki-business="${esc(n.id)}">${n.txAmount > 0 ? 'Als Einnahme buchen' : 'Geschäftlich buchen'}</button>` : ''}${n.txId ? '<button class="ko-btn ko-btn--secondary ko-btn--sm" data-page="bank">Zum Umsatz</button>' : ''}${n.txStatus && n.txStatus !== 'open' ? `<span class="ki-muted">${n.txStatus === 'ignored' ? 'Als privat aussortiert' : 'Gebucht'}</span>` : ''}${n.kind === 'frage' ? (n.status === 'open' ? `<button class="ko-btn ko-btn--primary ko-btn--sm" data-ki-done="${esc(n.id)}">Erledigt</button>` : `<button class="ko-btn ko-btn--secondary ko-btn--sm" data-ki-open="${esc(n.id)}">Wieder offen</button>`) : ''}</div>
         </li>`).join('')}</ul>` : `<p class="ki-muted">${show === 'open' ? 'Keine offenen Fragen. Alles klar.' : 'Noch nichts hier. Nach dem nächsten Abruf schreibe ich auf, was passiert ist.'}</p>`}</div>`;
   }
   // Formular für „Geschäftlich buchen“: Beschreibung, Kategorie, Anteil (z. B. 20 % für Internet und Handy).
@@ -332,8 +332,8 @@
       <label>Beschreibung<input name="description" maxlength="150" required value="${esc(sg.description || n.txParty || '')}"></label>
       <label>Kategorie<select name="category">${cats.map(c => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       ${income ? '' : `<label>Geschäftlicher Anteil<span class="ki-share"><input name="share" type="number" min="1" max="100" step="1" value="${esc(share)}"> %</span></label>
-      <div class="ki-presets">${[100, 50, 20].map(v => `<button type="button" class="btn small" data-ki-share="${v}">${v} %</button>`).join('')}</div>`}
-      <div class="ki-actions"><button class="btn small primary">Buchen</button><button type="button" class="btn small" data-ki-cancel>Abbrechen</button></div>
+      <div class="ki-presets">${[100, 50, 20].map(v => `<button type="button" class="ko-btn ko-btn--secondary ko-btn--sm" data-ki-share="${v}">${v} %</button>`).join('')}</div>`}
+      <div class="ki-actions"><button class="ko-btn ko-btn--primary ko-btn--sm">Buchen</button><button type="button" class="ko-btn ko-btn--secondary ko-btn--sm" data-ki-cancel>Abbrechen</button></div>
       ${income ? '' : '<p class="ki-muted">Bei gemischten Kosten wie Internet oder Handy nur den geschäftlichen Anteil eintragen, gebucht wird dann nur dieser Teil.</p>'}
     </form>`;
   }
