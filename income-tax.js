@@ -31,7 +31,7 @@
 
  function renderForm(data){input=data.input;dirty=false;last=data.result;carried=data.carriedFrom||null;
   view=input.minijobTaxation==='individual'?'individual':'flat';
-  section.innerHTML=`<div class="panel tax-hero" id="tax-hero" aria-live="polite"></div>
+  section.innerHTML=`<div class="panel ko-card ko-tax tax-hero tax2-hero" id="tax-hero" aria-live="polite"></div>
   <div class="tax-columns">
    <div class="panel"><h2>So kommt die Zahl zustande</h2><div id="tax-breakdown"></div></div>
    <div class="panel tax-adjust"><h2>Bis Jahresende anpassen</h2><p>Die Vorschau rechnet sofort mit. Gespeichert wird erst mit dem Knopf.</p>
@@ -49,7 +49,7 @@
      <label class="tax-check"><input type="checkbox" id="tax-church" ${input.church?'checked':''}> Kirchensteuer (Hessen, 9 %)</label>
      <label class="tax-check"><input type="checkbox" id="tax-costs" ${input.businessComplete?'checked':''}> Alle Geschäftsausgaben sind gebucht</label>
     </div>
-    <div class="tax-actions"><button class="btn primary" id="tax-save" type="button">Speichern</button><span id="tax-state" role="status"></span></div>
+    <div class="tax-actions"><button class="ko-btn ko-btn--primary" id="tax-save" type="button">Speichern</button><span id="tax-state" role="status"></span></div>
     <p class="err" id="tax-error" role="alert"></p>
    </div>
   </div>
@@ -63,7 +63,7 @@
    ${monthTable(input.months,primaryFields,true,'Einkommen pro Monat')}
    <h3>Eigene Sozialbeiträge</h3>${monthTable(input.months,socialFields,false,'Sozialbeiträge pro Monat')}
    <h3>Minijob-Abzüge</h3><p>Nur ausfüllen, wenn der Minijob über die Steuerklasse läuft.</p>${monthTable(input.months,miniFields,false,'Minijob-Abzüge pro Monat')}
-   <div class="tax-actions"><button class="btn" id="tax-zeros" type="button">Leere Abzüge als 0 übernehmen</button></div>
+   <div class="tax-actions"><button class="ko-btn ko-btn--secondary" id="tax-zeros" type="button">Leere Abzüge als 0 übernehmen</button></div>
    <h3>Weitere Abzüge und Vorauszahlungen</h3>
    <select id="tax-insurance" aria-label="Krankenversicherung" class="tax-insurance">${[['statutorySickpay','Gesetzlich versichert mit Krankengeld'],['statutoryNoSickpay','Gesetzlich ohne Krankengeld'],['privateBasic','Privat, nur Basisanteil']].map(([v,l])=>`<option value="${v}" ${input.insurance===v?'selected':''}>${l}</option>`).join('')}</select>
    <div class="tax-fields">${extraFields.map(([k,l])=>`<label>${esc(l)}${amountInput(`data-annual="${k}"`,input[k],l,k==='employerPension'?'wie dein Anteil':'0,00')}</label>`).join('')}</div>
@@ -99,15 +99,24 @@
   const headline=both&&lo!==hi?(lo>=0?`${whole(lo)} bis ${whole(hi)} Nachzahlung`:`zwischen ${whole(Math.abs(lo))} Erstattung und ${whole(hi)} Nachzahlung`):owed===0?'nichts zu zahlen':`${whole(Math.abs(owed))} ${verdict(owed)}`;
   const marginal=more?Math.max(0,pick(more,view).withBusiness.total-s.withBusiness.total):null;
   const cause=s.withoutBusiness.total===0&&s.withBusiness.total>0?'Dein Gehalt allein bleibt steuerfrei. Die Steuer entsteht durch den Gewinn aus deinem Geschäft.':s.withBusiness.total===0?'Dein Einkommen liegt insgesamt unter dem Grundfreibetrag.':`Davon gehen ${whole(s.additionalBusinessTax)} auf dein Geschäft zurück.`;
-  $('#tax-hero').innerHTML=`<h2 class="tax-hero-amount ${owed>0?'is-due':owed<0?'is-refund':''}">${r.year} voraussichtlich: ${esc(headline)}</h2><p class="tax-hero-cause">${esc(cause)}</p>${r.provisional?`<p class="tax-hero-cause tax-provisional">${esc(r.warnings[0])}</p>`:''}${carried?`<p class="tax-hero-cause tax-provisional">Noch keine Lohnabrechnung für ${r.year} gespeichert: Gerechnet wird mit dem Durchschnittslohn aus ${carried} als Plan. Sobald du speicherst oder Abrechnungen einliest, gelten deine Werte.</p>`:''}
-   <dl class="tax-kpis"><div><dt>Noch zurücklegen</dt><dd>${whole(s.reserve)}</dd><dd class="tax-sub">${s.reserve>0?whole(s.monthlyReserve)+' pro Monat bis Dezember':'Rücklage reicht'}</dd></div>
-   <div><dt>Je 100 € mehr Gewinn</dt><dd>${marginal==null?'…':'≈ '+whole(marginal)}</dd><dd class="tax-sub">Steuer obendrauf</dd></div>
-   <div><dt>Geschäftsgewinn</dt><dd>${whole(r.profit)}</dd><dd class="tax-sub">${r.business.operatingExpense?'nach Ausgaben':'noch ohne Ausgaben'}</dd></div></dl>
-   ${both?`<div class="tax-segment" role="radiogroup" aria-label="Minijob-Variante">${r.scenarios.map(x=>`<button type="button" role="radio" data-view="${x.id}" aria-checked="${x.id===view}">${scenarioName[x.id]}: ${whole(Math.abs(x.owed))}</button>`).join('')}</div>`:''}`;
+  const paidAll=Object.values(s.expectedPaid).reduce((a,b)=>a+b,0),yearTax=s.withBusiness.total,cover=yearTax?Math.min(100,Math.round(paidAll/yearTax*100)):100;
+  const info='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>';
+  const revenue=r.business?.income||0,gewerbe=24500*100,klein=25000*100;
+  const callout=r.profit>=gewerbe?`Dein Gewinn liegt mit ${whole(r.profit)} über dem Gewerbesteuer-Freibetrag von 24.500 €. Auf den Teil darüber fällt Gewerbesteuer an; sie wird größtenteils auf die Einkommensteuer angerechnet.`:`Gewerbesteuer fällt erst ab 24.500 € Gewinn an. Dein Gewinn ${r.year}: ${whole(r.profit)}, also noch ${whole(gewerbe-r.profit)} Luft.`;
+  $('#tax-hero').innerHTML=`<div class="tax2-head"><div><div class="ko-label">Ergebnis ${r.year}</div><h2 class="tax2-amount ${owed>0?'is-due':owed<0?'is-refund':''}">${esc(headline)}</h2><p class="tax2-cause">${esc(cause)}</p></div>${s.reserve>0?`<span class="ko-badge ko-badge--open">Rücklage reicht noch nicht</span>`:`<span class="ko-badge ko-badge--done">Rücklage reicht</span>`}</div>
+   ${r.provisional?`<p class="ko-callout">${info}<span>${esc(r.warnings[0])}</span></p>`:''}${carried?`<p class="ko-callout">${info}<span>Noch keine Lohnabrechnung für ${r.year} gespeichert: Gerechnet wird mit dem Durchschnittslohn aus ${carried} als Plan. Sobald du speicherst oder Abrechnungen einliest, gelten deine Werte.</span></p>`:''}
+   <div class="ko-tax__cover"><div><span class="ko-label">Geschätzte Jahressteuer</span><strong>≈ ${whole(yearTax)}</strong><span class="ko-subtle tax2-small">Einkommen- und Kirchensteuer${s.withBusiness.soli?', Soli':''}</span></div>
+    <div><span class="ko-label">Schon gezahlt</span><strong>${whole(paidAll)}</strong><span class="ko-subtle tax2-small">vom Lohn abgezogen</span></div>
+    <div class="tax2-reserve"><span class="ko-label">Noch zurücklegen</span><strong style="color:${s.reserve>0?'var(--planned)':'var(--text)'}">${whole(s.reserve)}</strong><span class="ko-subtle tax2-small">${s.reserve>0?whole(s.monthlyReserve)+' pro Monat bis Dezember':'nichts offen'}</span></div></div>
+   <div class="ko-meter"><div class="ko-meter__head tax2-meterhead"><span>Steuer gedeckt</span><span class="num">${whole(paidAll)} von ${whole(yearTax)}</span></div><div class="ko-meter__track"><div class="ko-meter__fill${cover<100?' tax2-fill--planned':''}" style="width:${cover}%"></div></div><div class="ko-meter__legend"><span>${cover>=100?'Durch Lohnsteuer gedeckt':'Rest kommt aus der Rücklage'}</span><span>${cover<100?'fehlen '+whole(Math.max(0,yearTax-paidAll)):''}</span></div></div>
+   <div class="tax2-meta"><div><span class="ko-label">Je 100 € mehr Gewinn</span><b>${marginal==null?'…':'≈ '+whole(marginal)}</b><span class="ko-subtle tax2-small">Steuer obendrauf</span></div><div><span class="ko-label">Geschäftsgewinn</span><b>${whole(r.profit)}</b><span class="ko-subtle tax2-small">${r.business.operatingExpense?'nach Ausgaben':'noch ohne Ausgaben'}</span></div></div>
+   <p class="ko-callout">${info}<span>${esc(callout)}</span></p>
+   ${revenue?`<div class="ko-meter tax2-limit"><div class="ko-meter__head tax2-meterhead"><span>Kleinunternehmer-Grenze (Umsatz im Jahr)</span><span class="num">${whole(revenue)} von 25.000 €</span></div><div class="ko-meter__track"><div class="ko-meter__fill${revenue>klein*0.85?' ko-meter__fill--warn':''}" style="width:${Math.min(100,revenue/klein*100).toFixed(1)}%"></div></div><div class="ko-meter__legend"><span>Umsatz ${r.year} aus der Buchhaltung</span><span>${revenue<klein?'noch '+whole(klein-revenue)+' bis zur Grenze':'Grenze überschritten'}</span></div></div>`:''}
+   ${both?`<div class="ko-segment tax-segment" role="radiogroup" aria-label="Minijob-Variante">${r.scenarios.map(x=>`<button type="button" role="radio" data-view="${x.id}" aria-pressed="${x.id===view}" aria-checked="${x.id===view}">${scenarioName[x.id]}: ${whole(Math.abs(x.owed))}</button>`).join('')}</div>`:''}`;
   $('#tax-hero').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render(r,more);});
-  const line=(label,amount,cls='')=>`<tr class="${cls}"><td>${esc(label)}</td><td>${amount<0?'− '+money(-amount):money(Math.abs(amount))}</td></tr>`;
+  const line=(label,amount,cls='')=>`<li class="${cls==='is-total'||cls==='is-sum'?'total ':''}${cls}"><i></i><span>${esc(label)}</span><span class="num">${amount<0?'− '+money(-amount):money(Math.abs(amount))}</span></li>`;
   const paid=Object.values(s.expectedPaid).reduce((a,b)=>a+b,0);
-  $('#tax-breakdown').innerHTML=`<table class="tax-figures tax-steps"><tbody>
+  $('#tax-breakdown').innerHTML=`<ul class="ko-ledger tax2-ledger">
    ${line('Arbeitslohn (Steuer-Brutto)',r.taxableGross)}
    ${s.id==='individual'&&r.minijob?line('Minijob',r.minijob):''}
    ${line('Werbungskosten',-(s.wages-s.employment),'is-minus')}
@@ -122,7 +131,7 @@
    ${line('Steuer im Jahr',s.withBusiness.total,'is-sum')}
    ${line('Schon vom Lohn abgezogen',-paid,'is-minus')}
    ${line(owed>=0?'Nachzahlung':'Erstattung',Math.abs(owed),'is-total')}
-  </tbody></table>
+  </ul>
   <p class="tax-note">Grundfreibetrag ${r.tariffYear||r.year}: ${money(r.basicAllowance||1234800)}. Arbeitslohn ${money(r.gross)} brutto, ${r.minijob?'Minijob '+money(r.minijob)+', ':''}${r.actualGross?'davon '+money(r.actualGross)+' abgerechnet':''}.</p>`;
   renderStored(r);
   renderElster(r,s);
