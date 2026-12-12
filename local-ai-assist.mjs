@@ -143,10 +143,11 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
     const plain = mail.parts.find(p => p.type === 'text/plain' && p.disposition !== 'attachment'), html = mail.parts.find(p => p.type === 'text/html' && p.disposition !== 'attachment');
     const decode = p => { try { return new TextDecoder(String(p.charset || 'utf-8').toLowerCase().replace(/^(us-)?ascii$/, 'utf-8')).decode(p.data); } catch { return Buffer.from(p.data).toString('latin1'); } };
     const body = plain ? decode(plain) : html ? decode(html).replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ') : '';
-    // Bekannter Absender (alle bisherigen Belege gleich eingeordnet): ohne KI als Beleg durchlassen.
+    // Bekannter Absender (alle bisherigen Belege gleich eingeordnet): nur wenn die Vorstufe „an“ ist, ohne KI als Beleg
+    // durchlassen. Im Vergleich entscheidet weiter Haiku; Klarbuch zählt nur, ob die Regel gleich lag.
     if (!senderRules || now() - senderRules.at > 600000) senderRules = { at: now(), rules: deriveRules(learnedMailRows(db)) };
-    const rule = ruleFor(senderRules.rules, mail.from, mail.subject);
-    if (rule) return { receipt: true, via: 'Regel', art: rule.art };
+    const rule = prefilterStage ? ruleFor(senderRules.rules, mail.from, mail.subject) : null;
+    if (rule && prefilterStage.config().mode === 'an') return { receipt: true, via: 'Regel', art: rule.art };
     const payload = { von: clip(mail.from, 160), betreff: clip(mail.subject, 200), text: body.replace(/\s+/g, ' ').trim().slice(0, 2500) };
     // „Rechnung im Anhang“: den Text des PDFs mitgeben, damit die Mail Inhalt hat.
     const pdf = pdfPart(mail); if (pdf) { const t = await pdfText(pdf.data); if (t) payload.anhang = t; }
@@ -156,6 +157,7 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
       out = await ai({ feature: 'mail-filter', system: 'Klarbuch liest Belege aus E-Mails (aus einem Gmail-Label oder dem Posteingang). Entscheide, ob diese E-Mail selbst ein Beleg ist: Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung. Kein Beleg: Newsletter, Werbung, Versand- oder Lieferinfo ohne Betrag, Terminbestätigung, Passwort- oder Sicherheitsmail, persönliche Nachricht. Im Zweifel is_receipt=true.', payload, schema: MAIL_SCHEMA, maxTokens: 150 });
     } catch (e) { console.error('Mail-Vorfilter:', e?.status || '', e?.message || e); return { receipt: true }; }
     prefilterStage?.learn(pre, out?.is_receipt);
+    if (rule) prefilterStage.learnRule?.(out?.is_receipt);
     if (!out || out.is_receipt !== false) return { receipt: true };
     return { receipt: false, reason: clip(out.reason, 120) || 'Kein Beleg' };
   }

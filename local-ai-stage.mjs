@@ -20,7 +20,7 @@ import { ART_CRITERIA, learnedMailRows, examplesFrom } from './local-mail-rules.
 const KEY = 'ai/vorstufe', MODES = ['aus', 'vergleich', 'an'];
 export const OPENROUTER_DECISIONS = 'https://openrouter.ai/api/alpha/decisions', JEV_MODEL = 'typesafe/jev-1.14';
 export const CRITERIA = { true: 'Die Mail ist selbst ein Beleg mit Betrag (Rechnung, Quittung, Zahlungs-/Kaufbestätigung, Abo-Abrechnung).', false: 'Kein Beleg: Newsletter, Werbung, Versandinfo ohne Betrag, Termin, Sicherheitsmail, persönliche Nachricht.' };
-const EMPTY_STATS = () => ({ calls: 0, sure: 0, compared: 0, agreed: 0, errors: 0, usd: 0, since: null });
+const EMPTY_STATS = () => ({ calls: 0, sure: 0, compared: 0, agreed: 0, errors: 0, usd: 0, rules: 0, rulesAgreed: 0, since: null });
 const TASK = 'Ist diese E-Mail selbst ein Beleg (Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung)? Kein Beleg: Newsletter, Werbung, Versandinfo ohne Betrag, Terminbestätigung, Sicherheitsmail, persönliche Nachricht.';
 
 // Marks Regeln, gekürzt auf das, was für „Beleg?“ und „geschäftlich oder privat?“ zählt (ohne Kategorien und Buchungsdetails).
@@ -68,6 +68,8 @@ export function createStage({ store, vault = secretVault(store.dataRoot, 'vorstu
   }
   // Nach der Haiku-Antwort: lagen beide gleich? (Grundlage für den 14-Tage-Vergleich)
   function learn(pre, finalIsReceipt) { if (pre && !pre.sure && typeof finalIsReceipt === 'boolean') bump({ compared: 1, agreed: pre.is_receipt === finalIsReceipt ? 1 : 0 }); }
+  // Bekannter Absender im Vergleich: die Regel sagt „Beleg“; lag Haiku gleich?
+  function learnRule(finalIsReceipt) { if (typeof finalIsReceipt === 'boolean') bump({ rules: 1, rulesAgreed: finalIsReceipt ? 1 : 0 }); }
 
   async function route(request) {
     const u = new URL(request.url);
@@ -86,5 +88,5 @@ export function createStage({ store, vault = secretVault(store.dataRoot, 'vorstu
     save(patch); settings.audit?.('settings', KEY, 'update', { mode: config().mode, keyChanged: b.apiKey !== undefined });
     return json({ ok: true });
   }
-  return { ask, learn, route, config };
+  return { ask, learn, learnRule, route, config };
 }

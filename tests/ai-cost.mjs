@@ -98,6 +98,18 @@ answer = jev(0.45);
 v = await assist.mailPrefilter(htmlMail);
 assert.equal(v.receipt, true); assert.equal(haiku, 1, 'unsicher: Haiku entscheidet');
 const st = stage.config().stats; assert.equal(st.compared, 1); assert.equal(st.agreed, 0);
+// Bekannter Absender: nur im Modus „an“ ohne KI; im Vergleich entscheidet Haiku, die Regel wird nur mitgezählt
+sqlite.exec('CREATE TABLE IF NOT EXISTS receipt_drafts (id TEXT PRIMARY KEY, created TEXT NOT NULL, updated TEXT NOT NULL, status TEXT NOT NULL, file_name TEXT NOT NULL, content_type TEXT NOT NULL, file_hash TEXT NOT NULL, file BLOB, extraction TEXT, draft TEXT, error TEXT, model TEXT, usage TEXT, entry_id TEXT, version INTEGER NOT NULL DEFAULT 1, origin TEXT)');
+for (const n of [1, 2, 3]) sqlite.prepare("INSERT INTO receipt_drafts (id,created,updated,status,file_name,content_type,file_hash,origin) VALUES (?,?,?,?,?,?,?,?)").run('r' + n, '2026-12-01', '2026-12-01', 'accepted', 'r.pdf', 'application/pdf', 'h' + n, JSON.stringify({ kind: 'mail', from: 'Host <r@host.example>', subject: 'Rechnung ' + n, messageId: '<m' + n + '>' }));
+const known = { from: 'Host <r@host.example>', subject: 'Rechnung 4', parts: [{ type: 'text/plain', data: new TextEncoder().encode('Ihre Rechnung') }] };
+const assist2 = createAssist({ store, apiKey: async () => 'k', clientFactory: () => async () => { haiku++; return { data: { is_receipt: true, reason: '' }, usage: {} }; }, prefilterStage: stage, today: () => '2026-12-11' });
+answer = jev(0.9); haiku = 0;
+v = await assist2.mailPrefilter(known);
+assert.equal(v.via, 'Regel'); assert.equal(haiku, 0, 'an: bekannter Absender ohne KI');
+sqlite.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('ai/vorstufe', JSON.stringify({ ...stage.config(), mode: 'vergleich' }));
+v = await assist2.mailPrefilter(known);
+assert.equal(v.receipt, true); assert.notEqual(v.via, 'Regel'); assert.equal(haiku, 1, 'vergleich: Haiku entscheidet');
+assert.equal(stage.config().stats.rules, 1); assert.equal(stage.config().stats.rulesAgreed, 1);
 // Fehler der Vorstufe dürfen den Abruf nie aufhalten
 const broken = createStage({ store, vault: { get: async () => 'k' }, fetchImpl: async () => { throw Error('weg'); } });
 assert.equal(await broken.ask({}), null);

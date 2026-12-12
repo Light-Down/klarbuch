@@ -438,7 +438,7 @@
           <label>Sicher ab <input name="threshold" type="number" min="50" max="99" value="${stage.threshold}"> %</label>
           <button class="btn small">Speichern</button>
         </form>
-        <p class="ki-muted">${s.calls ? `${num(s.calls)} Anfragen seit ${esc(String(s.since || '').split('-').reverse().join('.'))}, ${num(s.sure)} davon allein entschieden${s.compared ? `, mit Haiku verglichen: ${pct(s.agreed / s.compared)} gleich (${num(s.compared)})` : ''}${s.errors ? `, ${num(s.errors)} Fehler` : ''}, Kosten ${usd(s.usd || 0)}.` : 'Noch keine Anfragen.'} Jev bekommt über OpenRouter (nur Anbieter ohne Speicherung) Absender, Betreff und Text der Mail.</p>
+        <p class="ki-muted">${s.calls ? `${num(s.calls)} Anfragen seit ${esc(String(s.since || '').split('-').reverse().join('.'))}, ${num(s.sure)} davon allein entschieden${s.compared ? `, mit Haiku verglichen: ${pct(s.agreed / s.compared)} gleich (${num(s.compared)})` : ''}${s.errors ? `, ${num(s.errors)} Fehler` : ''}, Kosten ${usd(s.usd || 0)}.` : 'Noch keine Anfragen.'}${s.rules ? ` Bekannte Absender (ohne KI): ${num(s.rules)}, davon ${pct(s.rulesAgreed / s.rules)} wie Haiku.` : ''} Jev bekommt über OpenRouter (nur Anbieter ohne Speicherung) Absender, Betreff, Text der Mail und bei Bedarf den Text des PDF-Anhangs, dazu deine Regeln und ein paar geklärte Beispiele.</p>
       </details>` : ''}`;
   }
   box.addEventListener('toggle', e => { if (e.target.matches('[data-usage-details]')) open = e.target.open; }, true);
