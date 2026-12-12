@@ -13,13 +13,16 @@ Die Leiste links führt zu allen Bereichen:
 - „Historie“: jede Korrektur und jedes Storno mit Zeitpunkt und Grund.
 - „Anlagen“: Kamera, Objektive und weitere Anschaffungen.
 
-Ganz oben in der Leiste wechselst du zwischen „Buchhaltung“ und „CRM“. Unten in der Leiste findest du das Zahnrad „Einstellungen“ und darunter die Umgebung, in der du gerade arbeitest. Auf dem Handy liegt die Navigation unten; mit „Mehr“ blätterst du zu den weiteren Bereichen.
+Ganz oben in der Leiste wechselst du zwischen „Buchhaltung“, „CRM“ und „Finanzen“. Unten in der Leiste findest du das Zahnrad „Einstellungen“ und darunter die Umgebung, in der du gerade arbeitest. Auf dem Handy liegt die Navigation unten mit Übersicht, Bank, Belege und Rechnungen; unter „Mehr“ findest du alle weiteren Bereiche.
+
+Oben auf jeder Seite steht das Feld „Frag Klarbuch …“ (am Handy das Funkel-Zeichen, am Mac auch mit der Taste /). Dort fragst du Klarbuch in eigenen Worten, etwa „Wer hat noch nicht bezahlt?“. Die Antwort beginnt mit der Zahl und führt mit einem Link in die passende Ansicht. Klarbuch liest dabei nur und ändert nichts.
 
 Oben rechts auf jeder Seite wählst du das Jahr. Übersicht, Buchungen, Belege, Jahresübersicht und Steuern beziehen sich immer auf dieses Jahr.
 
 2. Einstellungen
 
-Alles, was du selten brauchst, liegt unter dem Zahnrad „Einstellungen“ unten in der Leiste:
+Alles, was du selten brauchst, liegt unter dem Zahnrad „Einstellungen“ unten in der Leiste. Ganz oben siehst du, was die KI in diesem Monat gekostet hat, und wählst die Darstellung: Dunkel, Hell oder „Wie System“ (folgt deinem Mac oder Handy). Darunter, jeweils mit ihrem Stand rechts:
+- „Gmail-Belege“: ob Belege aus deinem Postfach abgeholt werden und wann zuletzt.
 - „Stripe“: Verbindung zu deinem Stripe-Konto für Zahlungslinks und den Import bestätigter Kartenzahlungen samt Gebühren.
 - „Ablage & Sicherung“: wo Rechnungs-PDFs und Sicherungen abgelegt werden, wann zuletzt gesichert wurde und ob etwas zu prüfen ist.
 - „Absenderdaten“: Name, Anschrift, Steuernummer und Bankverbindung für neue Rechnungen.

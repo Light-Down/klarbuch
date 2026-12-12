@@ -152,5 +152,8 @@
     if (e.key === 'Escape' && !panel.hidden) close();
     if (e.key === '/' && panel.hidden && !e.target.closest('input,textarea,select,[contenteditable]')) { e.preventDefault(); show(); }
   });
+  // Auf der KI-Seite: Karte, die das Fenster öffnet (ersetzt das alte Fragefeld dort).
+  const ki = q('#ki');
+  if (ki) { const card = document.createElement('section'); card.className = 'ask2-kicard'; card.innerHTML = `${mark}<div><h2>Frag Klarbuch</h2><p>Fragen zu Rechnungen, Buchungen, Belegen und Bank in eigenen Worten. Liest nur, ändert nichts.</p></div><button type="button" class="ko-btn ko-btn--primary">Frage stellen</button>`; card.querySelector('button').addEventListener('click', () => show()); ki.parentNode.insertBefore(card, ki); }
   window.klarbuchAsk = { open: show, close };
 })();
