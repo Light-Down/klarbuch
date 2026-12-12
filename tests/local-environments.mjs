@@ -47,7 +47,7 @@ try {
     assert.ok(html.indexOf('/settings.js')<html.indexOf('/workspace-ui.js'));
     assert.equal(html.includes('/online-sync.js'),id==='test');
     // Gleiche Oberfläche in allen Umgebungen: nur Sandbox-Abgleich und „Echte Daten übernehmen“ gibt es allein im Test.
-    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
+    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
     assert.equal(html.includes('/live-copy.js'),id==='test');
     pageAssets[id]=[...html.matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]).filter(x=>!['/online-sync.js','/live-copy.js'].includes(x));
     assert.ok(!html.includes('${'),'keine unausgewerteten Platzhalter im HTML');

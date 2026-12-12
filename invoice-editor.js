@@ -16,7 +16,9 @@
   const main = document.createElement('div'); main.className = 'ie-main';
   const aside = document.createElement('div'); aside.className = 'ie-preview'; aside.setAttribute('role', 'complementary'); aside.setAttribute('aria-label', 'Live-Vorschau der Rechnung');
   aside.innerHTML = '<div class="ie-previewhead"><span>Vorschau</span><small id="ie-previewstate">wird erstellt …</small></div><div class="ie-paper"><iframe id="ie-frame" sandbox="" title="Live-Vorschau des Rechnungsentwurfs" tabindex="-1"></iframe></div>';
-  grid.before(layout); layout.append(main, aside);
+  const stepper = document.createElement('ol'); stepper.className = 'ko-stepper ie-stepper'; stepper.setAttribute('aria-label', 'Status der Rechnung');
+  stepper.innerHTML = ['Entwurf', 'Ausgestellt', 'Versendet', 'Bezahlt'].map((t, i) => `<li class="${i ? '' : 'current'}"${i ? '' : ' aria-current="step"'}><span class="dot">${i + 1}</span>${t}</li>`).join('');
+  grid.before(stepper, layout); layout.append(main, aside); main.classList.add('ko-card');
   const section = (title, cls) => { const s = document.createElement('section'); s.className = 'ie-section ' + (cls || ''); s.innerHTML = `<h3>${title}</h3><div class="ie-fields"></div>`; main.append(s); return s.querySelector('.ie-fields'); };
   const move = (target, ...nodes) => nodes.filter(Boolean).forEach(n => target.append(n));
 
@@ -30,7 +32,7 @@
   // 2. Leistung
   const service = section('Was wird abgerechnet?');
   const kinds = [['standard', 'Rechnung'], ['advance', 'Anzahlung'], ['final', 'Schlussrechnung']];
-  const seg = document.createElement('div'); seg.className = 'ie-segment wide'; seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Rechnungsart');
+  const seg = document.createElement('div'); seg.className = 'ko-segment ie-segment wide'; seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Rechnungsart');
   seg.innerHTML = kinds.map(([v, l]) => `<button type="button" role="radio" data-ie-kind="${v}">${l}</button>`).join('');
   const kindLabel = labelOf('kind'); kindLabel.classList.add('ie-hidden');
   const brandLabel = document.querySelector('#invoicebrand')?.closest('label');
@@ -38,13 +40,27 @@
   const lines = document.querySelector('#invoicelines')?.parentElement;
   move(service, seg, kindLabel, brandLabel, brandHint, document.querySelector('#invoicelogopreview'), document.querySelector('#advanceselect'), lines);
   brandLabel?.classList.add('wide');
+  // Marke als Chips (das Auswahlfeld bleibt im Formular und trägt den Wert)
+  const brandSelect = document.querySelector('#invoicebrand');
+  const brandChips = document.createElement('div'); brandChips.className = 'ie-chips ie-brandchips wide'; brandChips.setAttribute('role', 'group'); brandChips.setAttribute('aria-label', 'Marke');
+  if (brandSelect && brandLabel) { brandLabel.after(brandChips); }
+  const syncBrand = () => {
+    if (!brandSelect || !brandLabel) return;
+    const opts = [...brandSelect.options];
+    brandLabel.classList.toggle('ie-brand-select', opts.length > 1 && opts.length <= 6);
+    brandChips.hidden = !(opts.length > 1 && opts.length <= 6);
+    brandChips.innerHTML = '<span>Marke</span>' + opts.map(o => `<button type="button" class="ko-tag" data-ie-brand="${h(o.value)}" aria-pressed="${o.value === brandSelect.value}">${h(o.textContent.trim())}</button>`).join('');
+  };
+  brandChips.addEventListener('click', e => { const b = e.target.closest('[data-ie-brand]'); if (!b || !brandSelect) return; brandSelect.value = b.dataset.ieBrand; fire(brandSelect); syncBrand(); });
+  brandSelect?.addEventListener('change', syncBrand);
+  if (brandSelect) new MutationObserver(syncBrand).observe(brandSelect, { childList: true });
 
   // 3. Termine
   const dates = section('Termine', 'ie-dates');
   move(dates, labelOf('date'), labelOf('serviceDate'), labelOf('dueDate'));
   const sd = labelOf('serviceDate'); if (sd?.firstChild?.nodeType === 3) sd.firstChild.textContent = 'Leistungsdatum (z. B. Shootingtag)';
   const chips = document.createElement('div'); chips.className = 'ie-chips wide'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Zahlungsziel');
-  chips.innerHTML = '<span>Zahlbar innerhalb</span>' + [7, 14, 30].map(d => `<button type="button" data-ie-days="${d}">${d} Tage</button>`).join('');
+  chips.innerHTML = '<span>Zahlbar innerhalb</span>' + [0, 7, 14, 30].map(d => `<button type="button" class="ko-tag" data-ie-days="${d}">${d ? d + ' Tage' : 'Sofort'}</button>`).join('');
   dates.append(chips);
 
   // 4. Seltener Gebrauchtes eingeklappt
@@ -101,7 +117,8 @@
 
   // Live-Vorschau über denselben Vorschau-Endpunkt wie der Button „Rechnungsvorschau“
   const frame = aside.querySelector('#ie-frame'), state = aside.querySelector('#ie-previewstate');
-  let timer = null, seq = 0;
+  let timer = null, seq = 0; const paperEl = aside.querySelector('.ie-paper'); paperEl.classList.add('is-empty');
+  paperEl.insertAdjacentHTML('beforeend', '<div class="ie-paperempty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6M8 13h8m-8 4h5"/></svg><span>Die Vorschau erscheint, sobald Kunde und eine Leistung eingetragen sind.</span></div>');
   const draftData = () => {
     const data = Object.fromEntries(invFields.map(k => [k, (form.elements[k]?.value || '').trim()]));
     data.items = invoiceItems();
@@ -111,14 +128,14 @@
   };
   const refreshPreview = async () => {
     const mine = ++seq;
-    if (!field('customer').value.trim() || !invoiceItems().some(i => i.description.trim())) { state.textContent = 'erscheint, sobald Kunde und Leistung eingetragen sind'; return; }
+    if (!field('customer').value.trim() || !invoiceItems().some(i => i.description.trim())) { state.textContent = 'erscheint, sobald Kunde und Leistung eingetragen sind'; paperEl.classList.add('is-empty'); return; }
     state.textContent = 'wird aktualisiert …';
     try {
       let data; try { data = draftData(); } catch (e) { state.textContent = e.message || 'Bitte die Angaben vervollständigen'; return; }
       const r = await fetch('/api/local/invoice-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data, kind: field('kind').value }) });
       const v = await r.json(); if (mine !== seq) return;
       if (!r.ok) { state.textContent = v.error || 'Vorschau gerade nicht möglich'; return; }
-      frame.srcdoc = v.html; state.textContent = 'aktuell, ohne Rechnungsnummer';
+      frame.srcdoc = v.html; paperEl.classList.remove('is-empty'); state.textContent = 'aktuell, ohne Rechnungsnummer';
     } catch { if (mine === seq) state.textContent = 'Vorschau gerade nicht möglich'; }
   };
   const queue = () => { clearTimeout(timer); timer = setTimeout(refreshPreview, 600); };
@@ -132,7 +149,7 @@
   // Beim Öffnen: Zustand aus den gesetzten Werten übernehmen
   new MutationObserver(() => {
     if (!dialog.open) return;
-    syncKind(); syncChips(); dialog.scrollTop = 0; form.scrollTop = 0; main.scrollTop = 0; search.value = ''; results.innerHTML = ''; frame.srcdoc = '';
+    syncKind(); syncChips(); syncBrand(); paperEl.classList.add('is-empty'); dialog.scrollTop = 0; form.scrollTop = 0; main.scrollTop = 0; search.value = ''; results.innerHTML = ''; frame.srcdoc = '';
     loadCustomers(); setTimeout(refreshPreview, 150);
   }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
 })();
