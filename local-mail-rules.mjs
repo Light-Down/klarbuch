@@ -1,7 +1,7 @@
 // Bekannte Absender ohne KI: Aus Marks bereits geklärten Mail-Belegen (gebucht oder privat abgelegt) leitet Klarbuch
 // ab, wie ein Absender einzuordnen ist. Schlüssel ist die Absender-Domain, bei Zahlungsdiensten (PayPal, Stripe …)
-// zusammen mit dem Empfänger aus dem Betreff („Zahlung an Hostinger“). Eine Regel gilt nur, wenn alle bisherigen
-// Fälle gleich lagen und es mindestens zwei waren; sonst entscheidet weiter die KI.
+// zusammen mit dem Empfänger aus dem Betreff („Zahlung an Hostinger“); ohne Empfänger gibt es dort keine Regel.
+// Eine Regel gilt nur, wenn alle bisherigen Fälle gleich lagen und es mindestens drei waren; sonst entscheidet die KI.
 // Außerdem: Text aus einem PDF-Anhang (pdftotext, falls vorhanden), damit „Rechnung im Anhang“-Mails Inhalt haben.
 import { execFile } from 'node:child_process';
 
@@ -22,7 +22,9 @@ export function payee(subject) {
   const m = String(subject || '').match(/(?:zahlung an|einkauf bei|payment to|receipt from|rechnung von)\s+(.+?)(?:\s*#|\.\.\.|…|$)/i);
   return m ? squash(m[1]).split(' ').slice(0, 2).join(' ') : '';
 }
-export const senderKey = (from, subject) => { const d = senderDomain(from), p = payee(subject); return d ? d + (p ? '|' + p : '') : ''; };
+// Zahlungsdienste und Plattformen sagen ohne Empfänger nichts über die Ausgabe (PayPal-Karte: Supermarkt wie Software).
+const NEUTRAL = new Set(['paypal.de', 'paypal.com', 'stripe.com', 'link.com', 'apple.com', 'google.com', 'amazon.de', 'amazon.com']);
+export const senderKey = (from, subject) => { const d = senderDomain(from), p = payee(subject); return !d || (NEUTRAL.has(d) && !p) ? '' : d + (p ? '|' + p : ''); };
 
 // Geklärte Mail-Belege aus der Datenbank: privat abgelegt → privat; gebucht → geschäftlich oder anteilig (Notiz „davon N % geschäftlich“).
 export function learnedMailRows(db) {
@@ -37,7 +39,7 @@ export function learnedMailRows(db) {
 }
 
 // rows: [{von, betreff, messageId, art}] → Map Schlüssel → {art, n}. exclude: Message-IDs, die nicht mitlernen (Testfälle).
-export function deriveRules(rows, { exclude = new Set(), min = 2 } = {}) {
+export function deriveRules(rows, { exclude = new Set(), min = 3 } = {}) {
   const seen = new Set(), by = new Map();
   for (const r of rows) {
     if (!r.art || (r.messageId && (exclude.has(r.messageId) || seen.has(r.messageId)))) continue;

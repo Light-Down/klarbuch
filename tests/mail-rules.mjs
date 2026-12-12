@@ -10,15 +10,20 @@ assert.equal(senderKey('"X" <invoice+statements@stripe.com>', 'Your receipt from
 const rows = [
   { von: 'a <r@host.de>', betreff: 'Rechnung 1', messageId: '1', art: 'geschaeftlich' },
   { von: 'a <r@host.de>', betreff: 'Rechnung 2', messageId: '2', art: 'geschaeftlich' },
+  { von: 'a <r@host.de>', betreff: 'Rechnung 3', messageId: '2b', art: 'geschaeftlich' },
+  { von: 'p <s@paypal.de>', betreff: 'Dein Beleg für deinen Einkauf mit der PayPal Card', messageId: '6', art: 'geschaeftlich' },
+  { von: 'p <s@paypal.de>', betreff: 'Dein Beleg für deinen Einkauf mit der PayPal Card', messageId: '7', art: 'geschaeftlich' },
+  { von: 'p <s@paypal.de>', betreff: 'Dein Beleg für deinen Einkauf mit der PayPal Card', messageId: '8', art: 'geschaeftlich' },
   { von: 'p <s@paypal.de>', betreff: 'Beleg für Ihre PayPal-Zahlung', messageId: '3', art: 'privat' },
   { von: 'p <s@paypal.de>', betreff: 'Beleg für Ihre PayPal-Zahlung', messageId: '4', art: 'geschaeftlich' },
   { von: 's <x@shop.de>', betreff: 'Bon', messageId: '5', art: 'privat' },
   { von: 's <x@shop.de>', betreff: 'Bon', messageId: '5', art: 'privat' } // doppelt eingelesen zählt einmal
 ];
 const rules = deriveRules(rows);
-assert.deepEqual(ruleFor(rules, 'b <x@host.de>', 'Neue Rechnung'), { key: 'host.de', art: 'geschaeftlich', n: 2 });
+assert.deepEqual(ruleFor(rules, 'b <x@host.de>', 'Neue Rechnung'), { key: 'host.de', art: 'geschaeftlich', n: 3 });
 assert.equal(ruleFor(rules, 'p <s@paypal.de>', 'Beleg für Ihre PayPal-Zahlung'), null, 'gemischt: KI entscheidet');
 assert.equal(ruleFor(rules, 's <x@shop.de>', 'Bon'), null, 'nur ein Fall: noch keine Regel');
+assert.equal(ruleFor(rules, 'p <s@paypal.de>', 'Dein Beleg für deinen Einkauf mit der PayPal Card'), null, 'Zahlungsdienst ohne Empfänger: keine Regel');
 assert.equal(ruleFor(deriveRules(rows, { exclude: new Set(['1']) }), 'b <x@host.de>', 'R'), null, 'ausgeschlossene Fälle lernen nicht mit');
 assert.ok(examplesFrom(rows).length >= 2);
 
