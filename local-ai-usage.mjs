@@ -56,7 +56,12 @@ export function createAiUsage({ store, today = berlinDate }) {
     const byFeature = new Map();
     for (const r of rows) { if (!byFeature.has(r.feature)) byFeature.set(r.feature, []); byFeature.get(r.feature).push(r); }
     const since = db.prepare('SELECT MIN(day) day FROM ai_usage').get()?.day || null;
+    // Aufrufe und Kosten der letzten 14 Tage (für die Balken in den Einstellungen), Tage ohne Aufruf mit 0.
+    const start = new Date(d + 'T12:00:00Z'); start.setUTCDate(start.getUTCDate() - 13);
+    const recent = db.prepare('SELECT day, SUM(calls) calls, SUM(usd) usd FROM ai_usage WHERE day>=? GROUP BY day').all(start.toISOString().slice(0, 10));
+    const days = Array.from({ length: 14 }, (_, i) => { const x = new Date(start); x.setUTCDate(x.getUTCDate() + i); const day = x.toISOString().slice(0, 10), r = recent.find(v => v.day === day); return { day, calls: r?.calls || 0, usd: r?.usd || 0 }; });
     return {
+      days,
       today: sum(rows.filter(r => r.day === d)), month: sum(rows), total: sum(all), since, monthLabel: month,
       features: [...byFeature].map(([k, list]) => ({ key: k, label: FEATURES[k] || k, ...sum(list) })).sort((a, b) => b.usd - a.usd),
       models: [...new Set(rows.map(r => r.model))]
