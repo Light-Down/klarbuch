@@ -13,6 +13,7 @@ import { berlinDate } from './local-storage.mjs';
 import { grossOf } from './local-match.mjs';
 import { owner } from './local-owner.mjs';
 import { cachedSystem } from './local-ai-knowledge.mjs';
+import { learnedMailRows, deriveRules, ruleFor, pdfText, pdfPart } from './local-mail-rules.mjs';
 
 export const ASSIST_MODEL = 'claude-haiku-5-5';
 export const DAILY_LIMIT = 300;
@@ -135,14 +136,21 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
   }
 
   // ---- 2. Mail-Vorfilter (nur für Mails ohne Beleg-Anhang) ----
+  let senderRules = null;
   async function mailPrefilter(mail) {
     // Tageslimit erreicht: nicht raten, sondern später noch einmal (der Posteingang wartet dann bis morgen).
     { const d = today(); if (usage.day === d && usage.calls >= DAILY_LIMIT) return { later: true }; }
     const plain = mail.parts.find(p => p.type === 'text/plain' && p.disposition !== 'attachment'), html = mail.parts.find(p => p.type === 'text/html' && p.disposition !== 'attachment');
     const decode = p => { try { return new TextDecoder(String(p.charset || 'utf-8').toLowerCase().replace(/^(us-)?ascii$/, 'utf-8')).decode(p.data); } catch { return Buffer.from(p.data).toString('latin1'); } };
     const body = plain ? decode(plain) : html ? decode(html).replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ') : '';
+    // Bekannter Absender (alle bisherigen Belege gleich eingeordnet): ohne KI als Beleg durchlassen.
+    if (!senderRules || now() - senderRules.at > 600000) senderRules = { at: now(), rules: deriveRules(learnedMailRows(db)) };
+    const rule = ruleFor(senderRules.rules, mail.from, mail.subject);
+    if (rule) return { receipt: true, via: 'Regel', art: rule.art };
     const payload = { von: clip(mail.from, 160), betreff: clip(mail.subject, 200), text: body.replace(/\s+/g, ' ').trim().slice(0, 2500) };
-    const pre = prefilterStage ? await prefilterStage.ask(payload).catch(() => null) : null;
+    // „Rechnung im Anhang“: den Text des PDFs mitgeben, damit die Mail Inhalt hat.
+    const pdf = pdfPart(mail); if (pdf) { const t = await pdfText(pdf.data); if (t) payload.anhang = t; }
+    const pre = prefilterStage ? await prefilterStage.ask(payload, { art: true }).catch(() => null) : null;
     if (pre?.sure) return pre.is_receipt ? { receipt: true, via: pre.via } : { receipt: false, reason: clip(pre.reason, 120) || 'Kein Beleg', via: pre.via };
     let out; try {
       out = await ai({ feature: 'mail-filter', system: 'Klarbuch liest Belege aus E-Mails (aus einem Gmail-Label oder dem Posteingang). Entscheide, ob diese E-Mail selbst ein Beleg ist: Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung. Kein Beleg: Newsletter, Werbung, Versand- oder Lieferinfo ohne Betrag, Terminbestätigung, Passwort- oder Sicherheitsmail, persönliche Nachricht. Im Zweifel is_receipt=true.', payload, schema: MAIL_SCHEMA, maxTokens: 150 });
