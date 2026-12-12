@@ -1,0 +1,42 @@
+/* Einstellungen im Designsystem 2 (SettingsPage): KI-Verbrauch, Darstellung, Gruppen mit Status rechts. */
+html[data-theme] #settings { max-width: 720px; display: block; }
+html[data-theme] #settings .st2 { gap: var(--space-5); }
+html[data-theme] #settings .ko-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); }
+.st2-usage[hidden] { display: none !important; }
+.st2-usage__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; }
+.st2-usage__head .h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); }
+.st2-usage__head .ko-subtle, .st2-usage .ko-subtle { font-size: 13px; color: var(--text-subtle); }
+.st2-usage__sum { text-align: right; }
+.st2-usage__sum .kpi { font-size: 28px; line-height: 34px; font-weight: 600; color: var(--ai); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.st2-usage .ko-meter__legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-subtle); margin-top: calc(var(--space-2) * -1); }
+.st2-usage .ko-ledger { margin: 0; }
+.st2-usage .ko-ledger li { display: grid; grid-template-columns: 10px 1fr auto; gap: var(--space-3); align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.st2-usage .ko-ledger li:last-child { border-bottom: 0; }
+.st2-usage .ko-ledger i { width: 10px; height: 10px; border-radius: 3px; }
+.st2-usage__none, .st2-usage__saved { margin: 0; }
+html[data-theme] #settings .st2-theme { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-4) var(--space-5); }
+.st2-theme__label { display: flex; gap: var(--space-3); align-items: center; font-size: 15px; color: var(--text); }
+.st2-theme .ko-segment { flex-wrap: wrap; }
+.st2 .ko-todo__icon svg { width: 18px; height: 18px; }
+.st2-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.st2-group__title { margin: 0 0 0 var(--space-1); font-size: 13px; font-weight: 600; color: var(--text-muted); }
+html[data-theme] #settings button.ko-setrow { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; font: inherit; text-align: left; cursor: pointer; min-height: 56px; box-shadow: none; }
+html[data-theme] #settings .ko-setrow:last-child, html[data-theme] #settings .st2-links:last-child { border-bottom: 0; }
+html[data-theme] #settings div.ko-setrow { min-height: 56px; border-bottom: 0; }
+@media (hover: hover) { html[data-theme] #settings button.ko-setrow:hover { background: var(--surface-raised); } }
+html[data-theme] #settings button.ko-setrow:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.st2 .ko-setrow__title { min-width: 0; }
+.st2 .ko-setrow__title small { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 2px; }
+.st2 .ko-setrow__state--ok { color: var(--positive); }
+.st2 .ko-setrow__state--bad { color: var(--negative); }
+.st2 .ko-setrow__state--muted { color: var(--text-subtle); }
+.st2-links { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4) calc(36px + var(--space-3) + var(--space-4)); border-bottom: 1px solid var(--border); }
+.st2-links a { text-decoration: none; }
+.st2-links a small { color: var(--text-subtle); font-weight: 400; }
+.st2-links a[aria-current="page"] { border-color: var(--primary); color: var(--primary); }
+@media (max-width: 640px) {
+  html[data-theme] #settings .ko-card { padding: var(--space-4); }
+  .st2-usage__sum { text-align: left; }
+  .st2-links { padding-left: var(--space-4); }
+  .st2 .ko-setrow__state { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+}
