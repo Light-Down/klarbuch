@@ -87,17 +87,17 @@ function blocks(css) {
   return out;
 }
 const splitTop = (text, sep) => { const parts = []; let depth = 0, cur = ''; for (const ch of text) { if (ch === '(' || ch === '[') depth++; else if (ch === ')' || ch === ']') depth--; if (ch === sep && !depth) { parts.push(cur); cur = ''; } else cur += ch; } if (cur.trim()) parts.push(cur); return parts; };
-const scope = 'html[data-theme=dark]';
+let scope = 'html[data-theme=dark]';
 function prefix(selector) {
   selector = selector.trim();
   if (!selector || skip.test(selector)) return null;
   if (/^(:root|html)\b/.test(selector)) return selector.replace(/^(:root|html)/, scope);
   return scope + ' ' + selector;
 }
-function convert(css) {
+function convert(css, map = night) {
   let out = '';
   for (const [prelude, body] of blocks(css)) {
-    if (/^@(media|supports|container|layer)/.test(prelude)) { if (/print/.test(prelude)) continue; const inner = convert(body); if (inner) out += prelude + '{' + inner + '}\n'; continue; }
+    if (/^@(media|supports|container|layer)/.test(prelude)) { if (/print/.test(prelude)) continue; const inner = convert(body, map); if (inner) out += prelude + '{' + inner + '}\n'; continue; }
     if (prelude.startsWith('@')) continue;
     const decls = [];
     for (const decl of splitTop(body, ';')) {
@@ -106,7 +106,7 @@ function convert(css) {
       if (/url\(/.test(value) && !/gradient/.test(value)) continue;
       const role = prop.startsWith('--') ? (inkVars.test(prop) ? 'ink' : /line|border/.test(prop) ? 'border' : 'surface') : roleOf(prop);
       let changed = false;
-      const next = value.replace(colorToken, token => { const c = parseColor(token); if (!c) return token; changed = true; return night(c, role); });
+      const next = value.replace(colorToken, token => { const c = parseColor(token); if (!c) return token; const next = map(c, role); if (next == null) return token; changed = true; return next; });
       if (changed) decls.push(prop + ':' + next);
     }
     if (!decls.length) continue;
@@ -125,3 +125,23 @@ for (const name of sources) {
 }
 const target = path.join(root, 'night-base.css');
 if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== css) fs.writeFileSync(target, css);
+
+// Helle Fassung (Designsystem 2): Das helle Atelier-Design war grün. Jede grüne/salbeifarbene Farbe bekommt
+// den violetten Farbton des Designsystems, Helligkeit und Sättigung bleiben. Neutrale Farben bleiben, wie sie sind.
+// Ergebnis: light-base.css unter html[data-theme=light]. Grün für Einnahmen setzt design2.css über Variablen.
+function lightShift({ rgb, a }) {
+  const [L, C, H] = toLch(rgb);
+  if (C < 0.035 || H < 95 || H >= 200) return null;
+  const [r, g, b] = toRgb([L, Math.min(0.24, C * 1.25), 292]);
+  return '#' + hex2(r) + hex2(g) + hex2(b) + (a < 1 ? hex2(Math.round(a * 255)) : '');
+}
+scope = 'html[data-theme=light]';
+let light = '/* Generiert von scripts/build-night-theme.mjs – nicht von Hand bearbeiten. */\n';
+for (const name of sources) {
+  const file = path.join(root, name); if (!fs.existsSync(file)) continue;
+  let text = fs.readFileSync(file, 'utf8');
+  if (name.endsWith('.html')) text = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  light += '/* ' + name + ' */\n' + convert(text, lightShift);
+}
+const lightTarget = path.join(root, 'light-base.css');
+if (!fs.existsSync(lightTarget) || fs.readFileSync(lightTarget, 'utf8') !== light) fs.writeFileSync(lightTarget, light);

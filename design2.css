@@ -1,0 +1,222 @@
+/* Klarbuch · Designsystem 2
+   Quelle: Ordner „klarbuch-design 2“ (tokens.json / tokens.css, README, Komponenten) und „klarbuch-logo“.
+   Diese Datei lädt nach night.css und setzt die Grundlage für beide Themes:
+   Tokens, Schrift Geist, Logo, Rahmen (Seitenleiste, Bereiche, untere Leiste), Knöpfe, Felder, Karten, Status.
+   Die bisherigen Variablen-Namen (--paper, --ink, --accent …) zeigen auf die neuen Tokens, damit alle Bereiche mitziehen.
+   Achtung Namensgleichheit: Im Designsystem heißt Pink „accent“. Hier bleibt --accent die Aktionsfarbe (Violett),
+   Pink (KI und Sparziele) heißt --ai. */
+
+@font-face{font-family:Geist;src:url(/brand/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(/brand/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+
+/* ---------- Tokens ---------- */
+:root{
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-12:48px;
+  --radius-sm:6px;--radius-md:10px;--radius-lg:16px;--radius-xl:24px;--radius-full:999px;
+  --duration-fast:120ms;--duration-base:200ms;--duration-slow:320ms;--duration-chart:700ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);
+  --font-sans:Geist,"Segoe UI",system-ui,sans-serif;--font-mono:"Geist Mono",ui-monospace,"SF Mono",monospace;
+}
+html[data-theme=dark]{
+  --bg:#0b0a12;--surface:#13111c;--surface-raised:#1b1827;--surface-overlay:#241f33;
+  --border:#2e2840;--border-strong:#6a5f8c;
+  --text:#f2effa;--text-muted:#a49cbc;--text-subtle:#8a82a4;
+  --primary:#a47cff;--primary-hover:#b896ff;--primary-soft:#2a1f4a;--on-primary:#12081f;
+  --ai:#ff7ad9;--ai-soft:#3a1631;
+  --positive:#4ade80;--positive-soft:#0f2a1a;--negative:#ff6b6b;--negative-soft:#3a1416;
+  --warning:#ff9f45;--warning-soft:#33200d;--planned:#7cc6ff;--planned-soft:#10263a;
+  --chart-grid:#2a2438;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow-lg:0 16px 40px -12px rgba(0,0,0,.6);
+  --glow-primary:0 0 0 1px rgba(164,124,255,.35),0 8px 28px -6px rgba(164,124,255,.45);
+  --glow-accent:0 0 0 1px rgba(255,122,217,.35),0 8px 28px -8px rgba(255,122,217,.45);
+  --brand-page:#ffffff;--brand-leaf:#c9c4d6;--brand-band:#a47cff;
+  --line-mid:#3a3350;
+}
+html[data-theme=light]{
+  color-scheme:light;
+  --bg:#f6f4fb;--surface:#ffffff;--surface-raised:#fbfaff;--surface-overlay:#ffffff;
+  --border:#e4dff0;--border-strong:#8f86a8;
+  --text:#17131f;--text-muted:#5b5470;--text-subtle:#6e6787;
+  --primary:#6d3df0;--primary-hover:#5a2bd9;--primary-soft:#eee7ff;--on-primary:#ffffff;
+  --ai:#b8207f;--ai-soft:#fbe6f3;
+  --positive:#12733a;--positive-soft:#e3f6e8;--negative:#b42318;--negative-soft:#fde8e7;
+  --warning:#a84a06;--warning-soft:#fff0e0;--planned:#1a64a3;--planned-soft:#e3f0fb;
+  --chart-grid:#ebe7f3;
+  --shadow-sm:0 1px 2px rgba(23,19,31,.06);--shadow-lg:0 16px 40px -16px rgba(23,19,31,.18);
+  --glow-primary:0 0 0 1px rgba(109,61,240,.22),0 8px 24px -10px rgba(109,61,240,.35);
+  --glow-accent:0 0 0 1px rgba(184,32,127,.2),0 8px 24px -12px rgba(184,32,127,.3);
+  --brand-page:#17131f;--brand-leaf:#8f86a8;--brand-band:#6d3df0;
+  --line-mid:#d3cce4;
+}
+/* Alte Namen → neue Tokens (beide Themes) */
+html[data-theme]{
+  --paper:var(--surface);--raised:var(--surface-raised);--sunken:var(--bg);
+  --line:var(--border);--line-strong:var(--line-mid);
+  --ink:var(--text);--muted:var(--text-muted);--faint:var(--text-subtle);
+  --accent:var(--primary);--accent-fill:var(--primary);--accent-fill-hover:var(--primary-hover);--accent-ink:var(--primary);--accent-ground:var(--primary-soft);
+  --orange:var(--warning);--orange-ground:var(--warning-soft);
+  --red:var(--negative);--red-ground:var(--negative-soft);
+  --income:var(--positive);--income-ground:var(--positive-soft);
+  --signature:var(--primary);
+  --green:var(--primary);--dark:var(--text);--hover:var(--surface-raised);--focus:var(--primary);
+  --sidebar:var(--surface);--sidebar-text:var(--text-muted);
+  --nav-active:var(--primary-soft);--nav-active-ink:var(--primary);
+  --input-line:var(--border-strong);--input-paper:var(--surface-raised);
+  --chip-ground:var(--surface-raised);--chip-ink:var(--text-muted);
+  --radius:var(--radius-lg);--ease:var(--ease-out);
+}
+
+/* ---------- Schrift ---------- */
+html[data-theme] body,html[data-theme] :is(button,input,select,textarea,dialog,h1,h2,h3,h4,.brand,.amount,.total strong,.mobilebrand){font-family:var(--font-sans)}
+html[data-theme] body{background:var(--bg);color:var(--text);font-size:14px;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01" 0}
+html[data-theme] :is(.amount,td,th,dd,.num,[class*=amount],[class*=sum],[class*=kpi],.il-nr,.ws-sums,.total){font-variant-numeric:tabular-nums}
+html[data-theme] :is(code,kbd,.mono,.il-nr,.iban){font-family:var(--font-mono)}
+html[data-theme] h1{color:var(--text);font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.015em}
+html[data-theme] h2{color:var(--text);font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+html[data-theme] h3{color:var(--text);font-size:16px;line-height:24px;font-weight:600}
+html[data-theme] .panel h2,html[data-theme] .paneltitle h2{font-size:16px;line-height:24px}
+html[data-theme] ::selection{background:var(--primary-soft);color:var(--text)}
+html[data-theme] :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus,var(--primary));outline-offset:2px}
+
+/* ---------- Logo ---------- */
+.kb-signet{display:block;width:28px;height:28px;flex:none}
+.kb-signet .kb-page{fill:var(--brand-page);stroke:var(--brand-page);stroke-width:1.6;stroke-linejoin:round}
+.kb-signet .kb-leaf{fill:var(--brand-leaf);stroke:var(--brand-leaf);stroke-width:1.6;stroke-linejoin:round}
+.kb-signet .kb-band{fill:var(--brand-band)}
+html[data-theme] .brand{display:flex;align-items:center;gap:10px;padding:0 10px;font-size:19px;font-weight:650;letter-spacing:-.02em;color:var(--text)}
+html[data-theme] .brandmark{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:inherit!important;width:28px;height:28px;padding:0;border:0;box-shadow:none;display:grid;place-items:center}
+html[data-theme] .brandname{color:var(--text)}
+html[data-theme] .tagline{display:none}
+html[data-theme] .mobilebrand{color:var(--text);font-weight:650;letter-spacing:-.02em}
+html[data-theme] .mobilebrand .kb-signet{width:26px;height:26px}
+@media(max-width:640px){html[data-theme] .mobilebrand:not(.hide){display:inline-flex!important;align-items:center;gap:8px;font-size:18px}}
+
+/* ---------- Seitenleiste ---------- */
+html[data-theme] aside{background:var(--surface);color:var(--text-muted);border-right:1px solid var(--border)}
+html[data-theme] .nav button,html[data-theme] aside .sidebarbottom .settingsbutton{color:var(--text-muted);background:transparent;border-radius:var(--radius-md);font-weight:500;transition:background-color var(--duration-fast) var(--ease-out),color var(--duration-fast) var(--ease-out)}
+html[data-theme] .nav button:hover,html[data-theme] aside .sidebarbottom .settingsbutton:hover{background:var(--surface-raised);color:var(--text)}
+html[data-theme] .nav button.active,html[data-theme] aside .sidebarbottom .settingsbutton.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+html[data-theme] .nav button.active::before{display:none}
+html[data-theme] .nav button .ico{color:inherit}
+html[data-theme] .nav button.active .ico{color:var(--primary)}
+html[data-theme] aside .ws-sep,html[data-theme] .ws-on aside .ws-sep{background:var(--border)}
+html[data-theme] .ws-on .ws-badge{background:var(--surface-raised);color:var(--text-muted);font-variant-numeric:tabular-nums}
+html[data-theme] .ws-on .ws-badge.ws-badge-warn{background:var(--warning-soft);color:var(--warning)}
+html[data-theme] .ws-on aside nav.nav button.active .ws-badge{background:var(--primary);color:var(--on-primary)}
+html[data-theme] .navlabel{color:var(--text-subtle)}
+html[data-theme] .profile,html[data-theme] .environmentpicker summary{color:var(--text)}
+html[data-theme] .environmentpicker .avatar,html[data-theme] .profile .avatar{background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+html[data-theme] .environmentmenu{background:var(--surface-overlay);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:var(--radius-lg)}
+html[data-theme] .environmentmenu a{color:var(--text)}
+html[data-theme] .environmentmenu a:hover{background:var(--surface-raised)}
+html[data-theme] .environmentmenu small,html[data-theme] .environmentpicker small{color:var(--text-muted)}
+
+/* Bereiche: Buchhaltung / CRM / Finanzen (Segment) */
+html[data-theme] .crm-switch{background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-md);padding:3px}
+html[data-theme] .crm-switch button{color:var(--text-muted);background:transparent;border-radius:7px;font-weight:500;box-shadow:none}
+html[data-theme] .crm-switch button:hover{color:var(--text)}
+html[data-theme] .crm-switch button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);font-weight:600;box-shadow:none}
+
+/* Untere Leiste am Handy */
+html[data-theme] .navmobile{background:color-mix(in srgb,var(--surface) 94%,transparent);border-top:1px solid var(--border);backdrop-filter:blur(14px)}
+html[data-theme] .navmobile button{color:var(--text-muted);background:transparent!important}
+html[data-theme] .navmobile button.active{color:var(--primary);background:transparent!important}
+html[data-theme] .navmobile button.active .ico{color:var(--primary)}
+html[data-theme] .mobile-more,html[data-theme] .kb-sheet{background:var(--surface-overlay);color:var(--text);border-color:var(--border)}
+
+/* ---------- Kopfzeile ---------- */
+html[data-theme] .topbar{border-color:var(--border);color:var(--text-subtle)}
+html[data-theme] #crumb,html[data-theme] #crm-crumb,html[data-theme] #fin-crumb{color:var(--text-muted)!important}
+html[data-theme] .breadcrumb>span:first-child{color:var(--text-subtle)!important}
+html[data-theme] #saveStatus{color:var(--text-subtle)}
+html[data-theme] .pill{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);border-radius:var(--radius-full)}
+html[data-theme] .pill .dot{background:var(--text-subtle)}
+html[data-theme] .testbadge{display:inline-flex;align-items:center;gap:6px;background:var(--warning-soft);color:var(--warning);border:0;border-radius:var(--radius-full);padding:4px 11px;font-weight:600}
+html[data-theme] .testbadge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* ---------- Knöpfe und Felder ---------- */
+html[data-theme] .btn{background:var(--surface);border:1px solid var(--border-strong);color:var(--text);border-radius:var(--radius-md);font-weight:500;box-shadow:none;transition:background-color var(--duration-fast) var(--ease-out),border-color var(--duration-fast) var(--ease-out),transform 80ms var(--ease-out)}
+html[data-theme] .btn:hover{background:var(--surface-raised);border-color:var(--border-strong)}
+html[data-theme] .btn:disabled{opacity:.45}
+html[data-theme] .btn.primary,html[data-theme] dialog.klarbuch-dialog .btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:600;box-shadow:none}
+html[data-theme] .btn.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover);box-shadow:var(--glow-primary)}
+html[data-theme] dialog.klarbuch-dialog .btn:not(.primary){background:var(--surface);color:var(--text);border-color:var(--border-strong)}
+html[data-theme] :is(.btn.danger,.rowaction.danger,.il-danger,.err){color:var(--negative)}
+html[data-theme] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]){background-color:var(--surface-raised);border:1px solid var(--border-strong);color:var(--text);border-radius:var(--radius-md)}
+html[data-theme] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]):focus{border-color:var(--primary);outline:0;box-shadow:0 0 0 3px var(--primary-soft)}
+html[data-theme] ::placeholder{color:var(--text-subtle)}
+html[data-theme] :is(input[type=checkbox],input[type=radio],progress){accent-color:var(--primary)}
+html[data-theme] label{color:var(--text-muted)}
+html[data-theme] a{color:var(--primary)}
+
+/* ---------- Flächen ---------- */
+html[data-theme] :is(.panel,.cards){background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+html[data-theme] .info{background:var(--surface-raised);border:1px solid var(--border);color:var(--text-muted);border-radius:var(--radius-md)}
+html[data-theme] dialog{background:var(--surface-overlay);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg)}
+html[data-theme=dark] dialog::backdrop{background:rgba(5,4,10,.72);backdrop-filter:blur(3px)}
+html[data-theme=light] dialog::backdrop{background:rgba(23,19,31,.32);backdrop-filter:blur(3px)}
+html[data-theme] .dialoghead{border-color:var(--border)}
+html[data-theme] .close{color:var(--text-muted)}
+html[data-theme] .close:hover{color:var(--text);background:var(--surface-raised)}
+html[data-theme] :is(.toast,#toast){background:var(--surface-overlay);color:var(--text);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:var(--radius-md)}
+
+/* ---------- Tabellen ---------- */
+html[data-theme] table{color:var(--text)}
+html[data-theme] th{background:var(--surface-raised);color:var(--text-muted);border-color:var(--border);font-weight:500}
+html[data-theme] td{border-color:var(--border)}
+html[data-theme] tbody tr:hover td{background:var(--surface-raised)}
+
+/* ---------- Status (StatusBadge): Wort + Farbe, Erledigtes neutral ---------- */
+html[data-theme] :is(.chip,.il-chip){background:var(--surface-raised);color:var(--text-muted);border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px 8px;font-weight:500;font-size:12px}
+html[data-theme] :is(.il-chip-open,.il-chip-partial,.status.open){background:var(--warning-soft);color:var(--warning);border-color:transparent}
+html[data-theme] :is(.il-chip-overdue){background:var(--negative-soft);color:var(--negative);border-color:transparent}
+html[data-theme] :is(.il-chip-paid,.status.paid){background:var(--surface-raised);color:var(--text);border-color:var(--border)}
+html[data-theme] :is(.il-chip-paid,.status.paid)::before{content:"✓ ";color:var(--text-muted)}
+html[data-theme] :is(.il-chip-draft,.il-chip-cancelled){background:var(--surface-raised);color:var(--text-muted);border-color:var(--border)}
+html[data-theme] .il-tabs button{color:var(--text-muted);border-radius:var(--radius-sm)}
+html[data-theme] :is(.il-tabs button.il-on,.il-tabs button[aria-pressed=true],.il-tabs button[aria-selected=true]){background:var(--primary-soft);color:var(--primary);border-color:transparent}
+html[data-theme] .il-menu{background:var(--surface-overlay);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:var(--radius-md)}
+html[data-theme] .il-menu button:hover{background:var(--surface-raised)}
+html[data-theme] .il-summary :is(.il-overdue,.il-warn){background:var(--negative-soft);color:var(--negative)}
+
+/* ---------- Übersicht: eine große Zahl, Kennzahlen (KpiCard) ---------- */
+html[data-theme] .card .cardhead{color:var(--text-muted);font-size:13px;font-weight:500}
+html[data-theme] .card .amount{color:var(--text);font-weight:600}
+html[data-theme] .card .sub{color:var(--text-subtle)}
+html[data-theme] .card.featured{background:var(--surface)!important}
+html[data-theme] .card.featured::after{display:none}
+html[data-theme] .card.featured :is(.cardhead,.sub){color:var(--text-muted)}
+html[data-theme] #overview .card.featured .amount{font-size:40px;line-height:44px;font-weight:600;letter-spacing:-.02em}
+html[data-theme] #overview .card:not(.featured) .amount{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.015em}
+html[data-theme] #overview #income{color:var(--positive)}
+html[data-theme] #overview #expense{color:var(--negative)}
+html[data-theme] .bars .bar{background:var(--positive)}
+html[data-theme] .bars .bar.e{background:var(--negative);opacity:.9}
+html[data-theme] .legend i{background:var(--positive)}
+html[data-theme] .legend i.expense{background:var(--negative)}
+html[data-theme] :is(.legend,.axis,.chartfooter,.bars .month span){color:var(--text-subtle)}
+html[data-theme] .chartfooter{border-color:var(--border)}
+html[data-theme] .ws-on .ws-list li{border-color:var(--border)}
+html[data-theme] .ws-on .ws-list li::before{background:var(--warning)}
+html[data-theme] .ws-on .ws-list li.ws-warn::before{background:var(--negative)}
+html[data-theme] .ws-on .ws-done{color:var(--text-muted)}
+html[data-theme] .ws-on .ws-sums dd{color:var(--text)}
+html[data-theme] .ws-on .ws-link{color:var(--primary)}
+
+/* ---------- Bewegung ---------- */
+@media (prefers-reduced-motion:no-preference){
+  html[data-theme] main>section:not(.hide),html[data-theme] main#crm,html[data-theme] main#finance{animation:kb-enter var(--duration-slow) var(--ease-out)}
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-theme] *,html[data-theme] *::before,html[data-theme] *::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+}
+
+/* ---------- Kleinteile, die sonst ihre alten Farben behalten ---------- */
+html[data-theme] .environmentpicker .avatar{background:var(--surface-raised)!important;color:var(--text)!important;border:1px solid var(--border);border-radius:var(--radius-sm)}
+html[data-theme] .environmentname{color:var(--text)}
+html[data-theme] .livecopy>button{color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-full)}
+html[data-theme] .livecopy>button:hover{border-color:var(--primary)}
+html[data-theme] .livecopy>button.on{background:var(--surface-raised);border-color:var(--border);color:var(--text)}
+html[data-theme] .livecopy-panel{background:var(--surface-overlay);border-color:var(--border);color:var(--text);box-shadow:var(--shadow-lg)}
+html[data-theme] .testbadge{white-space:nowrap}
+@media(max-width:520px){html[data-theme] .testbadge{display:none}}

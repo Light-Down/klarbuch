@@ -1,0 +1,12 @@
+{
+  "name": "Klarbuch",
+  "short_name": "Klarbuch",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0a12",
+  "theme_color": "#0b0a12",
+  "icons": [
+    { "src": "/brand/logo/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/logo/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

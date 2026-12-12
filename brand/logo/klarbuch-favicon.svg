@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Klarbuch">
+  <title>Klarbuch</title>
+  <defs></defs>
+  <rect width="120" height="120" rx="28" fill="#13111c"/>
+  <g transform="translate(12.199999999999996 13.199999999999996) scale(0.78)"><path d="M22 26 C34 28 48 34 58 44 L58 104 C48 96 36 91 22 90 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M62 44 C74 36 88 31 104 30 L84 62 L104 96 C88 96 74 100 62 108 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M62 78 C70 71 77 66.5 84 62 L86.4 66.1 C79 70 71 74.5 62 84.5 Z" fill="#a47cff"/></g>
+</svg>

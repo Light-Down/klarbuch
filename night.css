@@ -172,34 +172,34 @@ html[data-theme=dark] .il-muted,html[data-theme=dark] .il-nr{color:var(--muted)}
 
 /* ---------- Übersicht als Dashboard ----------
    Oben links die eine große Zahl (Überschuss), rechts daneben das Jahr. Darunter, was zu tun ist. */
-html[data-theme=dark] #overview:not(.hide){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:stretch}
-html[data-theme=dark] #overview>*{grid-column:1/-1;margin:0!important;order:10}
-html[data-theme=dark] #overview>.grid{display:contents}
-html[data-theme=dark] #overview>.cards{order:1;grid-column:1/6;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}
-html[data-theme=dark] #overview>.grid>.panel:first-child{order:2;grid-column:6/-1;display:flex;flex-direction:column}
-html[data-theme=dark] #overview>.ws-todo{order:3;grid-column:1/9}
-html[data-theme=dark] #overview>.grid>.ws-invoicecard{order:4;grid-column:9/-1}
-html[data-theme=dark] #overview>#tax-reserve{order:5;grid-column:1/7}
-html[data-theme=dark] #overview>#taxbanner{order:6;grid-column:7/-1;background:var(--paper);border-radius:var(--radius);padding:24px}
-html[data-theme=dark] #overview>#recent{order:7}
-html[data-theme=dark] #overview>#localbanner{order:20;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0 0!important;color:var(--faint);font-size:11px}
-html[data-theme=dark] #overview>#localbanner p{color:var(--orange)!important}
+html[data-theme] #overview:not(.hide){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:stretch}
+html[data-theme] #overview>*{grid-column:1/-1;margin:0!important;order:10}
+html[data-theme] #overview>.grid{display:contents}
+html[data-theme] #overview>.cards{order:1;grid-column:1/6;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}
+html[data-theme] #overview>.grid>.panel:first-child{order:2;grid-column:6/-1;display:flex;flex-direction:column}
+html[data-theme] #overview>.ws-todo{order:3;grid-column:1/9}
+html[data-theme] #overview>.grid>.ws-invoicecard{order:4;grid-column:9/-1}
+html[data-theme] #overview>#tax-reserve{order:5;grid-column:1/7}
+html[data-theme] #overview>#taxbanner{order:6;grid-column:7/-1;background:var(--paper);border-radius:var(--radius);padding:24px}
+html[data-theme] #overview>#recent{order:7}
+html[data-theme] #overview>#localbanner{order:20;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0 0!important;color:var(--faint);font-size:11px}
+html[data-theme] #overview>#localbanner p{color:var(--orange)!important}
 /* Kennzahlen: Überschuss groß, Einnahmen grün, Ausgaben rot */
-html[data-theme=dark] #overview .card{border:0;border-top:1px solid var(--line);padding:22px 24px;min-width:0}
-html[data-theme=dark] #overview .card.featured{order:-1;grid-column:1/-1;border-top:0;padding:28px 24px 30px}
-html[data-theme=dark] #overview .card.featured .cardhead{font-size:13px}
-html[data-theme=dark] #overview .card.featured .amount{font-size:clamp(34px,3.4vw,50px);font-weight:800;letter-spacing:-.04em;line-height:1.1;margin:10px 0 8px}
-html[data-theme=dark] #overview .card:not(.featured) .amount{font-size:22px;margin:8px 0 4px}
-html[data-theme=dark] #overview .card:nth-child(2){border-left:1px solid var(--line)}
-html[data-theme=dark] #overview .card:last-child{grid-column:1/-1}
-html[data-theme=dark] #overview #income{color:var(--income)}
-html[data-theme=dark] #overview #expense{color:var(--red)}
-html[data-theme=dark] #overview .badgeicon{display:none}
-html[data-theme=dark] #overview .card:last-child{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:baseline}
-html[data-theme=dark] #overview .card:last-child .cardhead{grid-column:1/-1}
-html[data-theme=dark] #overview .card:last-child .amount span{color:var(--faint)!important}
+html[data-theme] #overview .card{border:0;border-top:1px solid var(--line);padding:22px 24px;min-width:0}
+html[data-theme] #overview .card.featured{order:-1;grid-column:1/-1;border-top:0;padding:28px 24px 30px}
+html[data-theme] #overview .card.featured .cardhead{font-size:13px}
+html[data-theme] #overview .card.featured .amount{font-size:clamp(34px,3.4vw,50px);font-weight:800;letter-spacing:-.04em;line-height:1.1;margin:10px 0 8px}
+html[data-theme] #overview .card:not(.featured) .amount{font-size:22px;margin:8px 0 4px}
+html[data-theme] #overview .card:nth-child(2){border-left:1px solid var(--line)}
+html[data-theme] #overview .card:last-child{grid-column:1/-1}
+html[data-theme] #overview #income{color:var(--income)}
+html[data-theme] #overview #expense{color:var(--red)}
+html[data-theme] #overview .badgeicon{display:none}
+html[data-theme] #overview .card:last-child{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:baseline}
+html[data-theme] #overview .card:last-child .cardhead{grid-column:1/-1}
+html[data-theme] #overview .card:last-child .amount span{color:var(--faint)!important}
 /* Jahresdiagramm */
-html[data-theme=dark] #overview .chart{flex:1;min-height:250px}
+html[data-theme] #overview .chart{flex:1;min-height:250px}
 html[data-theme=dark] .bars .bar{background:var(--income);border-radius:4px 4px 0 0;min-width:9px}
 html[data-theme=dark] .bars .bar.e{background:var(--red);opacity:.85}
 html[data-theme=dark] .bars .month:hover .bar{filter:brightness(1.2)}
@@ -209,15 +209,15 @@ html[data-theme=dark] .legend i.expense{background:var(--red)}
 html[data-theme=dark] .legend,html[data-theme=dark] .axis,html[data-theme=dark] .chartfooter{color:var(--faint)}
 html[data-theme=dark] .chartfooter{border-color:var(--line)}
 @media (prefers-reduced-motion:no-preference){
-  html[data-theme=dark] #overview:not(.hide) .bars .bar{transform-origin:bottom;animation:kb-grow .7s var(--ease) both}
-  html[data-theme=dark] #overview:not(.hide) .bars .month:nth-child(n+4) .bar{animation-delay:.06s}
-  html[data-theme=dark] #overview:not(.hide) .bars .month:nth-child(n+7) .bar{animation-delay:.12s}
-  html[data-theme=dark] #overview:not(.hide) .bars .month:nth-child(n+10) .bar{animation-delay:.18s}
+  html[data-theme] #overview:not(.hide) .bars .bar{transform-origin:bottom;animation:kb-grow .7s var(--ease) both}
+  html[data-theme] #overview:not(.hide) .bars .month:nth-child(n+4) .bar{animation-delay:.06s}
+  html[data-theme] #overview:not(.hide) .bars .month:nth-child(n+7) .bar{animation-delay:.12s}
+  html[data-theme] #overview:not(.hide) .bars .month:nth-child(n+10) .bar{animation-delay:.18s}
 }
 /* Steuerrücklage und Kleinunternehmer-Grenze */
 html[data-theme=dark] #taxbanner progress,html[data-theme=dark] progress{accent-color:var(--accent-fill)}
 @media (max-width:1200px){
-  html[data-theme=dark] #overview>.cards,html[data-theme=dark] #overview>.grid>.panel:first-child,html[data-theme=dark] #overview>.ws-todo,html[data-theme=dark] #overview>.grid>.ws-invoicecard,html[data-theme=dark] #overview>#tax-reserve,html[data-theme=dark] #overview>#taxbanner{grid-column:1/-1}
+  html[data-theme] #overview>.cards,html[data-theme] #overview>.grid>.panel:first-child,html[data-theme] #overview>.ws-todo,html[data-theme] #overview>.grid>.ws-invoicecard,html[data-theme] #overview>#tax-reserve,html[data-theme] #overview>#taxbanner{grid-column:1/-1}
 }
 
 /* ---------- Einstellungen-Knopf in der Seitenleiste ---------- */
@@ -322,7 +322,7 @@ html[data-theme=dark] [role=tablist] [role=tab][aria-selected=true]{color:#fff;b
 html[data-theme=dark] .receipt{color:var(--accent-ink)}
 html[data-theme=dark] .entryicon{background:#262231;color:var(--muted)}
 html[data-theme=dark] tr:has(.positive) .entryicon{background:var(--income-ground);color:var(--income)}
-@media (max-width:1200px){html[data-theme=dark] #overview>.ws-todo{order:1}html[data-theme=dark] #overview>.cards{order:0}}
+@media (max-width:1200px){html[data-theme] #overview>.ws-todo{order:1}html[data-theme] #overview>.cards{order:0}}
 
 /* ---------- Handy: Listen laufen nur von oben nach unten, nichts wird seitlich gewischt ---------- */
 @media (max-width:640px){

@@ -1,0 +1,89 @@
+/* Generiert von scripts/build-night-theme.mjs – nicht von Hand bearbeiten. */
+/* app.html */
+html[data-theme=light]{--green:#574c84;--dark:#362f50}
+html[data-theme=light] button:focus-visible,html[data-theme=light] a:focus-visible{outline:3px solid #a9a1d4}
+html[data-theme=light] .pill{color:#716898}
+html[data-theme=light] .dot{background:#897ac4}
+html[data-theme=light] .year{color:#45405d}
+html[data-theme=light] .badgeicon{color:#786ab1}
+html[data-theme=light] .gain{color:#8777c8}
+html[data-theme=light] .featured{background:#463e67;border-color:#463e67}
+html[data-theme=light] .featured .badgeicon{background:#5d5581}
+html[data-theme=light] .legend i{background:#6a6190}
+html[data-theme=light] .legend .expense{background:#cfcaeb}
+html[data-theme=light] .bar{background:#6d6495}
+html[data-theme=light] .bar.e{background:#cfcaeb}
+html[data-theme=light] .reportillustration:before{color:#8679bf}
+html[data-theme=light] .link{color:#7a729e}
+html[data-theme=light] .entryicon{color:#8276b5}
+html[data-theme=light] .positive{color:#6a6194}
+html[data-theme=light] .receipt{color:#7c72aa}
+html[data-theme=light] dialog{box-shadow:0 20px 80px #352e5020}
+html[data-theme=light] dialog::backdrop{background:#302b4666}
+html[data-theme=light] label input,html[data-theme=light] label select,html[data-theme=light] label textarea{color:#45405d}
+html[data-theme=light] #toast{background:#463e67}
+html[data-theme=light] .invstatus{color:#736c94}
+html[data-theme=light] .invstatus.paid{color:#7465ac}
+html[data-theme=light] .meter div{background:#776aaa}
+html[data-theme=light] .environmentmenu{box-shadow:0 8px 30px #362f5020}
+/* design.css */
+html[data-theme=light]{--green:#524975}
+html[data-theme=light] .nav button.active{background:#dfdafc}
+html[data-theme=light] #saveStatus{color:#5c5776}
+html[data-theme=light] .pill{color:#5c5776}
+html[data-theme=light] .btn.primary:hover{background:#423a62;border-color:#423a62}
+html[data-theme=light] .card.featured{color:#37324f}
+html[data-theme=light] .featured .cardhead{color:#4d4768}
+html[data-theme=light] .featured .sub{color:#585275}
+html[data-theme=light] .legend .expense{background:#bab6d6}
+html[data-theme=light] .bar.e{background:#bab6d6}
+html[data-theme=light] .positive,html[data-theme=light] .receipt{color:#524975}
+html[data-theme=light] .total{color:#57536e}
+html[data-theme=light] .invstatus{color:#5c5678}
+html[data-theme=light] .invstatus.paid{color:#524975}
+html[data-theme=light]{--nav-active:#dfdafc}
+/* crm.css */
+html[data-theme=light] .crm-tabs [aria-pressed=true],html[data-theme=light] .crm-tabs [aria-pressed=true]:hover{background:var(--nav-active, #dfdafc)}
+/* invoice-list.css */
+html[data-theme=light] .il-tabs button[aria-pressed="true"]{background:#dfdafc;border-color:#bfb9e1}
+html[data-theme=light] .il-chip-paid{color:#37324f}
+/* invoice-editor.css */
+html[data-theme=light] .ie-on .ie-chips button[aria-pressed="true"]{background:#524975;border-color:#524975}
+html[data-theme=light] .ie-on .ie-results button:hover,html[data-theme=light] .ie-on .ie-results button:focus-visible{border-color:#bfb9e1}
+/* workspace-ui.css */
+html[data-theme=light] .ws-on .ws-link{color:#524975}
+html[data-theme=light] .ws-on .ws-link:hover{color:#423a62}
+/* settings.css */
+html[data-theme=light] #settings .settings-links a[aria-current="page"]{background:#dfdafc;border-color:#c0bae5}
+/* receipt-ai.css */
+html[data-theme=light] #receipt-ai .rai-drop:hover,html[data-theme=light] #receipt-ai .rai-drop.is-over{border-color:var(--green,#524975)}
+html[data-theme=light] #receipt-ai .rai-drop:focus-within{outline:2px solid var(--focus,#524975)}
+html[data-theme=light] #receipts .rp-tab[aria-selected=true]{border-bottom-color:var(--green,#524975)}
+html[data-theme=light] #receipts .rp-seg button[aria-pressed=true]{background:var(--nav-active,#dfdafc)}
+html[data-theme=light] #receipts .rp-amount.is-in{color:var(--green,#524975)}
+/* bank.css */
+html[data-theme=light] #bank .bank-steps li.is-done>strong::after{color:var(--green,#524975)}
+html[data-theme=light] :is(#bank,#receipt-ai) .is-in .bk-avatar{color:#6b57ac}
+html[data-theme=light] :is(#bank,#receipt-ai) .is-in .bk-amt,html[data-theme=light] :is(#bank,#receipt-ai) .bk-amt.is-in{color:#6b57ac}
+html[data-theme=light] :is(#bank,#receipt-ai) .bk-plan.tone-in{color:#6b57ac}
+html[data-theme=light] #ki .ki-note.is-gebucht{border-left-color:var(--green,#524975)}
+html[data-theme=light] .ki-ask-q{background:#49416c1a}
+/* ai-assist.css */
+html[data-theme=light] .assist-hint{color:#635e7f}
+/* finance.css */
+html[data-theme=light] #finance{--fin-data:#524975}
+html[data-theme=light] .fin-tabs [aria-pressed=true]{background:var(--nav-active, #dfdafc)}
+html[data-theme=light] .fin-strip .fin-key{color:#37324f}
+html[data-theme=light] .fin-strip .fin-key span,html[data-theme=light] .fin-strip .fin-key small{color:#4e4966}
+html[data-theme=light] .fin-in{color:#5e518f}
+html[data-theme=light] .fin-chip.new{color:#504579}
+html[data-theme=light] .fin-seg [aria-pressed=true]{background:var(--nav-active, #dfdafc)}
+html[data-theme=light] .fin-hint{color:#4e4966}
+html[data-theme=light] #finance .btn.primary{border-color:var(--green, #524975)}
+/* income-tax.css */
+html[data-theme=light] #taxes .tax-hero-amount.is-refund{color:var(--green,#524975)}
+html[data-theme=light] #taxes .tax-segment button[aria-checked=true]{background:#dfdafc}
+html[data-theme=light] #taxes .tax-check input{accent-color:var(--green,#524975)}
+/* income-overview.css */
+/* online-sync.css */
+html[data-theme=light] #online-billing button:hover{background:#423a62}

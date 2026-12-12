@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Klarbuch">
+  <title>Klarbuch</title>
+  <defs><linearGradient id="lt" gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="106"><stop offset="0" stop-color="#6d3df0" stop-opacity="0.38"/><stop offset="1" stop-color="#6d3df0" stop-opacity="0"/></linearGradient></defs>
+  
+  <path d="M27 13 C41 16 52 27 58 40 C50 33 38 26.5 27 23 Z" fill="#8f86a8" stroke="#8f86a8" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M62 40 C70 28 82 20 96 14 L96 24 C84 27 72 33 62 40 Z" fill="#6d3df0" stroke="#6d3df0" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M14 28.5 L14 95.5 C30 96.5 46 102.5 56 111 L56 106.8 C46 99.2 31.5 94 18.6 93.4 L18.6 29.2 Z" fill="#17131f" stroke="#17131f" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M22 26 C34 28 48 34 58 44 L58 104 C48 96 36 91 22 90 Z" fill="#17131f" stroke="#17131f" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M62 44 C74 36 88 31 104 30 L84 62 L104 96 C88 96 74 100 62 108 Z" fill="#17131f" stroke="#17131f" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M62 84.5 C71 74.5 79 70 86.4 66.1 L104 96 C88 96 74 100 62 108 Z" fill="url(#lt)"/>
+    <path d="M62 78 C70 71 77 66.5 84 62 L86.4 66.1 C79 70 71 74.5 62 84.5 Z" fill="#6d3df0"/>
+</svg>
