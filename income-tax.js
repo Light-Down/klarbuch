@@ -45,7 +45,6 @@
      <label>Für wie viele Monate${countInput('sharedMonths',input.sharedMonths,12,'Monate mit geschäftlicher Nutzung')}<small>Seit du das Geschäft betreibst</small></label>
     </div>
     <div class="tax-switches">
-     <label>Minijob-Besteuerung<select id="tax-mini">${[['flat','Pauschal (üblich, Arbeitgeber zahlt 2 %)'],['individual','Über deine Steuerklasse'],['unknown','Weiß ich nicht']].map(([v,l])=>`<option value="${v}" ${input.minijobTaxation===v?'selected':''}>${l}</option>`).join('')}</select></label>
      <label class="tax-check"><input type="checkbox" id="tax-church" ${input.church?'checked':''}> Kirchensteuer (Hessen, 9 %)</label>
      <label class="tax-check"><input type="checkbox" id="tax-costs" ${input.businessComplete?'checked':''}> Alle Geschäftsausgaben sind gebucht</label>
     </div>
@@ -62,7 +61,6 @@
    ${(taxNotes=data.taxNotes||[],evidenceHtml(data.payrollEvidence,input.year,input.months))}
    ${monthTable(input.months,primaryFields,true,'Einkommen pro Monat')}
    <h3>Eigene Sozialbeiträge</h3>${monthTable(input.months,socialFields,false,'Sozialbeiträge pro Monat')}
-   <h3>Minijob-Abzüge</h3><p>Nur ausfüllen, wenn der Minijob über die Steuerklasse läuft.</p>${monthTable(input.months,miniFields,false,'Minijob-Abzüge pro Monat')}
    <div class="tax-actions"><button class="ko-btn ko-btn--secondary" id="tax-zeros" type="button">Leere Abzüge als 0 übernehmen</button></div>
    <h3>Weitere Abzüge und Vorauszahlungen</h3>
    <select id="tax-insurance" aria-label="Krankenversicherung" class="tax-insurance">${[['statutorySickpay','Gesetzlich versichert mit Krankengeld'],['statutoryNoSickpay','Gesetzlich ohne Krankengeld'],['privateBasic','Privat, nur Basisanteil']].map(([v,l])=>`<option value="${v}" ${input.insurance===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -78,10 +76,10 @@
  }
 
  function readInput(){const value=structuredClone(input);const amount=(s,nullable=false)=>s===''&&nullable?null:Math.round(Number(s)*100);
-  for(const m of value.months){m.state=section.querySelector(`[data-state][data-month="${m.month}"]`).value;for(const [k] of [...primaryFields,...socialFields,...miniFields])m[k]=amount(section.querySelector(`input[data-month="${m.month}"][data-field="${k}"]`).value,true);}
+  for(const m of value.months){m.state=section.querySelector(`[data-state][data-month="${m.month}"]`).value;for(const [k] of [...primaryFields,...socialFields,...miniFields]){const el=section.querySelector(`input[data-month="${m.month}"][data-field="${k}"]`);if(el)m[k]=amount(el.value,true);}}
   for(const [k] of annualFields)value[k]=amount(section.querySelector(`[data-annual="${k}"]`).value,k==='employerPension');
   for(const el of section.querySelectorAll('[data-count]'))value[el.dataset.count]=el.value===''?0:Math.round(Number(el.value));value.sharedMonthly=amount(section.querySelector('[data-shared="sharedMonthly"]').value||'0');
-  value.minijobTaxation=$('#tax-mini').value;value.insurance=$('#tax-insurance').value;value.church=$('#tax-church').checked;value.businessComplete=$('#tax-costs').checked;return value;}
+  value.insurance=$('#tax-insurance').value;value.church=$('#tax-church').checked;value.businessComplete=$('#tax-costs').checked;return value;}
 
  function changed(){dirty=true;$('#tax-state').textContent='Nicht gespeichert';clearTimeout(previewTimer);previewTimer=setTimeout(preview,350);}
 
