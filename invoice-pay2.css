@@ -1,0 +1,16 @@
+/* Zahlung erfassen im Designsystem 2 (invoice-pay2.js) */
+html[data-theme] dialog#paymentdialog.pr2-on{width:min(560px,96vw)}
+html[data-theme] .pr2-on>p{display:none}
+.pr2-top{display:flex;flex-direction:column;gap:var(--space-4);margin:var(--space-4) 0 var(--space-2);font-family:var(--font-sans)}
+.pr2-top:empty{display:none}
+.pr2-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3)}
+.pr2-who{margin:0;font-size:20px;line-height:28px;font-weight:600;color:var(--text)}
+.pr2-meta{font-size:14px}
+.pr2-sum{grid-template-columns:repeat(3,1fr)!important}
+.pr2-sum>:last-child{grid-column:auto!important}
+.pr2-hist>div{display:flex;flex-direction:column}
+.pr2-formtitle{margin:var(--space-2) 0 0;font-size:16px;line-height:24px;font-weight:600;border-top:1px solid var(--border);padding-top:var(--space-4)}
+html[data-theme] .pr2-on #paymentform>label{margin-top:var(--space-3)!important}
+.pr2-hint{margin:var(--space-3) 0 0;min-height:18px}
+.pr2-hint.pr2-warn{color:var(--warning)}
+@media (max-width:480px){.pr2-sum{grid-template-columns:1fr 1fr!important}.pr2-sum>:last-child{grid-column:1/-1!important}}

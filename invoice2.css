@@ -1,0 +1,72 @@
+/* Rechnungen im Designsystem 2 (invoice-list.js). Bausteine aus ko.css, hier nur Anordnung und Feinheiten. */
+html[data-theme] #il-root{gap:var(--space-6);font-family:var(--font-sans)}
+html[data-theme] #invoices>.panel{background:transparent;border:0;box-shadow:none;padding:0}
+html[data-theme] #invoices .paneltitle h2{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+.iv2-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-6)}
+.iv2-kpis .ko-kpi__value{overflow:hidden;text-overflow:ellipsis}
+.iv2-warn{color:var(--warning)}.iv2-neg{color:var(--negative)}.iv2-pos{color:var(--positive)}
+.iv2-progress{margin-top:var(--space-1)}
+.iv2-progress>span{background:var(--positive)!important}
+.iv2-todo{padding:var(--space-5)}
+.iv2-todo .ko-group-head{padding-top:0}
+.iv2-todo .ko-todo li{grid-template-columns:36px 1fr auto}
+.iv2-todoacts{display:flex;gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end}
+.iv2-wrap{overflow:visible}
+.iv2-wrap .ko-toolbar{gap:var(--space-3)}
+.iv2-spacer{flex:1}
+.iv2-search{height:36px;width:260px;max-width:100%}
+.iv2-search input{font-size:14px}
+.iv2-search input::-webkit-search-cancel-button{opacity:.6}
+.iv2-seg{flex-wrap:wrap}
+.iv2-seg .ko-count{height:18px;min-width:18px;font-size:11px;margin-left:2px;background:transparent}
+.iv2-seg button[aria-pressed="true"] .ko-count{background:var(--surface-raised);color:var(--text)}
+.iv2-table th:first-child,.iv2-table td:first-child{padding-left:var(--space-5)}
+.iv2-table th:last-child,.iv2-table td:last-child{padding-right:var(--space-4)}
+.iv2-table tbody tr:last-child td:first-child{border-bottom-left-radius:var(--radius-lg)}
+.iv2-nr{white-space:nowrap;color:var(--text-muted);font-size:13px}
+.iv2-badges{display:inline-flex;flex-wrap:wrap;gap:var(--space-1);align-items:center}
+.iv2-acts{text-align:right;white-space:nowrap;width:1%}
+.iv2-acts .ko-btn+.iv2-morewrap{margin-left:var(--space-1)}
+.iv2-morewrap{position:relative;display:inline-block;vertical-align:middle}
+.iv2-more{width:32px!important;height:32px;color:var(--text-muted)}
+.iv2-more svg{width:18px;height:18px}
+.iv2-more[aria-expanded="true"]{background:var(--surface-raised);color:var(--text)}
+html[data-theme] .iv2-menu{position:absolute;right:0;top:calc(100% + 6px);left:auto;z-index:30;min-width:250px;display:flex;flex-direction:column;padding:var(--space-1);background:var(--surface-overlay);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);text-align:left;animation:ko-rise var(--duration-base) var(--ease-out) both}
+html[data-theme] .iv2-menu button{font:400 14px/20px var(--font-sans);color:var(--text);background:transparent;border:0;border-radius:var(--radius-sm);padding:9px var(--space-3);cursor:pointer;text-align:left}
+html[data-theme] .iv2-menu button:hover,html[data-theme] .iv2-menu button:focus-visible{background:var(--surface-raised);outline:none}
+html[data-theme] .iv2-menu button.il-danger{color:var(--negative)}
+html[data-theme] .iv2-menu button:not(.il-danger)+button.il-danger{border-top:1px solid var(--border);margin-top:var(--space-1);border-top-left-radius:0;border-top-right-radius:0}
+.iv2-wrap .ko-empty{border-top:0}
+.iv2-ic-bad{background:var(--negative-soft)!important;color:var(--negative)!important}
+.iv2-ic-warn{background:var(--warning-soft)!important;color:var(--warning)!important}
+.iv2-list li{grid-template-columns:40px minmax(0,1fr) auto;align-items:start}
+.iv2-list li>.ko-list__icon{margin-top:2px}
+.iv2-mid{min-width:0}
+.iv2-mid .ko-table__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iv2-lamt{font-weight:500;font-size:15px;white-space:nowrap}
+.iv2-lacts{grid-column:1/-1;display:flex;gap:var(--space-2)}
+.iv2-lacts>.ko-btn{flex:1}
+.iv2-lacts .iv2-more{width:44px!important;height:44px}
+.iv2-lacts:empty{display:none}
+@media (max-width:1100px){.iv2-kpis{gap:var(--space-4)}}
+@media (max-width:860px){.iv2-kpis{grid-template-columns:1fr 1fr}.iv2-kpis>.ko-kpi:last-child{grid-column:1/-1}.iv2-todo .ko-todo li{grid-template-columns:36px 1fr}.iv2-todoacts{grid-column:2;justify-content:flex-start}}
+@media (max-width:640px){
+  html[data-theme] #il-root{gap:var(--space-4)}
+  .iv2-kpis{gap:var(--space-3)}
+  .iv2-kpis .ko-kpi{padding:var(--space-4)}
+  .iv2-kpis .ko-kpi__value{font-size:20px;line-height:26px}
+  .iv2-todo{padding:var(--space-4)}
+  .iv2-todoacts{grid-column:1/-1}
+  .iv2-todoacts .ko-btn{flex:1}
+  .iv2-wrap .ko-toolbar{padding:var(--space-3)}
+  .iv2-search{width:100%;order:-1;height:44px}
+  .iv2-spacer{display:none}
+  .iv2-seg{width:100%}
+  .iv2-seg button{flex:1 1 auto;padding:0 var(--space-2)}
+  html[data-theme] .iv2-menu{right:0;min-width:min(280px,80vw)}
+}
+@media (prefers-reduced-motion:reduce){#il-root *{animation:none!important;transition:none!important}}
+html[data-theme] .il-on #invoices .paneltitle h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html[data-theme] .il-on #invoices .paneltitle{margin:0;min-height:0}
+html[data-theme] .iv2-search input,html[data-theme] .iv2-search input:focus{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;height:auto;min-height:0;outline:none;border-radius:0}
+.iv2-table tr:has(.iv2-menu),.iv2-list li:has(.iv2-menu){position:relative;z-index:5}

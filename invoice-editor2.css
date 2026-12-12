@@ -1,0 +1,54 @@
+/* Rechnungs-Editor im Designsystem 2 (invoice-editor.js). Ordnet die vorhandenen Felder nur neu an und färbt sie mit den Tokens. */
+html[data-theme] dialog#invoicedialog.ie-on{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-xl);font-family:var(--font-sans);color:var(--text)}
+html[data-theme] .ie-on .dialoghead h2{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+html[data-theme] .ie-on .ie-stepper{margin:0 0 var(--space-5)}
+html[data-theme] .ie-on .ie-layout{grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:var(--space-6)}
+html[data-theme] .ie-on .ie-main.ko-card{padding:var(--space-6);gap:0}
+html[data-theme] .ie-on .ie-section{padding:var(--space-5) 0}
+html[data-theme] .ie-on .ie-section:first-child{padding-top:0}
+html[data-theme] .ie-on .ie-section+.ie-section{border-top:1px solid var(--border);padding-top:var(--space-5)}
+html[data-theme] .ie-on .ie-section h3{font-size:16px;line-height:24px;font-weight:600;color:var(--text);margin:0 0 var(--space-3);letter-spacing:0}
+html[data-theme] .ie-on .ie-fields{gap:var(--space-4)}
+html[data-theme] .ie-on label{font-size:13px;font-weight:500;color:var(--text-muted)}
+html[data-theme] .ie-on input:not([type=checkbox]):not([type=radio]),html[data-theme] .ie-on select,html[data-theme] .ie-on textarea{background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:var(--radius-md);color:var(--text);font:400 15px/22px var(--font-sans);transition:border-color var(--duration-fast),box-shadow var(--duration-base)}
+html[data-theme] .ie-on input:focus,html[data-theme] .ie-on select:focus,html[data-theme] .ie-on textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:none}
+html[data-theme] .ie-on .ie-segment.ko-segment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-md);padding:3px}
+html[data-theme] .ie-on .ie-segment.ko-segment button{height:36px;min-height:0;padding:0 var(--space-3);border-radius:7px;font:500 14px var(--font-sans);color:var(--text-muted);background:transparent;box-shadow:none}
+html[data-theme] .ie-on .ie-segment.ko-segment button[aria-checked="true"]{background:var(--surface-overlay);color:var(--text);box-shadow:var(--shadow-sm)}
+html[data-theme] .ie-on .ie-chips{gap:var(--space-2)}
+html[data-theme] .ie-on .ie-chips>span{font-size:13px;font-weight:500;color:var(--text-muted);margin-right:var(--space-1)}
+html[data-theme] .ie-on .ie-chips .ko-tag{height:32px;min-height:0;padding:0 var(--space-3);font-size:13px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:transparent;color:var(--text-muted)}
+html[data-theme] .ie-on .ie-chips .ko-tag:hover{color:var(--text);border-color:var(--text-subtle)}
+html[data-theme] .ie-on .ie-chips .ko-tag[aria-pressed="true"]{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+html[data-theme] .ie-on .ie-brand-select{display:none!important}
+html[data-theme] .ie-on .ie-brandchips+p,html[data-theme] .ie-on .ie-fields>p{font-size:12px!important;line-height:18px;color:var(--text-subtle)}
+html[data-theme] .ie-on #invoicetotal{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+html[data-theme] .ie-on .ie-preview{position:sticky;top:0}
+html[data-theme] .ie-on .ie-previewhead span{font-size:16px;font-weight:600;color:var(--text)}
+html[data-theme] .ie-on .ie-previewhead small{color:var(--text-subtle);font-size:12px}
+html[data-theme] .ie-on .ie-paper{position:relative;background:#fff;border:0;border-radius:var(--radius-md);box-shadow:0 12px 32px -12px rgba(0,0,0,.5);overflow:hidden}
+html[data-theme] .ie-on .ie-paperempty{display:none}
+html[data-theme] .ie-on .ie-paper.is-empty{background:var(--surface);border:1px dashed var(--border-strong);box-shadow:none}
+html[data-theme] .ie-on .ie-paper.is-empty iframe{visibility:hidden}
+html[data-theme] .ie-on .ie-paper.is-empty .ie-paperempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);padding:var(--space-8);text-align:center;color:var(--text-muted);font-size:14px;line-height:20px}
+html[data-theme] .ie-on .ie-paperempty svg{width:48px;height:48px;padding:12px;border-radius:var(--radius-full);background:var(--primary-soft);color:var(--primary)}
+html[data-theme] .ie-on .ie-more summary{font-size:14px;font-weight:500;color:var(--text-muted);cursor:pointer;padding:var(--space-4) 0 0;border-top:1px solid var(--border)}
+html[data-theme] .ie-on .ie-results button{background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-md)}
+html[data-theme] .ie-on .ie-results button:hover,html[data-theme] .ie-on .ie-results button:focus-visible{border-color:var(--primary);background:var(--primary-soft)}
+html[data-theme] .ie-on .ie-results strong{color:var(--text)}
+html[data-theme] .ie-on .ie-results small,html[data-theme] .ie-on .ie-results p{color:var(--text-subtle)}
+@media (max-width:860px){html[data-theme] .ie-on .ie-layout{grid-template-columns:1fr}html[data-theme] .ie-on .ie-preview{position:static}}
+@media (max-width:640px){html[data-theme] .ie-on .ie-main.ko-card{padding:var(--space-4)}html[data-theme] .ie-on .ie-stepper li{font-size:12px}html[data-theme] .ie-on .ie-stepper li+li::before{width:12px}}
+html[data-theme] .ie-on .ie-chips[hidden]{display:none!important}
+html[data-theme] .ie-on .ie-stepper{margin:var(--space-4) 0 var(--space-5)}
+html[data-theme] .ie-on .ie-stepper .dot{background:transparent;border:2px solid var(--border-strong);color:var(--text-subtle);width:22px;height:22px;border-radius:var(--radius-full);display:grid;place-items:center;font-size:11px;box-shadow:none}
+html[data-theme] .ie-on .ie-stepper .current .dot{border-color:var(--primary);color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+html[data-theme] .ie-on .ie-preview:has(.is-empty) .ie-previewhead small{visibility:hidden}
+@media (max-width:640px){
+  html[data-theme] .ie-on .ie-stepper{flex-wrap:nowrap;gap:var(--space-1)}
+  html[data-theme] .ie-on .ie-stepper li:not(.current){font-size:0;gap:0}
+  html[data-theme] .ie-on .ie-stepper li:not(.current) .dot{font-size:11px}
+  html[data-theme] .ie-on .ie-segment.ko-segment button{padding:0 var(--space-1);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:420px){html[data-theme] .ie-on .ie-segment.ko-segment button{font-size:12px;padding:0 2px;letter-spacing:-.01em}}
+@media (max-width:420px){html[data-theme] .ie-on .ie-segment.ko-segment{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr)}}
