@@ -1,0 +1,34 @@
+/* Steuer im Designsystem 2: TaxPlanner-Ergebnis, Deckung als Meter, Hinweis-Kasten, Rechnung als Ledger. */
+html[data-theme] #taxes .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: none; }
+html[data-theme] #taxes .tax2-hero { padding: var(--space-6, 24px); display: flex; flex-direction: column; gap: var(--space-5); animation: ko-rise var(--duration-slow) var(--ease-out) both; }
+.tax2-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
+.tax2-amount { margin: 4px 0 6px; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.tax2-amount.is-refund { color: var(--positive); }
+.tax2-cause { margin: 0; color: var(--text-muted); font-size: 15px; }
+.tax2-small { font-size: 13px; }
+#taxes .ko-tax__cover strong { display: block; }
+.tax2-reserve { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--planned) 35%, transparent); }
+.tax2-meterhead { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 14px; }
+.tax2-fill--planned { background: var(--planned); }
+.tax2-meta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.tax2-meta > div { display: flex; flex-direction: column; gap: 2px; }
+.tax2-meta b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#taxes .ko-callout { margin: 0; font-size: 14px; line-height: 20px; }
+#taxes .tax-segment { align-self: flex-start; flex-wrap: wrap; }
+.tax2-ledger .is-minus .num { color: var(--text-muted); }
+.tax2-ledger .is-sum { font-weight: 600; }
+.tax2-ledger li.is-total { font-size: 17px; }
+.tax2-ledger li i { background: transparent; }
+html[data-theme] #taxes .tax2-ledger li.total { background: none; }
+html[data-theme] #taxes .panel h2 { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; }
+html[data-theme] #taxes .tax2-hero h2.tax2-amount { font-size: 32px; line-height: 38px; }
+html[data-theme] #taxes input, html[data-theme] #taxes select { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+html[data-theme] #taxes input:focus, html[data-theme] #taxes select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+html[data-theme] #taxes small, html[data-theme] #taxes .tax-note, html[data-theme] #taxes .tax-disclaimer { color: var(--text-subtle); }
+html[data-theme] #taxes details.tax-more > summary { color: var(--text-muted); font-weight: 500; }
+@media (max-width: 640px) {
+  html[data-theme] #taxes .tax2-hero { padding: var(--space-4); }
+  .tax2-amount, html[data-theme] #taxes .tax2-hero h2.tax2-amount { font-size: 26px; line-height: 32px; }
+  .tax2-meta { grid-template-columns: 1fr 1fr; }
+  .tax2-meterhead { flex-direction: column; gap: 2px; }
+}
