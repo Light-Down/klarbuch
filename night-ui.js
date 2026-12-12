@@ -33,20 +33,20 @@
   // und löst beim Antippen den vorhandenen Menüpunkt aus.
   const bar = document.querySelector('.navmobile');
   if (bar) {
-    const fixed = ['overview', 'invoices', 'entries', 'receipts'];
+    const fixed = ['overview', 'bank', 'receipts', 'invoices']; // wie im Designsystem (Navigation)
     const more = document.createElement('button');
     more.type = 'button'; more.className = 'kb-more'; more.setAttribute('aria-haspopup', 'dialog'); more.setAttribute('aria-expanded', 'false');
     more.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span>';
     const sheet = document.createElement('dialog');
     sheet.className = 'kb-sheet'; sheet.setAttribute('aria-label', 'Weitere Bereiche'); sheet.tabIndex = -1;
     document.body.append(more, sheet);
-    const rest = () => [...bar.querySelectorAll(':scope > button[data-page]')].filter(b => !fixed.includes(b.dataset.page) && !b.classList.contains('ws-tucked'));
+    const rest = () => [...bar.querySelectorAll(':scope > button[data-page]')].filter(b => !fixed.includes(b.dataset.page));
     const label = b => b.getAttribute('aria-label') || b.title || b.textContent.trim();
     const mark = () => more.classList.toggle('kb-current', rest().some(b => b.classList.contains('active')));
     more.addEventListener('click', () => {
       const items = rest();
-      sheet.innerHTML = '<div class="kb-grip" aria-hidden="true"></div><ul>' + items.map((b, i) => `<li><button type="button" data-i="${i}"${b.classList.contains('active') ? ' aria-current="page"' : ''}>${b.querySelector('svg')?.outerHTML || ''}<span></span></button></li>`).join('') + '</ul>';
-      sheet.querySelectorAll('button[data-i]').forEach(btn => { const src = items[Number(btn.dataset.i)]; btn.querySelector('span').textContent = label(src); btn.addEventListener('click', () => { sheet.close(); src.click(); }); });
+      sheet.innerHTML = '<div class="kb-grip ko-sheet__grab" aria-hidden="true"></div><ul class="ko-sheet__list">' + items.map((b, i) => `<li><button type="button" data-i="${i}"${b.classList.contains('active') ? ' aria-current="page"' : ''}>${b.querySelector('svg')?.outerHTML || ''}<span></span><em class="ko-nav-item__count" hidden></em></button></li>`).join('') + '</ul>';
+      sheet.querySelectorAll('button[data-i]').forEach(btn => { const src = items[Number(btn.dataset.i)]; btn.querySelector('span').textContent = label(src); const n = src.querySelector('.ws-badge:not(.hide)')?.textContent.trim(); if (n) { const c = btn.querySelector('em'); c.textContent = n; c.hidden = false; } btn.addEventListener('click', () => { sheet.close(); src.click(); }); });
       sheet.showModal(); sheet.focus(); more.setAttribute('aria-expanded', 'true');
     });
     sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
