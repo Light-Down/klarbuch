@@ -52,9 +52,9 @@
     let seq = 0;
     const render = (d, withAi) => {
       const items = d.items || [];
-      box.innerHTML = `<div class="paneltitle"><h2>Monats-Check</h2><div class="actions"><button class="btn" type="button" data-assist-ai>${withAi ? 'Erneut mit Claude prüfen' : 'Kategorien mit Claude prüfen'}</button></div></div>
-        ${items.length ? `<ul class="assist-list">${items.map(it => `<li class="assist-${it.severity}"><span class="chip">${label[it.severity]}</span><div><strong>${esc(it.title)}</strong>${it.detail ? `<small>${esc(it.detail)}</small>` : ''}${it.entryIds?.length && it.entryIds.length <= 2 ? `<span class="assist-edit">${it.entryIds.map((id, i) => `<button class="btn small" type="button" data-edit="${esc(id)}">${it.entryIds.length > 1 ? 'Buchung ' + (i + 1) : 'Bearbeiten'}</button>`).join('')}</span>` : ''}</div></li>`).join('')}</ul>`
-          : `<p>${d.entries ? 'Alles in Ordnung: Belege vollständig, keine Doppelbuchungen, keine fehlenden Abos.' : 'In diesem Monat gibt es noch keine Buchungen.'}</p>`}
+      box.innerHTML = `<div class="paneltitle"><h2>Monats-Check <span class="ko-badge ko-badge--ai">Claude</span></h2><div class="actions"><button class="ko-btn ko-btn--secondary ko-btn--sm" type="button" data-assist-ai>${withAi ? 'Erneut mit Claude prüfen' : 'Kategorien mit Claude prüfen'}</button></div></div>
+        ${items.length ? `<ul class="assist-list">${items.map(it => `<li class="assist-${it.severity}"><span class="ko-badge ko-badge--${it.severity === 'hoch' ? 'overdue' : it.severity === 'mittel' ? 'open' : 'draft'}">${label[it.severity]}</span><div><strong>${esc(it.title)}</strong>${it.detail ? `<small>${esc(it.detail)}</small>` : ''}${it.entryIds?.length && it.entryIds.length <= 2 ? `<span class="assist-edit">${it.entryIds.map((id, i) => `<button class="ko-btn ko-btn--ghost ko-btn--sm" type="button" data-edit="${esc(id)}">${it.entryIds.length > 1 ? 'Buchung ' + (i + 1) : 'Bearbeiten'}</button>`).join('')}</span>` : ''}</div></li>`).join('')}</ul>`
+          : `<p class="assist-ok"><span class="ko-badge ko-badge--done">Geprüft</span> ${d.entries ? 'Alles in Ordnung: Belege vollständig, keine Doppelbuchungen, keine fehlenden Abos.' : 'In diesem Monat gibt es noch keine Buchungen.'}</p>`}
         ${d.ai?.status === 'ok' && !d.ai.count ? '<p class="assist-sub">Claude hat bei den Kategorien nichts Auffälliges gefunden.</p>' : ''}
         ${d.ai?.text ? `<p class="assist-sub">${esc(d.ai.text)}</p>` : ''}`;
     };

@@ -1,0 +1,71 @@
+/* Jahresübersicht, Monatsbericht, Anlagen, Historie im Designsystem 2 (YearOverview, MonthCheck, AssetList, ChangeHistory). */
+html[data-theme] #report .panel, html[data-theme] #month .panel, html[data-theme] #assets .panel, html[data-theme] #history .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: none; }
+html[data-theme] :is(#report, #month, #assets, #history) .paneltitle h2 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+html[data-theme] :is(#report, #month, #assets, #history) .info { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-muted); font-size: 13px; line-height: 20px; }
+
+/* Jahresübersicht */
+.rp2-year { display: flex; flex-direction: column; gap: var(--space-5); margin: var(--space-4) 0 var(--space-6, 24px); }
+.rp2-head { display: flex; gap: var(--space-2); }
+.rp2-chart { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.rp2-chart .ko-chart__legend { flex-wrap: wrap; }
+.rp2-chart .ko-bars { height: 180px; }
+.rp2-cats li > span:nth-child(2) { display: flex; flex-direction: column; gap: 6px; }
+.rp2-cats li i { display: none; }
+.rp2-cats li { grid-template-columns: 1fr auto !important; }
+.rp2-bar { max-width: 420px; }
+.rp2-bar > span { background: var(--primary); transform-origin: left; animation: ko-grow var(--duration-chart) var(--ease-out) both; }
+html[data-theme] #report .rp2-cats li.total { background: none; }
+#report details.rp2-all { margin-top: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); }
+#report details.rp2-all > summary { font-size: 15px; font-weight: 500; color: var(--text); }
+#report details.rp2-all #reporttable { margin: 0 !important; padding: 0 var(--space-4) var(--space-4); }
+html[data-theme] :is(#report, #month) .reportgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); }
+html[data-theme] :is(#report, #month) .reportgrid .total { background: var(--surface-raised); border: 0; border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-size: 13px; color: var(--text-muted); box-shadow: none; }
+html[data-theme] :is(#report, #month) .reportgrid .total strong { display: block; margin-top: 2px; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+html[data-theme] :is(#report, #month) .reportgrid .total:last-child strong { color: var(--primary); }
+
+/* Monatsbericht + Monats-Check */
+html[data-theme] #month .monthpick input { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+html[data-theme] #month .assist-month { background: var(--surface); border: 1px solid color-mix(in srgb, var(--ai) 45%, var(--border)); box-shadow: var(--glow-accent); border-radius: var(--radius-lg); padding: var(--space-5); }
+html[data-theme] #month .assist-month h2 { display: flex; gap: var(--space-2); align-items: center; }
+html[data-theme] #month .assist-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; }
+html[data-theme] #month .assist-list li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border: 0; border-bottom: 1px solid var(--border); background: none; border-radius: 0; }
+html[data-theme] #month .assist-list li:last-child { border-bottom: 0; }
+html[data-theme] #month .assist-list strong { font-weight: 600; font-size: 15px; color: var(--text); }
+html[data-theme] #month .assist-list small { display: block; color: var(--text-subtle); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+html[data-theme] #month .assist-edit { display: flex; gap: 6px; margin-top: var(--space-2); }
+.assist-ok { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+html[data-theme] #month #monthnoteform input, html[data-theme] #month #monthnoteform textarea { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+
+/* Anlagen */
+.as2-list { display: flex; flex-direction: column; }
+.as2-row { grid-template-columns: 40px 1fr auto; animation: ko-rise var(--duration-slow) var(--ease-out) both; }
+.as2-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.as2-acts { display: flex; gap: 6px; margin-top: 4px; }
+.as2-cost { font-weight: 600; font-size: 15px; }
+.as2-total { display: flex; justify-content: space-between; padding-top: var(--space-3); border-top: 1px solid var(--border-strong); font-weight: 600; font-size: 14px; }
+
+/* Historie */
+#history #auditlist { display: flex; flex-direction: column; }
+#history .hi2-day { margin-top: var(--space-4); }
+#history .hi2-day:first-child { margin-top: 0; }
+#history .hi2-day h3 { font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: none; }
+html[data-theme] #history details.hi2-item { border: 0; border-left: 2px solid var(--border); margin-left: 5px; padding: 0 0 0 var(--space-4); position: relative; background: none; }
+#history details.hi2-item::before { content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--border-strong); box-shadow: 0 0 0 3px var(--surface); }
+#history details.hi2-neg::before { background: var(--negative); }
+#history details.hi2-warn::before { background: var(--warning); }
+#history details.hi2-pri::before { background: var(--primary); }
+html[data-theme] #history details.hi2-item > summary { list-style: none; cursor: pointer; padding: var(--space-2) var(--space-2); border-radius: var(--radius-md); font-size: 14px; color: var(--text); }
+#history details.hi2-item > summary::-webkit-details-marker { display: none; }
+html[data-theme] #history details.hi2-item > summary:hover { background: var(--surface-raised); }
+#history .hi2-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--text-subtle); }
+#history .hi2-why { color: var(--text-muted); font-style: italic; }
+#history details.hi2-item[open] .auditdetail { padding: var(--space-2) var(--space-3) var(--space-3); margin: 0 0 var(--space-2) var(--space-2); background: var(--surface-raised); border-radius: var(--radius-md); font-size: 13px; }
+#history .auditdetail h4 { margin: var(--space-2) 0 4px; font-size: 12px; color: var(--text-subtle); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .rp2-chart { padding: var(--space-3); }
+  .rp2-chart .ko-bars { gap: 3px; height: 140px; }
+  .as2-row { grid-template-columns: 40px 1fr; }
+  .as2-cost { grid-column: 2; }
+}
+html[data-theme] #report #totals[hidden]{display:none!important}
