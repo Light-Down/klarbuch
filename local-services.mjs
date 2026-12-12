@@ -302,7 +302,9 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     const stageResult=await stage.route(request);if(stageResult)return stageResult;
     if(m==='GET'&&p==='/live-copy.js')return new Response(fs.readFileSync(path.join(root,'live-copy.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});
     const liveCopyResult=await liveCopy.route(request);if(liveCopyResult)return liveCopyResult;
-    if(m==='GET'&&['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css'].includes(p))return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});
+    // Designsystem 2: Logo, Schriften (Geist) und App-Symbole aus brand/. Nur Dateien, die dort wirklich liegen.
+    if(m==='GET'&&/^\/brand\/(?:(?:logo|fonts)\/)?[\w.@-]+$/.test(p)){const file=path.join(root,p.slice(1)),type={svg:'image/svg+xml',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'}[p.split('.').pop()];if(type&&fs.existsSync(file))return new Response(fs.readFileSync(file),{headers:{'Content-Type':type,'Cache-Control':'public, max-age=86400'}});}
+    if(m==='GET'&&['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css'].includes(p))return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});
     const financeResult=await finance.route(request);if(financeResult)return financeResult;
 
     if(p==='/stripe-sandbox.js'&&m==='GET'){return new Response(fs.readFileSync(path.join(root,'stripe-sandbox.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});}

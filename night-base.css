@@ -269,6 +269,25 @@ html[data-theme=dark] #receipt-ai .rai-fields label,html[data-theme=dark] #recei
 html[data-theme=dark] #receipt-ai .rai-pct{color:var(--ink,#e9e6ef)}
 html[data-theme=dark] #receipt-ai .rai-file{color:var(--ink,#e9e6ef)}
 html[data-theme=dark] #receipt-ai .rai-meta a,html[data-theme=dark] #receipt-ai .rai-settings a{color:var(--ink,#e9e6ef)}
+html[data-theme=dark] #receipt-ai .rai-drop strong{color:var(--accent-ink,#b1b7fe)}
+html[data-theme=dark] #receipt-ai .rk-row{border:1px solid var(--line,#312e38);background:var(--raised,#1a171e)}
+html[data-theme=dark] #receipt-ai .rk-row.is-open{border-color:var(--line-strong,#3a3741)}
+html[data-theme=dark] #receipt-ai .rk-sum:hover{background:var(--hover,#131017)}
+html[data-theme=dark] #receipt-ai .rk-who span{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-date{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-chip{background:var(--chip-ground,#18161d)}
+html[data-theme=dark] #receipt-ai .rk-chip.is-warn{background:#121017;color:#fda856}
+html[data-theme=dark] #receipt-ai .rk-chip.is-ok{background:#1b1920;color:#b1b7fe}
+html[data-theme=dark] #receipt-ai .rk-chip.is-off{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-amt small{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-chev{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-body{border-top:1px solid var(--line,#312e38)}
+html[data-theme=dark] #receipt-ai .rk-form label{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-form :is(input,select){color:var(--ink,#e9e6ef)}
+html[data-theme=dark] #receipt-ai .rk-f-share{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rk-src{color:var(--muted,#aeacb4)}
+html[data-theme=dark] #receipt-ai .rai-missing{color:#fda856}
+html[data-theme=dark] #receipt-ai .linkish{color:var(--accent-ink,#b1b7fe)}
 html[data-theme=dark] #receipts .rp-tabs{border-bottom:1px solid var(--line,#312e38)}
 html[data-theme=dark] #receipts .rp-tab{color:var(--muted,#aeacb4)}
 html[data-theme=dark] #receipts .rp-tab:hover{color:var(--ink,#e9e6ef);background:var(--hover,#211e25)}
@@ -296,10 +315,27 @@ html[data-theme=dark] #receipts .rp-file{color:var(--muted,#aeacb4)}
 html[data-theme=dark] #bank .bank-muted{color:var(--muted,#aeacb4)}
 html[data-theme=dark] #bank .bank-warn{color:#fda856}
 html[data-theme=dark] #bank .bank-steps li.is-done>strong::after{color:var(--green,#beb4f3)}
-html[data-theme=dark] #bank .bank-item{border-bottom:1px solid var(--line,#312e38)}
-html[data-theme=dark] #bank .bank-date{color:var(--muted,#aeacb4)}
-html[data-theme=dark] #bank .is-in .bank-amount{color:var(--green,#beb4f3)}
-html[data-theme=dark] #bank .bank-text{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-bank span{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-menu>div{border:1px solid var(--line,#312e38);background:var(--paper,#1a171e);box-shadow:0 14px 36px #00000165}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-group+.bk-group{border-top:1px solid var(--line,#312e38)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-count{background:var(--chip-ground,#18161d);color:var(--chip-ink,#cbc8d1)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-card{border:1px solid var(--line,#312e38);background:var(--raised,#1a171e)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-avatar{background:#1f1d24;color:#fca298}
+html[data-theme=dark] :is(#bank,#receipt-ai) .is-in .bk-avatar{background:#18161d;color:#bfb1fe}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-who span{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .is-in .bk-amt,html[data-theme=dark] :is(#bank,#receipt-ai) .bk-amt.is-in{color:#bfb1fe}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan{background:var(--chip-ground,#120f16)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan.tone-in{color:#bfb1fe}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan.tone-off{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan.tone-warn{color:#fda856}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-plan em{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-note{border-left:3px solid #be711d;background:#121017}
+html[data-theme=dark] :is(#bank,#receipt-ai) .btn.ghost{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-edit{border:1px solid var(--line,#312e38)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-seg button{border:1px solid var(--line,#312e38)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-seg button[aria-checked=true]{background:#1b1920;border-color:#8369f9;color:#b1b7fe}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-raw summary{color:var(--muted,#aeacb4)}
+html[data-theme=dark] :is(#bank,#receipt-ai) .bk-raw dt{color:var(--muted,#aeacb4)}
 html[data-theme=dark] .ki-badge{background:#df2326;color:#f6f3fc}
 html[data-theme=dark] #ki .ki-muted{color:var(--muted,#aeacb4)}
 html[data-theme=dark] #ki .ki-warn{color:#fda856}
@@ -310,6 +346,7 @@ html[data-theme=dark] #ki .ki-meta{color:var(--muted,#aeacb4)}
 html[data-theme=dark] .ki-ask-q{background:#7e66ca1a}
 html[data-theme=dark] .ki-ask-a.is-error{color:#fca298}
 html[data-theme=dark] .ki-decide{border:1px solid #65616c1a}
+html[data-theme=dark] .ki-usage-table th,html[data-theme=dark] .ki-usage-table td{border-bottom:1px solid var(--line, #514d5833)}
 /* ai-assist.css */
 html[data-theme=dark] .assist-hint{color:#beb4f3}
 html[data-theme=dark] .assist-list li{border:1px solid #2e2b35;background:#1a171e}
