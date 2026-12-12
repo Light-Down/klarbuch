@@ -3,9 +3,11 @@
 //
 //   node scripts/ki-vergleich.mjs sammeln <auswahl.json>   – holt die Mails zur Auswahl (Message-IDs oder Gmail-Suchen)
 //                                                            nur lesend aus Gmail und legt die Stichprobe in Testumgebung 2 ab
-//   node scripts/ki-vergleich.mjs lauf                      – fragt Jev und Haiku, schreibt ergebnis.json und bericht.md
+//   node scripts/ki-vergleich.mjs lauf                      – vergleicht und schreibt ergebnis.json und bericht.md:
+//        Jev vorher (wie live: nur die Mail), Jev nachher (Marks Regeln, Beispiele, PDF-Text), Regel ohne KI, Haiku
 //
-// auswahl.json: [{ "soll": "geschaeftlich"|"privat"|"kein-beleg", "messageId": "<…>" } | { "soll": …, "suche": "gmail-suche" }]
+// auswahl.json: [{ "soll": "geschaeftlich"|"privat"|"anteilig"|"kein-beleg", "messageId": "<…>" } | { "soll": …, "suche": "gmail-suche", "nimm": 0 }]
+// KV_APP: Ordner mit dem zu testenden Klarbuch-Code (Standard: der Live-Code). Haiku läuft immer mit dem Live-Code.
 // Schlüssel (Gmail-App-Passwort, Anthropic, OpenRouter) werden nur aus dem Zugangsspeicher der Buchhaltung gelesen
 // und nie ausgegeben. Die Zähler der Live-Vorstufe und der Live-Verbrauch bleiben unberührt (der Verbrauch wird nur hier gezählt).
 import fs from 'node:fs';
@@ -17,7 +19,8 @@ const APP = process.env.KLARBUCH_APP || path.join(HOME, '.local/share/klarbuch/a
 const LIVE = process.env.KLARBUCH_LIVE_DATA || path.join(HOME, '.local/share/klarbuch/daten/main');
 const TEST2 = process.env.KLARBUCH_TEST2_DATA || path.join(HOME, '.local/share/klarbuch/daten/test2');
 const OUT = path.join(TEST2, 'ki-vergleich');
-const imp = f => import(path.join(APP, f));
+const NEW = process.env.KV_APP || APP;
+const imp = f => import(path.join(APP, f)), impNew = f => import(path.join(NEW, f));
 
 const { secretVault } = await imp('local-secrets.mjs');
 const vault = scope => secretVault(LIVE, scope);
@@ -57,13 +60,17 @@ function payloadOf(mail) {
   return { von: clip(mail.from, 160), betreff: clip(mail.subject, 200), text: body.replace(/\s+/g, ' ').trim().slice(0, 2500) };
 }
 
+function liveDb() {
+  const id = JSON.parse(fs.readFileSync(path.join(LIVE, 'current.json'), 'utf8')).id;
+  return path.join(LIVE, 'states', id, 'klarbuch.sqlite');
+}
+async function sqlRo(sql) { const { execFileSync } = await import('node:child_process'); return JSON.parse(execFileSync('sqlite3', ['-json', 'file:' + liveDb() + '?mode=ro', sql], { encoding: 'utf8', maxBuffer: 64 << 20 }) || '[]'); }
+
 async function sammeln(auswahlFile) {
   const { parseMail } = await imp('local-mail-receipts.mjs');
+  const { pdfText, pdfPart } = await impNew('local-mail-rules.mjs');
   // Gmail-Adresse nur lesend aus der Live-Datenbank (sqlite3 im Nur-Lese-Modus, keine Migrationen, kein Schreiben)
-  const { execFileSync } = await import('node:child_process');
-  const id = JSON.parse(fs.readFileSync(path.join(LIVE, 'current.json'), 'utf8')).id;
-  const db = path.join(LIVE, 'states', id, 'klarbuch.sqlite');
-  const user = JSON.parse(execFileSync('sqlite3', ['file:' + db + '?mode=ro', "SELECT value FROM settings WHERE key='mail-receipts/config'"], { encoding: 'utf8' }) || '{}').user;
+  const user = JSON.parse((await sqlRo("SELECT value FROM settings WHERE key='mail-receipts/config'"))[0]?.value || '{}').user;
   const pass = (await vault('mail-receipts').get('app-password'))?.replace(/\s+/g, '');
   if (!user || !pass) throw Error('Gmail-Zugang nicht gefunden.');
   const auswahl = JSON.parse(fs.readFileSync(auswahlFile, 'utf8'));
@@ -73,12 +80,13 @@ async function sammeln(auswahlFile) {
   for (const a of auswahl) {
     const raw = a.messageId ? 'rfc822msgid:' + a.messageId.replace(/^<|>$/g, '') : a.suche;
     const uids = await c.search(raw);
-    const uid = uids.at(-1);
+    const uid = uids.at(-1 - (a.nimm || 0));
     if (!uid) { console.log('nicht gefunden:', a.messageId || a.suche); continue; }
     const mail = parseMail(await c.fetch(uid));
     if (faelle.some(f => f.messageId === mail.messageId)) { console.log('doppelt:', mail.subject); continue; }
-    faelle.push({ nr: faelle.length + 1, soll: a.soll, messageId: mail.messageId, datum: mail.date, payload: payloadOf(mail) });
-    console.log(String(faelle.length).padStart(2), a.soll.padEnd(13), clip(mail.from, 40).padEnd(40), clip(mail.subject, 60));
+    const pdf = pdfPart(mail), anhang = pdf ? await pdfText(pdf.data) : '';
+    faelle.push({ nr: faelle.length + 1, soll: a.soll, messageId: mail.messageId, datum: mail.date, payload: payloadOf(mail), anhang });
+    console.log(String(faelle.length).padStart(2), a.soll.padEnd(13), clip(mail.from, 40).padEnd(40), clip(mail.subject, 60), anhang ? '[PDF ' + anhang.length + ']' : '');
   }
   await c.close();
   fs.mkdirSync(OUT, { recursive: true, mode: 0o700 });
@@ -87,94 +95,100 @@ async function sammeln(auswahlFile) {
 }
 
 async function lauf() {
-  const { OPENROUTER_DECISIONS, JEV_MODEL, CRITERIA } = await imp('local-ai-stage.mjs');
+  const { OPENROUTER_DECISIONS, JEV_MODEL, decisionBody, readAnswers, ownerRules } = await impNew('local-ai-stage.mjs');
+  const { deriveRules, ruleFor, examplesFrom, ARTS } = await impNew('local-mail-rules.mjs');
   const { createAssist, anthropicJson } = await imp('local-ai-assist.mjs');
   const { costOf } = await imp('local-ai-usage.mjs');
-  const { owner } = await imp('local-owner.mjs');
   const { createStore } = await imp('local-storage.mjs');
   const faelle = JSON.parse(fs.readFileSync(path.join(OUT, 'stichprobe.json'), 'utf8'));
   const orKey = await vault('vorstufe').get('api-key'), antKey = await vault('receipt-ai').get('anthropic');
   if (!orKey || !antKey) throw Error('Schlüssel für OpenRouter oder Anthropic fehlt.');
 
-  // ---- Jev: beide Fragen in einer Anfrage ----
-  const ART = {
-    geschaeftlich: 'Geschäftsausgabe des Fotografen: ' + String(owner.prompts?.bankExpenses || 'Software, Hosting, Domains, Foto-Zubehör, KI- und Marketing-Dienste.').replace(/^- */, ''),
-    privat: 'Private Ausgabe: ' + String(owner.prompts?.bankPrivate || 'Lebensmittel, Kleidung, Drogerie, Energie für die Wohnung, Unterhaltung, private Einkäufe.').replace(/^- */, '')
-  };
-  const TASK = 'Ist diese E-Mail selbst ein Beleg (Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung)? Kein Beleg: Newsletter, Werbung, Versandinfo ohne Betrag, Terminbestätigung, Sicherheitsmail, persönliche Nachricht.';
-  const jev = [];
-  let t0 = Date.now();
-  for (const f of faelle) {
-    const t = Date.now();
-    const r = await fetch(OPENROUTER_DECISIONS, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + orKey, 'X-Title': 'Klarbuch Test 2' }, body: JSON.stringify({
-      model: JEV_MODEL, state: f.payload,
-      questions: { is_receipt: { type: 'noul', instructions: TASK, criteria: CRITERIA }, art: { type: 'choice', instructions: 'Falls das ein Beleg ist: Ist die Ausgabe geschäftlich oder privat?', criteria: ART } },
-      provider: { zdr: true, data_collection: 'deny' } }), signal: AbortSignal.timeout(30000) });
-    const d = await r.json().catch(() => ({}));
-    const a = d.answers || {};
-    jev.push({ nr: f.nr, http: r.status, p: a.is_receipt?.type === 'noul' ? a.is_receipt.noul : null, art: a.art?.type === 'choice' ? a.art.choice : null, artP: a.art?.probabilities?.[a.art?.choice] ?? null, usd: Number(d.usage?.cost) || 0, input: d.usage?.input_tokens || 0, ms: Date.now() - t, error: r.ok ? null : JSON.stringify(d).slice(0, 200) });
-  }
-  const jevMs = Date.now() - t0;
+  // Lernbasis: geklärte Mail-Belege aus Live (nur gelesen), ohne die Testfälle selbst.
+  const rows = (await sqlRo(`SELECT d.status, json_extract(d.origin,'$.from') AS von, json_extract(d.origin,'$.subject') AS betreff, json_extract(d.origin,'$.messageId') AS messageId, e.note
+    FROM receipt_drafts d LEFT JOIN entries e ON e.id = d.entry_id WHERE json_extract(d.origin,'$.kind')='mail' AND d.status IN ('accepted','private') ORDER BY d.created`))
+    .map(r => { const share = Number(String(r.note || '').match(/davon (\d+) ?% geschäftlich/)?.[1] ?? 100); return { ...r, art: r.status === 'private' ? 'privat' : share < 100 ? 'anteilig' : 'geschaeftlich' }; });
+  const exclude = new Set(faelle.map(f => f.messageId));
+  const rules = deriveRules(rows, { exclude }), examples = examplesFrom(rows, { exclude, perArt: 3 }), ownerText = ownerRules();
+  console.log('Lernbasis:', rows.length, 'Belege,', rules.size, 'Absender-Regeln,', examples.length, 'Beispiele');
 
-  // ---- Haiku: normaler Klarbuch-Weg, nacheinander (damit der Zwischenspeicher greift), Verbrauch nach Testumgebung 2 ----
+  async function jev(f, nachher) {
+    const payload = nachher && f.anhang ? { ...f.payload, anhang: f.anhang } : f.payload;
+    const body = decisionBody({ model: JEV_MODEL, payload, art: true, ...(nachher ? { rules: ownerText, examples } : {}) });
+    const t = Date.now();
+    const r = await fetch(OPENROUTER_DECISIONS, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + orKey, 'X-Title': 'Klarbuch Test 2' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+    const d = await r.json().catch(() => ({}));
+    try { return { ...readAnswers(d), input: d.usage?.input_tokens || d.usage?.prompt_tokens || 0, ms: Date.now() - t }; }
+    catch (e) { return { p: null, art: null, usd: Number(d.usage?.cost) || 0, ms: Date.now() - t, error: (r.ok ? '' : 'HTTP ' + r.status + ' ') + e.message }; }
+  }
+  const V = { vorher: [], nachher: [] }, ms = {};
+  for (const k of ['vorher', 'nachher']) { const t = Date.now(); for (const f of faelle) V[k].push(await jev(f, k === 'nachher')); ms[k] = Date.now() - t; }
+  const regel = faelle.map(f => ruleFor(rules, f.payload.von, f.payload.betreff));
+
+  // ---- Haiku wie live (Live-Code, Vorspann im Zwischenspeicher), nacheinander. Verbrauch nur hier gezählt.
   const store = createStore(APP, TEST2);
   const calls = [];
   const meter = (feature, model, u) => calls.push({ feature, model, input: u?.input_tokens || 0, cacheWrite: u?.cache_creation_input_tokens || 0, cacheRead: u?.cache_read_input_tokens || 0, output: u?.output_tokens || 0 });
   const assist = createAssist({ store, apiKey: async () => antKey, meter });
+  const ai = anthropicJson({ apiKey: antKey, meter });
+  const ART_SCHEMA = { type: 'object', properties: { art: { type: 'string', enum: ARTS }, grund: { type: 'string' } }, required: ['art', 'grund'], additionalProperties: false };
   const haiku = faelle.map(f => ({ nr: f.nr }));
-  t0 = Date.now();
+  let t0 = Date.now();
   for (const [i, f] of faelle.entries()) {
     const mail = { from: f.payload.von, subject: f.payload.betreff, parts: [{ type: 'text/plain', data: new TextEncoder().encode(f.payload.text) }] };
-    const t = Date.now(); const v = await assist.mailPrefilter(mail); haiku[i].beleg = v.receipt !== false; haiku[i].grund = v.reason || ''; haiku[i].ms = Date.now() - t;
+    const v = await assist.mailPrefilter(mail); haiku[i].beleg = v.receipt !== false;
   }
-  const ai = anthropicJson({ apiKey: antKey, meter });
-  const ART_SCHEMA = { type: 'object', properties: { art: { type: 'string', enum: ['geschaeftlich', 'privat'] }, grund: { type: 'string' } }, required: ['art', 'grund'], additionalProperties: false };
   for (const [i, f] of faelle.entries()) {
     if (f.soll === 'kein-beleg') continue;
-    const t = Date.now();
     try {
-      const { data } = await ai({ feature: 'vergleich-art', system: 'Du bekommst eine E-Mail mit einem Beleg an Mark. Sage nach seinen Regeln, ob die Ausgabe geschäftlich (Betriebsausgabe, auch anteilig) oder privat ist. Begründung in höchstens 12 Wörtern.', payload: f.payload, schema: ART_SCHEMA, maxTokens: 400 });
-      haiku[i].art = data.art; haiku[i].artGrund = data.grund;
-    } catch (e) { haiku[i].art = null; haiku[i].artFehler = String(e.message).slice(0, 120) + ' (Ausgabe ' + (calls.at(-1)?.output ?? '?') + ' Tokens)'; console.log('Haiku-Fehler Fall', f.nr, haiku[i].artFehler); }
-    haiku[i].ms += Date.now() - t;
+      const { data } = await ai({ feature: 'vergleich-art', system: 'Du bekommst eine E-Mail mit einem Beleg an Mark (bei Bedarf mit dem Text des PDF-Anhangs). Ordne die Ausgabe nach seinen Regeln ein: geschaeftlich (voll Betriebsausgabe), privat oder anteilig (gemischt genutzt, nur ein Teil geschäftlich). Begründung in höchstens 12 Wörtern.', payload: f.anhang ? { ...f.payload, anhang: f.anhang } : f.payload, schema: ART_SCHEMA, maxTokens: 400 });
+      haiku[i].art = data.art;
+    } catch (e) { haiku[i].art = null; console.log('Haiku-Fehler Fall', f.nr, e.message); }
   }
-  const haikuMs = Date.now() - t0;
+  ms.haiku = Date.now() - t0;
   store.sqlite.close?.();
 
   // ---- Auswertung ----
-  const sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
+  const sum = (a, k) => a.reduce((s, x) => s + (Number(x[k]) || 0), 0);
+  const isB = f => f.soll !== 'kein-beleg', beleg = faelle.filter(isB);
+  const kombi = faelle.map((f, i) => regel[i] ? { p: 1, art: regel[i].art, regel: true } : V.nachher[i]);
+  const score = list => ({
+    beleg: faelle.filter((f, i) => list[i].p != null && (list[i].p >= 0.5) === isB(f)).length,
+    art: faelle.filter((f, i) => isB(f) && list[i].art === f.soll).length,
+    art2: faelle.filter((f, i) => isB(f) && list[i].art && (list[i].art === 'privat') === (f.soll === 'privat')).length
+  });
+  const hList = haiku.map(h => ({ p: h.beleg ? 1 : 0, art: h.art }));
   const tok = { input: sum(calls, 'input'), cacheWrite: sum(calls, 'cacheWrite'), cacheRead: sum(calls, 'cacheRead'), output: sum(calls, 'output') };
   const haikuUsd = calls.reduce((s, c) => s + costOf(c.model, c), 0);
-  const byFeature = Object.fromEntries(['mail-filter', 'vergleich-art'].map(k => { const cs = calls.filter(c => c.feature === k); return [k, { calls: cs.length, input: sum(cs, 'input'), cacheWrite: sum(cs, 'cacheWrite'), cacheRead: sum(cs, 'cacheRead'), output: sum(cs, 'output'), usd: cs.reduce((s, c) => s + costOf(c.model, c), 0) }]; }));
-  const istBeleg = f => f.soll !== 'kein-beleg';
-  const rows = faelle.map((f, i) => ({ nr: f.nr, soll: f.soll, von: f.payload.von, betreff: f.payload.betreff, jev: jev[i], haiku: haiku[i] }));
-  const quote = (pred) => { const ok = rows.filter(pred).length; return ok; };
-  const result = {
-    am: new Date().toISOString(), faelle: rows.length,
-    beleg: { jev: quote(r => r.jev.p !== null && (r.jev.p >= 0.5) === istBeleg(r)), haiku: quote(r => r.haiku.beleg === istBeleg(r)), von: rows.length },
-    art: { jev: quote(r => istBeleg(r) && r.jev.art === r.soll), haiku: quote(r => istBeleg(r) && r.haiku.art === r.soll), von: rows.filter(istBeleg).length },
-    jev: { usd: sum(jev, 'usd'), input: sum(jev, 'input'), ms: jevMs, fehler: jev.filter(j => j.error).length },
-    haiku: { usd: haikuUsd, ...tok, cacheShare: tok.cacheRead / Math.max(1, tok.input + tok.cacheWrite + tok.cacheRead), ms: haikuMs, calls: calls.length, byFeature },
-    rows
+  const res = {
+    am: new Date().toISOString(), n: faelle.length, nBeleg: beleg.length, regeln: rules.size, regelTreffer: regel.filter(Boolean).length,
+    regelRichtig: faelle.filter((f, i) => regel[i] && regel[i].art === f.soll).length,
+    vorher: { ...score(V.vorher), usd: sum(V.vorher, 'usd'), ms: ms.vorher, fehler: V.vorher.filter(x => x.error).length },
+    nachher: { ...score(V.nachher), usd: sum(V.nachher, 'usd'), ms: ms.nachher, fehler: V.nachher.filter(x => x.error).length },
+    kombi: { ...score(kombi), usd: faelle.reduce((s, f, i) => s + (regel[i] ? 0 : V.nachher[i].usd), 0) },
+    haiku: { ...score(hList), usd: haikuUsd, ms: ms.haiku, ...tok, calls: calls.length },
+    rows: faelle.map((f, i) => ({ nr: f.nr, soll: f.soll, von: f.payload.von, betreff: f.payload.betreff, pdf: !!f.anhang, vorher: V.vorher[i], nachher: V.nachher[i], regel: regel[i], haiku: haiku[i] }))
   };
-  fs.writeFileSync(path.join(OUT, 'ergebnis.json'), JSON.stringify(result, null, 2), { mode: 0o600 });
-  const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–';
+  fs.writeFileSync(path.join(OUT, 'ergebnis.json'), JSON.stringify(res, null, 2), { mode: 0o600 });
+
+  const pct = (a, b) => `${a}/${b} (${b ? Math.round(a / b * 100) : 0} %)`;
+  const cell = (j, f) => j.p == null ? 'Fehler' : `${j.p >= 0.5 ? 'ja' : 'nein'} ${Math.round(j.p * 100)}${(j.p >= 0.5) !== isB(f) ? ' ✗' : ''}`;
+  const artCell = (a, f, c) => !isB(f) ? '–' : (a || '–') + (c != null ? ' ' + Math.round(c * 100) : '') + (a !== f.soll ? ' ✗' : '');
   const md = [
-    '# KI-Vergleich Jev gegen Haiku – ' + result.am.slice(0, 10), '',
-    `${rows.length} echte Mails aus Marks Gmail (nur gelesen), gelaufen in Testumgebung 2. Jev: ${JEV_MODEL} über OpenRouter (nur Anbieter ohne Speicherung). Haiku: claude-haiku-5-5 über den normalen Klarbuch-Weg mit Vorspann im Zwischenspeicher.`, '',
-    '| # | Soll | Absender | Betreff | Jev Beleg | Jev Art | Haiku Beleg | Haiku Art |', '|---|---|---|---|---|---|---|---|',
-    ...rows.map(r => `| ${r.nr} | ${r.soll} | ${clip(r.von, 40).replace(/\|/g, '/')} | ${clip(r.betreff, 60).replace(/\|/g, '/')} | ${r.jev.p === null ? 'Fehler' : (r.jev.p >= 0.5 ? 'ja' : 'nein') + ' (' + Math.round(r.jev.p * 100) + ' %)'}${r.jev.p !== null && (r.jev.p >= 0.5) !== istBeleg(r) ? ' ✗' : ''} | ${istBeleg(r) ? (r.jev.art || '–') + (r.jev.artP != null ? ' (' + Math.round(r.jev.artP * 100) + ' %)' : '') + (r.jev.art !== r.soll ? ' ✗' : '') : '–'} | ${r.haiku.beleg ? 'ja' : 'nein'}${r.haiku.beleg !== istBeleg(r) ? ' ✗' : ''} | ${istBeleg(r) ? (r.haiku.art || '–') + (r.haiku.art !== r.soll ? ' ✗' : '') : '–'} |`),
-    '', '## Trefferquote', '',
-    '| | Jev | Haiku |', '|---|---|---|',
-    `| Beleg ja/nein (${result.beleg.von} Mails) | ${result.beleg.jev} = ${pct(result.beleg.jev, result.beleg.von)} | ${result.beleg.haiku} = ${pct(result.beleg.haiku, result.beleg.von)} |`,
-    `| geschäftlich/privat (${result.art.von} Belege) | ${result.art.jev} = ${pct(result.art.jev, result.art.von)} | ${result.art.haiku} = ${pct(result.art.haiku, result.art.von)} |`,
-    `| Kosten gesamt | ${result.jev.usd.toFixed(6)} $ | ${result.haiku.usd.toFixed(6)} $ |`,
-    `| Laufzeit gesamt | ${(result.jev.ms / 1000).toFixed(1)} s | ${(result.haiku.ms / 1000).toFixed(1)} s |`,
-    '', '## Haiku: Zwischenspeicher', '',
-    `${result.haiku.calls} Aufrufe. Neu gelesen ${result.haiku.input} Tokens, in den Zwischenspeicher geschrieben ${result.haiku.cacheWrite}, daraus gelesen ${result.haiku.cacheRead}, Ausgabe ${result.haiku.output}. Anteil aus dem Zwischenspeicher: ${pct(result.haiku.cacheRead, result.haiku.input + result.haiku.cacheWrite + result.haiku.cacheRead)}.`, '',
-    '| Funktion | Aufrufe | neu | geschrieben | gelesen | Ausgabe | Kosten |', '|---|---|---|---|---|---|---|',
-    ...Object.entries(byFeature).map(([k, v]) => `| ${k} | ${v.calls} | ${v.input} | ${v.cacheWrite} | ${v.cacheRead} | ${v.output} | ${v.usd.toFixed(6)} $ |`),
-    '', `Jev: ${result.jev.input} Eingabe-Tokens, ${result.jev.fehler} Fehler.`, ''
+    '# KI-Vergleich 2: Jev mit Marks Regeln – ' + res.am.slice(0, 10), '',
+    `${res.n} echte Mails (${res.nBeleg} Belege, ${res.n - res.nBeleg} ohne Beleg), nur gelesen, gelaufen in Testumgebung 2. Jev vorher = wie live (nur die Mail). Jev nachher = mit Marks Regeln, ${examples.length} geklärten Beispielen und PDF-Text. Regel = bekannter Absender ohne KI (gelernt aus ${rows.length} geklärten Mail-Belegen, Testfälle ausgeschlossen). Haiku = Live-Code.`, '',
+    '| | Jev vorher | Jev nachher | Regel + Jev nachher | Haiku |', '|---|---|---|---|---|',
+    `| Beleg ja/nein | ${pct(res.vorher.beleg, res.n)} | ${pct(res.nachher.beleg, res.n)} | ${pct(res.kombi.beleg, res.n)} | ${pct(res.haiku.beleg, res.n)} |`,
+    `| Einordnung genau (geschäftlich/privat/anteilig) | ${pct(res.vorher.art, res.nBeleg)} | ${pct(res.nachher.art, res.nBeleg)} | ${pct(res.kombi.art, res.nBeleg)} | ${pct(res.haiku.art, res.nBeleg)} |`,
+    `| nur privat gegen nicht privat | ${pct(res.vorher.art2, res.nBeleg)} | ${pct(res.nachher.art2, res.nBeleg)} | ${pct(res.kombi.art2, res.nBeleg)} | ${pct(res.haiku.art2, res.nBeleg)} |`,
+    `| Kosten | ${res.vorher.usd.toFixed(5)} $ | ${res.nachher.usd.toFixed(5)} $ | ${res.kombi.usd.toFixed(5)} $ | ${res.haiku.usd.toFixed(5)} $ |`,
+    `| Laufzeit | ${(ms.vorher / 1000).toFixed(1)} s | ${(ms.nachher / 1000).toFixed(1)} s | – | ${(ms.haiku / 1000).toFixed(1)} s |`, '',
+    `Per Regel ohne KI entschieden: ${pct(res.regelTreffer, res.nBeleg)} der Belege (${res.regelTreffer} Treffer, davon ${res.regelRichtig} richtig eingeordnet). Absender-Regeln in der Lernbasis: ${rules.size}.`, '',
+    `Haiku: ${calls.length} Aufrufe, neu ${tok.input}, geschrieben ${tok.cacheWrite}, aus dem Zwischenspeicher ${tok.cacheRead} (${Math.round(tok.cacheRead / Math.max(1, tok.input + tok.cacheWrite + tok.cacheRead) * 100)} %), Ausgabe ${tok.output}.`, '',
+    '## Alle Fälle (Jev: Beleg-Wahrscheinlichkeit in %, Einordnung mit Sicherheit in %)', '',
+    '| # | Soll | Absender | Betreff | PDF | Jev vorher | Jev nachher | Regel | Haiku |', '|---|---|---|---|---|---|---|---|---|',
+    ...res.rows.map((r, i) => { const f = faelle[i]; return `| ${r.nr} | ${r.soll} | ${clip(r.von, 34).replace(/\|/g, '/')} | ${clip(r.betreff, 50).replace(/\|/g, '/')} | ${r.pdf ? 'ja' : ''} | ${cell(r.vorher, f)} · ${artCell(r.vorher.art, f, r.vorher.artConfidence)} | ${cell(r.nachher, f)} · ${artCell(r.nachher.art, f, r.nachher.artConfidence)} | ${r.regel ? r.regel.art + (r.regel.art !== r.soll ? ' ✗' : '') : ''} | ${r.haiku.beleg ? 'ja' : 'nein'}${r.haiku.beleg !== isB(f) ? ' ✗' : ''} · ${artCell(r.haiku.art, f)} |`; }),
+    ''
   ].join('\n');
   fs.writeFileSync(path.join(OUT, 'bericht.md'), md, { mode: 0o600 });
   console.log(md);
