@@ -1,0 +1,54 @@
+/* Übersicht im Designsystem 2 (overview2.js). Bausteine aus ko.css, hier nur Anordnung und Feinheiten. */
+body.kb-dash-on #overview>.cards,
+body.kb-dash-on #overview>.grid>.panel:first-child,
+body.kb-dash-on #overview>.grid>.reportcard,
+body.kb-dash-on #overview>.grid>.ws-invoicecard,
+body.kb-dash-on #overview>.ws-todo,
+body.kb-dash-on #overview>#tax-reserve,
+body.kb-dash-on #overview>#taxbanner{display:none!important}
+
+html[data-theme] #overview>#kb-dash{order:0;grid-column:1/-1}
+.kb-dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--space-6);align-items:start;font-family:var(--font-sans)}
+.kb-dash__hero{grid-column:1/8;grid-row:1}
+.kb-dash__kpis{grid-column:1/8;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-6)}
+.kb-dash__kpis.kb-kpis--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kb-dash__chart{grid-column:1/8;grid-row:3}
+.kb-dash__todo{grid-column:8/-1;grid-row:1/3;align-self:stretch}
+.kb-dash__limits{grid-column:8/-1;grid-row:3;display:flex;flex-direction:column;gap:var(--space-5)}
+@media (min-width:1500px){.kb-dash__kpis.kb-kpis--4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:1100px){
+  .kb-dash{grid-template-columns:minmax(0,1fr)}
+  .kb-dash>*{grid-column:1/-1!important;grid-row:auto!important}
+  .kb-dash__hero{order:1}.kb-dash__todo{order:2}.kb-dash__kpis{order:3}.kb-dash__chart{order:4}.kb-dash__limits{order:5}
+}
+@media (max-width:640px){
+  .kb-dash{gap:var(--space-4)}
+  .kb-dash__kpis,.kb-dash__kpis.kb-kpis--4{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+  .kb-dash .ko-kpi:not(.ko-kpi--hero){padding:var(--space-4)}
+  .kb-dash .ko-kpi:not(.ko-kpi--hero) .ko-kpi__value{font-size:20px;line-height:26px}
+  .kb-dash .ko-kpi--hero .ko-kpi__value{font-size:34px;line-height:40px}
+  .kb-dash .ko-kpi__foot{flex-wrap:wrap}
+}
+.kb-dash .ko-kpi--hero{min-height:100%}
+.kb-kpi{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;min-width:0}
+.kb-kpi .ko-kpi__value{overflow:hidden;text-overflow:ellipsis}
+.kb-dash .ko-kpi__foot{display:flex;align-items:center;gap:var(--space-2);font-size:13px;color:var(--text-muted);min-width:0}
+.kb-dash .kb-pos{color:var(--positive)}
+.kb-dash .kb-neg{color:var(--negative)}
+.kb-h3{margin:0;font-size:18px;line-height:26px;font-weight:600;color:var(--text)}
+.kb-small{font-size:13px;line-height:18px;margin:0}
+.kb-note{font-size:13px;line-height:18px;margin:var(--space-1) 0 0;color:var(--warning)}
+.kb-limits__head{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3)}
+.kb-meter__top{display:flex;justify-content:space-between;gap:var(--space-3);font-size:14px}
+.kb-meter__top b{font-weight:600}
+.kb-dash .ko-todo .ko-btn{white-space:nowrap}
+.kb-chart__box{position:relative}
+.kb-dash .ko-tooltip{min-width:180px;pointer-events:none;z-index:2}
+.kb-tip__row{display:flex;justify-content:space-between;gap:var(--space-4);font-size:13px;line-height:20px}
+.kb-tip__row b{font-weight:600}
+.kb-hit{fill:transparent;cursor:pointer}
+.kb-hit.on{fill:color-mix(in srgb,var(--primary) 7%,transparent)}
+.kb-dash .grid.kb-zero{stroke:var(--border-strong)}
+.kb-dash .ko-chart svg{max-height:300px}
+@media (prefers-reduced-motion:reduce){.kb-dash *{animation:none!important;transition:none!important}}
+.kb-dash .ko-chart .area-1{fill-opacity:.12}

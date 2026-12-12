@@ -25,7 +25,7 @@ html[data-theme=dark]{
   --ai:#ff7ad9;--ai-soft:#3a1631;
   --positive:#4ade80;--positive-soft:#0f2a1a;--negative:#ff6b6b;--negative-soft:#3a1416;
   --warning:#ff9f45;--warning-soft:#33200d;--planned:#7cc6ff;--planned-soft:#10263a;
-  --chart-grid:#2a2438;
+  --chart-grid:#2a2438;--chart-1:var(--primary);--chart-2:#ff7ad9;--chart-3:var(--planned);--chart-4:#f3b64c;--brand:#a47cff;
   --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow-lg:0 16px 40px -12px rgba(0,0,0,.6);
   --glow-primary:0 0 0 1px rgba(164,124,255,.35),0 8px 28px -6px rgba(164,124,255,.45);
   --glow-accent:0 0 0 1px rgba(255,122,217,.35),0 8px 28px -8px rgba(255,122,217,.45);
@@ -41,7 +41,7 @@ html[data-theme=light]{
   --ai:#b8207f;--ai-soft:#fbe6f3;
   --positive:#12733a;--positive-soft:#e3f6e8;--negative:#b42318;--negative-soft:#fde8e7;
   --warning:#a84a06;--warning-soft:#fff0e0;--planned:#1a64a3;--planned-soft:#e3f0fb;
-  --chart-grid:#ebe7f3;
+  --chart-grid:#ebe7f3;--chart-1:var(--primary);--chart-2:#b8207f;--chart-3:var(--planned);--chart-4:#8a5900;--brand:#6d3df0;
   --shadow-sm:0 1px 2px rgba(23,19,31,.06);--shadow-lg:0 16px 40px -16px rgba(23,19,31,.18);
   --glow-primary:0 0 0 1px rgba(109,61,240,.22),0 8px 24px -10px rgba(109,61,240,.35);
   --glow-accent:0 0 0 1px rgba(184,32,127,.2),0 8px 24px -12px rgba(184,32,127,.3);
@@ -220,3 +220,13 @@ html[data-theme] .livecopy>button.on{background:var(--surface-raised);border-col
 html[data-theme] .livecopy-panel{background:var(--surface-overlay);border-color:var(--border);color:var(--text);box-shadow:var(--shadow-lg)}
 html[data-theme] .testbadge{white-space:nowrap}
 @media(max-width:520px){html[data-theme] .testbadge{display:none}}
+/* Handy: Kopfknöpfe gleich hoch, Text einzeilig (Buchung hinzufügen brach um) */
+@media (max-width:640px){
+  html[data-theme] .actions>#year,html[data-theme] .actions>#export,html[data-theme] .actions>#add{height:42px;min-height:42px;white-space:nowrap}
+  html[data-theme] .actions>#export{flex:0 0 auto}
+  html[data-theme] .actions>#add{flex:1 1 auto;min-width:0}
+}
+@media (max-width:480px){
+  html[data-theme] .actions>#export{width:42px;padding:0;justify-content:center;position:relative}
+  html[data-theme] .actions>#export span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
