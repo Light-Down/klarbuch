@@ -1,0 +1,23 @@
+/* Navigation im Designsystem 2: Handy-Leiste mit Übersicht, Bank, Belege, Rechnungen und „Mehr“-Blatt als Liste. */
+@media (max-width: 640px) {
+  html[data-theme] .navmobile > button:is([data-page=overview],[data-page=invoices],[data-page=entries],[data-page=receipts],[data-page=bank]) { display: none !important; }
+  html[data-theme] .navmobile > button:is([data-page=overview],[data-page=bank],[data-page=receipts],[data-page=invoices]) { display: flex !important; }
+  html[data-theme] .navmobile > button[data-page=overview] { order: 1; }
+  html[data-theme] .navmobile > button[data-page=bank] { order: 2; }
+  html[data-theme] .navmobile > button[data-page=receipts] { order: 3; }
+  html[data-theme] .navmobile > button[data-page=invoices] { order: 4; }
+  html[data-theme] .navmobile > button .navtext { font-size: 10.5px; }
+  html[data-theme] .kb-more { color: var(--text-muted); }
+  html[data-theme] .kb-more[aria-expanded=true], html[data-theme] .kb-more.kb-current { color: var(--primary); }
+  html[data-theme] dialog.kb-sheet { background: var(--surface-overlay); color: var(--text); border-top: 1px solid var(--border); box-shadow: var(--shadow-lg, 0 -12px 40px rgb(0 0 0 / .35)); padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); }
+  html[data-theme] dialog.kb-sheet::backdrop { background: rgb(0 0 0 / .45); }
+  html[data-theme] .kb-sheet .kb-grip { background: var(--border-strong); margin: 0 auto var(--space-3); }
+  html[data-theme] .kb-sheet ul.ko-sheet__list { display: flex; flex-direction: column; gap: 0; }
+  html[data-theme] .kb-sheet li button { min-height: 52px; height: 52px; padding: 0 var(--space-2); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--text); font-size: 15px; font-weight: 500; gap: var(--space-3); }
+  html[data-theme] .kb-sheet li:last-child button { border-bottom: 0; }
+  html[data-theme] .kb-sheet li button svg { width: 20px; height: 20px; color: var(--text-muted); }
+  html[data-theme] .kb-sheet li button[aria-current=page] { color: var(--primary); background: transparent; }
+  html[data-theme] .kb-sheet li button[aria-current=page] svg { color: var(--primary); }
+  html[data-theme] .kb-sheet .ko-nav-item__count { margin-left: auto; font-style: normal; font-size: 12px; display: inline-grid; place-items: center; }
+  html[data-theme] .kb-sheet .ko-nav-item__count[hidden] { display: none; }
+}
