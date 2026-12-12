@@ -67,7 +67,7 @@ export function createCrm({store,origin,delivery,contracts}){
         name:c.customer||data.customer||c.reference,email,address:c.address||data.customerAddress||'',package:c.package||data.advanceBasis?.items?.[0]?.description||data.items?.[0]?.description||'',date:c.appointmentDate||data.serviceDate||'',
         source:'contract',stage:c.withdrawn?'archived':'booked',createdAt:c.acceptedAt||c.importedAt
       });
-      return {id:c.id,projectId:project.id,reference:c.reference,date:c.acceptedAt||c.importedAt,withdrawn:!!c.withdrawn,profileId:data.profileId||'',email:email||project.email,assignmentOptions:!assigned?possible.map(p=>p.id):[]};
+      return {id:c.id,projectId:project.id,reference:c.reference,date:c.acceptedAt||c.importedAt,withdrawn:!!c.withdrawn,withdrawal:c.withdrawal?.action||'',invoiceId:c.invoiceId||'',source:c.source||'website',profileId:data.profileId||'',email:email||project.email,assignmentOptions:!assigned?possible.map(p=>p.id):[]};
     });
     const contractProjects=new Map(contractList.map(c=>[c.id,c.projectId]));
     const contractsByReference=new Map(contractList.map(c=>[c.reference,c.id]));
