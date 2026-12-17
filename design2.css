@@ -143,6 +143,12 @@ html[data-theme] .btn.primary:hover{background:var(--primary-hover);border-color
 html[data-theme] dialog.klarbuch-dialog .btn:not(.primary){background:var(--surface);color:var(--text);border-color:var(--border-strong)}
 html[data-theme] :is(.btn.danger,.rowaction.danger,.il-danger,.err){color:var(--negative)}
 html[data-theme] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]){background-color:var(--surface-raised);border:1px solid var(--border-strong);color:var(--text);border-radius:var(--radius-md)}
+/* iPhone/Safari: WebKit malt Eingabetext mit -webkit-text-fill-color (bei Autofill, deaktivierten und manchen Feldern
+   dunkelgrau) statt mit color. Im Dunkelmodus war Text dann dunkel auf dunkel und erst beim Markieren lesbar. */
+html[data-theme] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]){-webkit-text-fill-color:var(--text);caret-color:var(--text);opacity:1}
+html[data-theme] :is(input,textarea)::placeholder{color:var(--text-subtle);-webkit-text-fill-color:var(--text-subtle);opacity:1}
+html[data-theme] :is(input,select,textarea):disabled{-webkit-text-fill-color:var(--text-muted);color:var(--text-muted);opacity:1}
+html[data-theme] :is(input,select,textarea):-webkit-autofill{-webkit-text-fill-color:var(--text);caret-color:var(--text);box-shadow:0 0 0 1000px var(--surface-raised) inset;transition:background-color 99999s}
 html[data-theme] :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]):focus{border-color:var(--primary);outline:0;box-shadow:0 0 0 3px var(--primary-soft)}
 html[data-theme] ::placeholder{color:var(--text-subtle)}
 html[data-theme] :is(input[type=checkbox],input[type=radio],progress){accent-color:var(--primary)}

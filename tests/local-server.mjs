@@ -15,7 +15,7 @@ try {
   await ready(server);
   const html=await fetch(origin),page=await html.text();assert.ok(page.includes('/local.js'));assert.ok(html.headers.get('content-security-policy').includes("connect-src 'self'"));
   assert.ok(page.includes('<link rel="stylesheet" href="/settings.css">')&&page.includes('<script src="/settings.js"></script>'));
-  for(const asset of ['/settings.js','/settings.css']){const r=await fetch(origin+asset);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.ok((await r.text()).length>100);}
+  for(const asset of ['/settings.js','/settings.css']){const r=await fetch(origin+asset);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-cache');assert.ok(r.headers.get('etag'));assert.equal((await fetch(origin+asset,{headers:{'If-None-Match':r.headers.get('etag')}})).status,304);assert.ok((await r.text()).length>100);}
   assert.equal((await fetch(origin+'/api/local/backup',{method:'POST',headers:{Origin:'https://evil.local'},body:'{}'})).status,403);
   assert.equal((await fetch(origin+'/api/local/backup',{method:'POST',body:'{}'})).status,403);
   const f=new FormData();Object.entries({date:'2026-09-30',description:'Server-Persistenztest',type:'expense',amount:'2.50',category:'Sonstiges',classification:'operating',turnover:'0'}).forEach(([k,v])=>f.set(k,v));

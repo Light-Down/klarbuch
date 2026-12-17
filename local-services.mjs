@@ -152,7 +152,11 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
   function prune(){try{const base=path.join(archiveRoot,'Backups');if(fs.existsSync(base))for(const y of fs.readdirSync(base).filter(x=>/^\d{4}$/.test(x))){const dir=path.join(base,y);for(const n of backupsToRemove(fs.readdirSync(dir)))fs.rmSync(path.join(dir,n),{force:true});}
    if(driveRoot&&fs.existsSync(driveRoot)){const z=fs.readdirSync(driveRoot).filter(n=>/_Klarbuch(-Test)?-Sicherung\.zip$/.test(n)).sort();for(const n of z.slice(0,-5))fs.rmSync(path.join(driveRoot,n),{force:true});}}
    catch(e){status.pruneError=e.message;save();}}
-  async function backup(reason='manuell') {
+  // Sicherung in zwei Teilen: Der Schnappschuss (Datenexport, Datenbankkopie, Dateien einlesen) läuft dort, wo backup()
+  // aufgerufen wird. Das Verpacken, Prüfen und Kopieren der ZIP (der langsame Teil) läuft mit detach:true im Hintergrund,
+  // nacheinander, ohne die Anfrage-Schlange zu blockieren. So warten Klicks am Handy nicht mehr auf eine Sicherung.
+  let backupWriting=Promise.resolve(),pendingBackupRevision=null;
+  async function backup(reason='manuell',{detach=false}={}) {
     let snapshot;
     try {
       const year=berlinDate().slice(0,4);structure(year);
@@ -164,16 +168,26 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
       const sqliteFile=path.join(dir,'klarbuch.sqlite');store.sqlite.prepare('VACUUM INTO ?').run(sqliteFile);
       const check=new DatabaseSync(sqliteFile);try{validateDatabase(check,path.join(store.state,'files'));}finally{check.close();}
       const files=[...original].map(([name,bytes])=>({name,open:async()=>bytes,sha256:sha(bytes),size:bytes.length}));
-      files.push({name:'lokal/klarbuch.sqlite',open:async()=>fs.readFileSync(sqliteFile),sha256:sha(fs.readFileSync(sqliteFile)),size:fs.statSync(sqliteFile).size});
+      const sqliteBytes=fs.readFileSync(sqliteFile);files.push({name:'lokal/klarbuch.sqlite',open:async()=>sqliteBytes,sha256:sha(sqliteBytes),size:sqliteBytes.length});
       for(const entry of [...walk(path.join(store.state,'files'),'lokal/files/'),...walk(path.join(store.state,'issued'),'lokal/issued/')]) {const bytes=fs.readFileSync(entry.path);files.push({name:entry.name,open:async()=>bytes,sha256:sha(bytes),size:bytes.length});}
       for(const y of fs.readdirSync(archiveRoot).filter(x=>/^\d{4}$/.test(x))) for(const entry of walk(path.join(archiveRoot,y),'ablage/'+y+'/')) {const bytes=fs.readFileSync(entry.path);files.push({name:entry.name,open:async()=>bytes,sha256:sha(bytes),size:bytes.length});}
       if(files.length>60000||files.reduce((n,f)=>n+f.size,0)>480*1024*1024)throw Error('Die Sicherung überschreitet 480 MB oder 60.000 Dateien. Bitte eine größere Sicherungslösung einrichten.');
       const manifest={format:'klarbuch-local',version:1,environment:environment.id,created:new Date().toISOString(),reason,files:files.map(({name,sha256,size})=>({name,sha256,size}))};
       files.push({name:'manifest.json',open:async()=>new TextEncoder().encode(JSON.stringify(manifest,null,2))});
-      const target=path.join(archiveRoot,'Backups',year,stamp()+(environment.testing?'_Klarbuch-Test-Sicherung.zip':'_Klarbuch-Sicherung.zip')),tmp=target+'.tmp';
-      try {await pipeline(Readable.fromWeb(zipStream(files)),fs.createWriteStream(tmp,{flags:'wx',mode:0o600}));readZip(fs.readFileSync(tmp));fs.linkSync(tmp,target);}
-      finally {fs.rmSync(tmp,{force:true});}
-      status.lastBackup={path:target,at:manifest.created,reason,revision:revision()};status.backupError=null;save();await mirror(target);prune();return status.lastBackup;
+      const target=path.join(archiveRoot,'Backups',year,stamp()+(environment.testing?'_Klarbuch-Test-Sicherung.zip':'_Klarbuch-Sicherung.zip')),tmp=target+'.tmp',rev=revision();
+      fs.rmSync(snapshot,{recursive:true,force:true});snapshot=null;
+      const write=async()=>{
+        try {
+          try {await pipeline(Readable.fromWeb(zipStream(files)),fs.createWriteStream(tmp,{flags:'wx',mode:0o600}));readZip(fs.readFileSync(tmp));fs.linkSync(tmp,target);}
+          finally {fs.rmSync(tmp,{force:true});}
+          status.lastBackup={path:target,at:manifest.created,reason,revision:rev};status.backupError=null;save();await mirror(target);prune();return status.lastBackup;
+        } catch(e){status.backupError=e.message;save();throw e;}
+        finally {if(pendingBackupRevision===rev)pendingBackupRevision=null;}
+      };
+      // Auch ohne detach wartet die Sicherung auf eine noch laufende Hintergrund-Sicherung (keine zwei ZIPs gleichzeitig).
+      const job=backupWriting.catch(()=>{}).then(write);backupWriting=job.catch(()=>{});
+      if(!detach)return await job;
+      pendingBackupRevision=rev;job.catch(e=>console.error('Klarbuch Sicherung im Hintergrund fehlgeschlagen:',e?.message||e));return {pending:true,reason};
     } catch(e){status.backupError=e.message;save();throw e;}
     finally {if(snapshot)fs.rmSync(snapshot,{recursive:true,force:true});}
   }
@@ -370,11 +384,14 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
   const online=createOnlineSync({store,environment,origin,reconcile,backup,archiveRoot,driveRoot});
   const contracts=createContractSync({...contractSyncOptions,store,worker,environment,origin,backup,importLead:lead=>crm.importLead(lead),reconcileCrm:()=>crm.reconcileContracts(),autoDeliver:(id,o)=>delivery.autoSend(id,o),localRoute:r=>route(r),notifyOwner:(id,o)=>delivery.notifyOwner(id,o)});
   const crm=createCrm({store,origin,delivery,contracts});
-  return {contractSync:contracts.sync,onlineSync:online.background,route,backup,reconcile,structure,mirror,retryDrivePdfs,prepareRequest:delivery.prepareRequest,afterMutation:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();await contracts.pushPaymentStatus();},
+  return {contractSync:contracts.sync,onlineSync:online.background,route,backup,reconcile,structure,mirror,retryDrivePdfs,prepareRequest:delivery.prepareRequest,afterMutation:async()=>{await stripe.retryEvidence();
+    // Nach einer Änderung nur aktive Zahlungslinks prüfen (ggf. abschalten). Alle Links samt Zahlungseingängen prüft der
+    // Viertelstunden-Abgleich und der Stripe-Lauscher; früher fragte jeder Klick Stripe für jeden alten Link ab.
+    await paymentLinks.syncSafe({activeOnly:true});await contracts.pushPaymentStatus();},
     // Schneller Vertrags-Check (20 s) und Viertelstunden-Aufgaben. Bank und Mail haben eigene Zeitpläne (start()).
     contractQuick:contracts.quick,periodic:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();await aiBatch.tick().catch(e=>console.error('KI-Sammelauftrag:',e?.status||'',e?.message||e));
       if(lastReconcileKey!==dbKey()||status.archiveError||verifiedDay!==berlinDate()){await reconcile();lastReconcileKey=dbKey();}else await retryDrivePdfs();},
     start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,assist,receiptAi,ask,aiUsage,aiBatch,
     // Beim Öffnen der App: Mails und Bank einmal frisch ansehen (jeweils mit Mindestabstand, siehe dort).
-    refresh:()=>({mail:mailReceipts.refresh()?'gestartet':'frisch oder aus',bank:bank.refresh()}),getStatus:()=>status,needsBackup(){return status.lastBackup?.revision!==revision();},saveError(e){status.backupError=e.message;save();}};
+    refresh:()=>({mail:mailReceipts.refresh()?'gestartet':'frisch oder aus',bank:bank.refresh()}),getStatus:()=>status,needsBackup(){const r=revision();return status.lastBackup?.revision!==r&&pendingBackupRevision!==r;},backupIdle:()=>backupWriting,saveError(e){status.backupError=e.message;save();}};
 }

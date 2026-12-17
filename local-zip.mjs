@@ -1,7 +1,7 @@
-import { inflateRawSync } from 'node:zlib';
+import { inflateRawSync, crc32 as nativeCrc } from 'node:zlib';
 
 const crcTable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let i=0;i<8;i++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
-function crc(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+function crc(bytes){if(typeof nativeCrc==='function')return nativeCrc(bytes)>>>0;let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
 export function readZip(input,limit=512*1024*1024) {
   const b=Buffer.from(input),result=new Map();let end=-1;
   if(b.length<22||b.length>limit)throw Error('Die ZIP-Datei ist leer oder zu groß (maximal 512 MB).');
