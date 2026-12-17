@@ -39,7 +39,7 @@ try{
   const bytes=fs.readFileSync(path.join(store.state,'issued',row.id+'.pdf'));assert.match(bytes.toString('latin1'),/\/Width 600\b/);fs.mkdirSync(path.join(root,'output/review'),{recursive:true});fs.writeFileSync(path.join(root,'output/review/true-love-'+kind+'.pdf'),bytes);
   for(const mode of ['pdf-email','stripe-email']){
    const preview=await local('invoices/'+row.id+'/delivery/preview',{profileId:profile.id,to:data.customerEmail,subject:'Test · '+kind,text:'Hallo ihr beiden,\n\nEigener Text bleibt erhalten.',mode});assert.match(preview.html,/#f7f5f2/);assert.match(preview.html,/Georgia/);assert.match(preview.html,/Eigener Text bleibt erhalten/);assert.equal(!!preview.linkUrl,mode==='stripe-email');
-   const sent=await local('invoices/'+row.id+'/delivery/send',{token:preview.token,confirm:true});assert.equal(sent.state,'sent');assert.equal(messages.at(-1).envelope.from,input.from);assert.match(messages.at(-1).raw.toString(),/application\/pdf/);assert.ok(!messages.at(-1).raw.includes(Buffer.from(password)));
+   const sent=await local('invoices/'+row.id+'/delivery/send',{token:preview.token,confirm:true,resend:true});assert.equal(sent.state,'sent');assert.equal(messages.at(-1).envelope.from,input.from);assert.match(messages.at(-1).raw.toString(),/application\/pdf/);assert.ok(!messages.at(-1).raw.includes(Buffer.from(password)));
   }
   if(kind==='advance'){advance=row;await api('invoices/'+row.id+'/pay',{date,amount:10470,idempotencyKey:'fixture-advance-payment'});}
   if(kind==='final'){assert.equal(row.remaining,24430);assert.equal(priceAmounts.at(-1),24430);}
