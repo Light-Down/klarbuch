@@ -22,10 +22,13 @@ function tokens(): Plugin {
   };
 }
 
-export default defineConfig({
+const devServer = process.env.KLARBUCH_DEV_SERVER || 'http://127.0.0.1:8789';
+
+export default defineConfig(({ command }) => ({
   root,
   base: '/neu/',
   plugins: [react(), tokens()],
+  define: { OLD_VIEW_ORIGIN: JSON.stringify(command === 'serve' ? devServer : '') },
   build: {
     outDir: process.env.KLARBUCH_WEB_OUT || path.join(root, '..', 'dist', 'web'),
     emptyOutDir: true,
@@ -38,9 +41,9 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     proxy: Object.fromEntries(['/api', '/brand'].map(p => [p, {
-      target: process.env.KLARBUCH_DEV_SERVER || 'http://127.0.0.1:8789',
+      target: devServer,
       // Lesen geht, Änderungen lehnt der Server ab: Er nimmt sie nur von seiner eigenen Adresse an.
       changeOrigin: true
     }]))
   }
-});
+}));

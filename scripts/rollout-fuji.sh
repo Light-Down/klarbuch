@@ -96,6 +96,8 @@ command -v npm >/dev/null || { echo "Abbruch: npm fehlt auf diesem Rechner. Die 
 echo "Baue die neue Oberfläche …"
 (cd "$EXPORT" && node scripts/build-web.mjs) || { echo "Abbruch: Die neue Oberfläche ließ sich nicht bauen. Auf dem Fuji wurde nichts geändert."; exit 1; }
 [ -f "$EXPORT/dist/web/index.html" ] || { echo "Abbruch: dist/web/index.html fehlt nach dem Bauen."; exit 1; }
+# Name des Hauptskripts mit Prüfsumme: daran erkennt die Prüfung am Ende, dass wirklich dieser Stand ausgeliefert wird.
+NEU="$(basename "$(ls "$EXPORT"/dist/web/assets/index-*.js)")"
 
 EXCLUDES=(--exclude=.git --exclude=node_modules --exclude=dist --exclude=/final --exclude=/docs
   --exclude=/website --exclude=/web --exclude=/output --exclude=/tmp --exclude=/mac --exclude=local-config.json
@@ -136,12 +138,12 @@ for f in Anleitung.local.txt Anleitung.local.pdf; do
   if [ -f "$(dirname "$OWNER")/$f" ]; then rsync -t --checksum "$(dirname "$OWNER")/$f" "$ZIEL$APP/$f"; fi
 done
 echo "Geänderte Dateien:"
-rsync -rlt --checksum -i "${EXCLUDES[@]}" "$EXPORT/" "$ZIEL$APP/" | grep -v '^\.d\|^cd' || true
+rsync -rlt --checksum -i "${EXCLUDES[@]}" "$EXPORT/" "$ZIEL$APP/" | { grep -v '^\.d\|^cd' || true; }
 # Neue Oberfläche: erst die Dateien mit Prüfsumme im Namen, dann die Startseite, die auf sie zeigt. Ältere bleiben
 # liegen, damit offene Fenster weiterlaufen und der Rückweg stimmt.
 auf "mkdir -p $APP/dist/web/assets"
 rsync -rlt --checksum "$EXPORT/dist/web/assets/" "$ZIEL$APP/dist/web/assets/"
-rsync -rlt --checksum -i --exclude=/assets "$EXPORT/dist/web/" "$ZIEL$APP/dist/web/" | grep -v '^\.d\|^cd' || true
+rsync -rlt --checksum -i --exclude=/assets "$EXPORT/dist/web/" "$ZIEL$APP/dist/web/" | { grep -v '^\.d\|^cd' || true; }
 
 # 4. Bauen
 auf "cd $APP && ../runtime/node build.mjs"
@@ -155,7 +157,7 @@ warte_bankfenster() {
 }
 
 pruefen() { # $1 Dienst, $2 Port, $3 erwartete Umgebung
-  auf "svc=$1 port=$2 want=$3"' bash -s' <<'PRUEF'
+  auf "svc=$1 port=$2 want=$3 neu=$NEU"' bash -s' <<'PRUEF'
 set -u
 for i in $(seq 1 60); do curl -s -m 3 -o /dev/null http://127.0.0.1:$port/api/local/status && break; sleep 1; done
 ok=1
@@ -165,6 +167,7 @@ c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:$port/api/loc
 env=$(curl -s -m 30 http://127.0.0.1:$port/api/local/status | python3 -c 'import json,sys;print(json.load(sys.stdin)["environment"]["id"])' 2>/dev/null)
 echo "$svc: / $c1, /neu/ $c3, /api/local/status $c2, environment $env"
 [ "$c1" = 200 ] && [ "$c2" = 200 ] && [ "$c3" = 200 ] && [ "$env" = "$want" ] || ok=0
+curl -s -m 30 http://127.0.0.1:$port/neu/ | grep -qF "$neu" || { echo "$svc: /neu/ liefert nicht den neuen Stand"; ok=0; }
 since=$(systemctl --user show $svc -p ActiveEnterTimestampMonotonic --value)
 pid=$(systemctl --user show $svc -p MainPID --value)
 log=$(journalctl --user -u $svc --no-pager -o cat _PID=$pid 2>/dev/null; journalctl --user -u $svc --no-pager -o cat -p err --since "-3min" 2>/dev/null)

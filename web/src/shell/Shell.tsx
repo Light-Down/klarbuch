@@ -28,6 +28,11 @@ export function Shell({ screen, children }: { screen: string; children: ReactNod
   const link = (item: NavItem, onFollow?: () => void) => <NavLink key={item.id} item={item} current={item.id === screen} badge={badges[item.id]} {...(onFollow && { onFollow })} />;
 
   useEffect(() => { document.title = [name, 'Klarbuch', ...(environment.testing ? [environment.label] : [])].join(' · '); }, [name]);
+  useEffect(() => {
+    // Das Blatt „Mehr“ gibt es nur am Handy (shell.css). Unsichtbar geöffnet würde es die Seite sperren.
+    const mobile = matchMedia('(max-width: 900px)'), close = () => { if (!mobile.matches) sheet.current?.close(); };
+    mobile.addEventListener('change', close); return () => mobile.removeEventListener('change', close);
+  }, []);
   useEffect(() => { setAreaId(areaOf(screen).id); }, [screen]);
 
   return (

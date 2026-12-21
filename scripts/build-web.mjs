@@ -1,5 +1,6 @@
 // Baut die neue Oberfläche (web/) nach dist/web/. Die Werkzeuge dafür stehen nur in web/package.json; der Server
-// selbst braucht sie nicht. Fehlen sie oder hat sich web/package-lock.json geändert, werden sie vorher installiert.
+// selbst braucht sie nicht. Fehlen sie oder hat sich web/package-lock.json geändert, werden sie vorher installiert
+// (ohne Installationsskripte fremder Pakete).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -13,5 +14,5 @@ const npm = (...args) => {
   if (r.error) console.error('npm konnte nicht gestartet werden: ' + r.error.message);
   if (r.status !== 0) process.exit(r.status || 1);
 };
-if (!fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') !== lock) { npm('ci', '--no-audit', '--no-fund'); fs.writeFileSync(marker, lock); }
+if (!fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') !== lock) { npm('ci', '--ignore-scripts', '--no-audit', '--no-fund'); fs.writeFileSync(marker, lock); }
 npm('run', '--silent', 'build');

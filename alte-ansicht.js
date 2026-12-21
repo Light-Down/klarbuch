@@ -7,6 +7,8 @@
   const tabs = { crm: ['leads', 'customers', 'contracts'], finance: ['overview', 'fixed', 'plan', 'tx'] };
   const workspace = name => document.querySelector(`[data-workspace-choice="${name}"]`)?.click();
 
+  // Wie ein Klick in der Leiste, weil manche Seiten (Monatsbericht) erst dadurch ihre Daten laden.
+  const openPage = page => { const button = document.querySelector(`aside [data-page="${page}"]`); if (button) button.click(); else navigate(page); };
   // Die Reiter der Finanzen entstehen erst, wenn die Daten da sind.
   const openTab = (selector, tries = 100) => {
     const button = document.querySelector(selector);
@@ -16,7 +18,7 @@
     const match = location.hash.match(/^#seite=([a-z]+)(?:\/([a-z]+))?$/);
     if (!match) return;
     const [, page, tab] = match;
-    if (pages.includes(page)) { workspace('accounting'); navigate(page); }
+    if (pages.includes(page)) { workspace('accounting'); openPage(page); }
     else if (tabs[page]) {
       workspace(page);
       if (tabs[page].includes(tab)) openTab(page === 'crm' ? `[data-crm-tab="${tab}"]` : `[data-fin-tab="${tab}"]`);

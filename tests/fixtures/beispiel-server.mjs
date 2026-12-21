@@ -40,7 +40,8 @@ export async function startServer({ port, profile = 'test', env = {} }) {
   const stop = async () => { if (child.exitCode === null) { child.kill('SIGTERM'); await done; } fs.rmSync(temp, { recursive: true, force: true }); };
   for (let i = 0; ; i++) {
     if (child.exitCode !== null || i > 150) { await stop(); throw Error('Server startet nicht: ' + log); }
-    try { if ((await fetch(origin + '/api/local/health')).ok) break; } catch {}
+    // Erst wenn dieser Server den Port selbst hat: Sonst könnte ein anderes Klarbuch antworten und die Beispieldaten bekommen.
+    if (log.includes('Klarbuch lokal: ' + origin)) try { if ((await fetch(origin + '/api/local/health')).ok) break; } catch {}
     await new Promise(r => setTimeout(r, 100));
   }
   const api = async (pathname, body, method = body === undefined ? 'GET' : 'POST') => {

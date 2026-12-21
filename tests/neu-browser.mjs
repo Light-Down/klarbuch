@@ -28,10 +28,12 @@ try {
   const owner = path.join(temp, 'owner.json'), ownText = `Mein "Büro" & 'Co' \${x} \\`;
   fs.writeFileSync(owner, JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, 'owner.example.json'), 'utf8')), texts: [['Deine Daten', ownText]] }));
   const remoteHost = 'fuji.beispiel.ts.net:8443';
-  const [test, main, own] = await Promise.all([
+  const started = await Promise.allSettled([
     start({ port: ports.test }), start({ port: ports.main, profile: 'main' }),
     start({ port: ports.own, env: { KLARBUCH_OWNER_CONFIG: owner, KLARBUCH_REMOTE_URLS: JSON.stringify({ test: 'https://' + remoteHost }), KLARBUCH_REMOTE_LOGINS: 'erika@example.com' } })
   ]);
+  const failed = started.find(result => result.status === 'rejected'); if (failed) throw failed.reason;
+  const [test, main, own] = started.map(result => result.value);
   await seed(test);
 
   // Auslieferung
@@ -102,8 +104,18 @@ try {
   await tab.locator('.sidebar').getByRole('button', { name: 'CRM' }).click(); await tab.locator('.sidebar').getByRole('link', { name: 'Kunden' }).click();
   await tab.waitForURL(test.origin + '/#seite=crm/customers'); await oldPage('customers');
   await tab.goto(test.origin + '/neu/report'); await tab.waitForURL(test.origin + '/#seite=report');
+  await tab.goto(test.origin + '/neu/month'); await tab.locator('#monthcontent .total').first().waitFor();
   await tab.goto(test.origin + '/neu/gibt-es-nicht'); await tab.getByRole('heading', { name: 'Neue Ansicht' }).waitFor();
   await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(test.origin + '/');
+
+  // Gelöschte Entwürfe zählen nicht mit.
+  await tab.route('**/api/invoices', async route => { const response = await route.fetch(), rows = await response.json(); await route.fulfill({ response, json: [...rows, { ...rows[0], id: 'papierkorb', data: JSON.stringify({ ...JSON.parse(rows[0].data), draftDeletedAt: '2026-01-01' }) }] }); });
+  await tab.goto(test.origin + '/neu/'); await tab.locator('dd', { hasText: /^\d+$/ }).nth(1).waitFor();
+  assert.equal(await tab.locator('dd').nth(1).textContent(), String(invoices.length));
+
+  // Gesperrter Browser-Speicher: Umschalten wirkt trotzdem.
+  const locked = await open(); await locked.addInitScript(() => { Storage.prototype.setItem = () => { throw Error('gesperrt'); }; });
+  await locked.goto(test.origin + '/neu/'); await locked.locator('.topbar').getByRole('button', { name: 'Hell' }).click(); assert.equal(await theme(locked), 'light');
 
   // Umgebung wechseln
   const mainTab = await open(); await mainTab.goto(main.origin + '/neu/');
@@ -115,6 +127,9 @@ try {
   const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await phone.goto(test.origin + '/neu/');
   await phone.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap(); await phone.locator('dialog[open]').getByRole('link', { name: 'Einstellungen' }).waitFor();
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // Gerät gedreht oder Fenster vergrößert: Das Blatt schließt sich, die Seite bleibt bedienbar.
+  await phone.setViewportSize({ width: 1000, height: 700 }); await phone.locator('dialog[open]').waitFor({ state: 'detached' });
+  await phone.setViewportSize({ width: 390, height: 844 }); await phone.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap();
   await phone.locator('dialog[open]').getByRole('link', { name: 'Zurück zur alten Ansicht' }).tap(); await phone.waitForURL(test.origin + '/');
   await phone.locator('.kb-more').tap(); await phone.getByRole('link', { name: 'Neue Ansicht' }).tap(); await phone.waitForURL(test.origin + '/neu/');
 

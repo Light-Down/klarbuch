@@ -8,6 +8,7 @@ Dateien aus `dist/web/`; die Werkzeuge stehen deshalb in einer eigenen `package.
 
 ```bash
 npm run build     # im Hauptordner: Server-Teil und Oberfläche bauen (installiert die Werkzeuge beim ersten Mal)
+KLARBUCH_PROFILE=test npm run dev   # Testumgebung auf Port 8789, in einem eigenen Terminal
 npm run dev:web   # Entwicklungsserver mit sofortiger Aktualisierung; liest Daten der Testumgebung auf Port 8789
 node tests/neu-browser.mjs   # Browser-Test, braucht Chrome (sonst KLARBUCH_CHROME setzen)
 ```

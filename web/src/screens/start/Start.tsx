@@ -1,4 +1,4 @@
-import { useRead } from '../../api/client';
+import { invoiceData, useRead } from '../../api/client';
 import './start.css';
 
 /** Platzhalter, bis die Übersicht umgezogen ist. Zeigt, dass Rahmen und Datenanbindung funktionieren. */
@@ -13,7 +13,7 @@ export default function Start() {
         <h2 id="start-data">Deine Daten</h2>
         {error
           ? <div role="alert"><p>{error.message}</p><button type="button" className="button" onClick={retry}>Erneut versuchen</button></div>
-          : <dl className="start-counts"><div><dt>Buchungen</dt><dd>{entries.data?.length ?? '…'}</dd></div><div><dt>Rechnungen</dt><dd>{invoices.data?.length ?? '…'}</dd></div></dl>}
+          : <dl className="start-counts"><div><dt>Buchungen</dt><dd>{entries.data?.length ?? '…'}</dd></div><div><dt>Rechnungen</dt><dd>{invoices.data?.filter(invoice => !invoiceData(invoice).draftDeletedAt).length ?? '…'}</dd></div></dl>}
       </section>
     </>
   );
