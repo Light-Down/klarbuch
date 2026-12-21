@@ -22,7 +22,7 @@ function tokens(): Plugin {
   };
 }
 
-const devServer = process.env.KLARBUCH_DEV_SERVER || 'http://127.0.0.1:8789';
+const devServer = (process.env.KLARBUCH_DEV_SERVER || 'http://127.0.0.1:8789').replace(/\/+$/, '');
 
 export default defineConfig(({ command }) => ({
   root,
