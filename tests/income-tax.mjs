@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {incomeTax2026,solidarity2026,hardship,calculateTax,defaults,MONTH_FIELDS} from '../income-tax-2026.mjs';
-import {createIncomeTax} from '../local-income-tax.mjs';import {createStore} from '../local-storage.mjs';import worker from '../dist/server/index.js';
+import {incomeTax2026,solidarity2026,hardship,calculateTax,validateTaxInput,defaults,MONTH_FIELDS} from '../income-tax-2026.mjs';
+import {createIncomeTax} from '../local-income-tax.mjs';import {createStore} from '../local-storage.mjs';import worker from '../dist/server/index.js';import {foreignServices} from '../foreign-services.mjs';
 
 // Statutory 2026 formula fixtures calculated independently with decimal arithmetic.
 for(const [zve,expected] of [[0,0],[12348,0],[12349,0],[17799,1034],[17800,1035],[20000,1570],[30000,4217],[40000,7209],[69878,18213],[69879,18213],[277825,105550],[277826,105551]])assert.equal(incomeTax2026(zve*100),expected*100);
@@ -15,6 +15,9 @@ d.advanceIncomeTax=15000;d.savedReserve=10000;r=calculateTax(d,business);assert.
 // Homeoffice-Pauschale und anteilige Telefon-/Internetkosten senken den Gewinn; die Pauschale ist auf 1.260 € gedeckelt.
 d=complete();d.homeOfficeDays=50;d.sharedMonthly=4000;d.sharedPercent=50;d.sharedMonths=6;r=calculateTax(d,business);assert.deepEqual(r.allowances,{homeOffice:30000,shared:12000,total:42000});assert.equal(r.profit,300000-42000);assert.equal(r.profitBeforeAllowances,300000);
 d.homeOfficeDays=210;d.sharedMonthly=0;assert.equal(calculateTax(d,business).allowances.homeOffice,126000);d.homeOfficeDays=211;assert.throws(()=>calculateTax(d,business));d=complete();delete d.homeOfficeDays;assert.equal(calculateTax(d,business).allowances.total,0);
+// Homeoffice-Tage als Liste: gleiche Tage zählen einmal, die Liste ersetzt eine kleinere Zahl, falsche Tage werden abgelehnt.
+d=complete();d.homeOfficeDays=1;d.homeOfficeDates=['2026-11-03','2026-10-01','2026-10-01'];assert.equal(calculateTax(d,business).allowances.homeOffice,1200);d.homeOfficeDays=44;assert.equal(calculateTax(d,business).allowances.homeOffice,26400);assert.deepEqual(validateTaxInput(d).homeOfficeDates,['2026-10-01','2026-11-03']);
+for(const bad of [['2027-01-01'],['2026-02-30'],['x'],'2026-01-01']){assert.throws(()=>validateTaxInput({...d,homeOfficeDates:bad}));}d=complete();delete d.homeOfficeDates;assert.deepEqual(validateTaxInput(d).homeOfficeDates,[]);
 d=complete();d.plannedExpense=500000;r=calculateTax(d,business);assert.equal(r.profit,-200000);assert(r.scenarios[0].additionalBusinessTax<=0);
 assert.equal(calculateTax(defaults(),business).complete,false);d=complete();d.months[0].gross=null;assert.equal(calculateTax(d,business).complete,false);
 assert.throws(()=>calculateTax({...complete(),year:2025},business),/ab 2026/);
@@ -25,6 +28,10 @@ d=complete();d.months[0].state='none';assert.throws(()=>calculateTax(d,business)
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-tax-check-')),root=path.resolve(import.meta.dirname,'..');const store=createStore(root,temp+'/data');
 try{
  const service=createIncomeTax({store,environment:{testing:true},root,worker}),req=(method,input,origin='http://127.0.0.1:8789',p='/api/local/income-tax')=>new Request('http://127.0.0.1:8789'+p+'?year=2026',{method,headers:{Origin:origin,'Content-Type':'application/json'},...(input?{body:JSON.stringify(input)}:{})});
+ // § 13b: ausländische Anbieter mit und ohne Beleg, private Kategorien und andere Jahre zählen nicht.
+ {const db=store.sqlite,add=(id,date,description,amount,note='',category='Software & Abos')=>db.prepare("INSERT INTO entries (id,date,type,description,category,amount,classification,note,archived,created,version) VALUES (?,?,'expense',?,?,?,'operating',?,0,'x',1)").run(id,date,description,category,amount,note);
+  add('f1','2026-05-01','Tailscale VPN',449);add('f2','2026-06-01','Claude Abo',1714,'21,42 €, davon 80 % geschäftlich');add('f3','2025-06-01','Adobe',1000);add('f4','2026-06-02','IONOS Domain',150);
+  assert.deepEqual(foreignServices(db,2026),[{vendor:'Anthropic (Claude)',gross:2142,count:1,status:'unknown'},{vendor:'Tailscale',gross:449,count:1,status:'unknown'}]);db.prepare("DELETE FROM entries WHERE id LIKE 'f_'").run();}
  let initial=await (await service.route(req('GET'))).json();assert.equal(initial.input.version,0);assert.equal(store.read().entries.length,0);
  await service.route(req('POST',complete(),undefined,'/api/local/income-tax/calculate'));assert.equal(store.read().settings.length,0);
  await assert.rejects(()=>service.route(req('POST',complete(),'http://evil.invalid')),/akzeptiert/);

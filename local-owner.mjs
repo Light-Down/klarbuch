@@ -14,6 +14,7 @@ const defaults = {
   privateRules: [],                // [["suchmuster", "Begründung"], …] für private Umsätze
   businessRules: [],               // [["suchmuster", { description, category, share, amounts? }], …] amounts in Cent
   askRules: [],                    // [["suchmuster", "Bezeichnung"], …] immer nachfragen (z. B. Technikkäufe)
+  mixedShops: [['amazon|amzn', 'Amazon']], // private Kaufhäuser, bei denen auch etwas fürs Geschäft dabei sein kann
   splitPlans: [],                  // Anbieter mit privatem und geschäftlichem Tarif, siehe owner.example.json
   brands: [],                      // eigene Händler: [suchmuster, Anzeigename|null, Kategorie, Abo?]
   internalPattern: '',             // weitere Texte, die eine Umbuchung im eigenen Konto bedeuten

@@ -128,6 +128,9 @@ export function dropDateRemark(note, txDate, today) {
   return String(note).split(/(?<=[.!?])\s+/).filter(s => !(/(datum|gebucht|buchung|wertstellung)/i.test(s) && (/(nach heute|zukunft|künftig|noch nicht|morgen|später als heute|vorausdatiert|vordatiert)/i.test(s) || s.includes(iso) || s.includes(german) || s.includes(short)))).join(' ').replace(/^(Außerdem|Zudem|Und)\s+/i, '').trim();
 }
 
+// Vorschlag für den Umsatz eines Kaufhauses, dessen Beleg nach Arbeitsmaterial aussieht. Nie automatisch.
+export const mixedSuggestion = (d, rule) => ({ kind: 'expense', description: String(d.description || d.vendor).slice(0, 80), category: d.category || 'Material & Waren', share: d.share > 0 ? d.share : 100, reason: rule.reason + '. Bitte selbst entscheiden (sonst privat).', confidence: 'niedrig', source: 'regel', auto: false, ask: true });
+
 export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = () => Date.now(), waitDays = MATCH_DAYS }) {
   const db = store.sqlite;
   const has = t => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
@@ -208,6 +211,17 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
         if (fileable(r) && fileZero(r, summary)) continue;
         // Buchung mit anderem Beleg (hit.taken): Das kann ein zweiter gleicher Kauf sein. Dann gibt es dazu eine eigene Abbuchung.
         const tx = has('bank_transactions') ? findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0").all()) : null;
+        // Der Kontoumsatz eines Kaufhauses wurde schon als privat aussortiert, bevor der Beleg das Arbeitsmittel gezeigt hat:
+        // wieder öffnen und einmal fragen. Selbst entschiedene Umsätze (ohne Regel) bleiben, wie sie sind.
+        if (!tx && r.x.rule?.mixed && has('bank_transactions')) {
+          const old = findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,suggestion,'open' status FROM bank_transactions WHERE status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private' AND json_extract(suggestion,'$.source')='regel'").all());
+          // Mark hat die Rückfrage schon mit „privat“ beantwortet: dann ist auch der Beleg erledigt.
+          if (old && parse(old.suggestion)?.ask) { if (receiptAi.filePrivate(r.id, 'Privat laut deiner Antwort zur Abbuchung. Nicht gebucht.')) summary.private++; continue; }
+          if (old && askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': ' + (d.description || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Die Abbuchung hatte ich als privat aussortiert. Ich habe sie wieder geöffnet, weil der Kauf nach Arbeitsmaterial aussieht. Geschäftlich oder privat?', old.id)) {
+            db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,suggestion=?,updated=?,version=version+1 WHERE id=? AND status='ignored'").run(JSON.stringify(mixedSuggestion(d, r.x.rule)), stamp(), old.id); summary.questions++;
+          }
+          if (old) continue;
+        }
         if (tx) {
           // Kamera, Technik u. Ä.: nie von allein buchen, einmal nachfragen.
           if (r.x.rule?.kind === 'ask') { if (askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': geschäftlich? ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Die Abbuchung ist da. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.', tx.id)) summary.questions++; continue; }
@@ -227,9 +241,14 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           addNote('gebucht', (d.vendor || 'Beleg') + ': ' + euro(bookingFor(draft).amount) + ' gebucht', 'Beleg vom ' + de(d.date) + ' und Abbuchung vom ' + de(tx.date) + ' über ' + euro(d.gross) + ' gehören zusammen. Einmal gebucht als „' + draft.description + '“' + (share < 100 ? ', ' + share + ' % geschäftlich wie zuletzt bei diesem Anbieter' : '') + ', der Beleg hängt dran. Falls das nicht stimmt: Buchung unter Buchungen ändern.', tx.id);
           summary.booked++; continue;
         }
+        // Mit Guthaben bezahlt: Auf dem Konto kommt nie etwas an. Gleich einmal fragen statt drei Wochen zu warten.
+        if (r.x.paidFromBalance) {
+          if (askOnce('guthaben/' + r.id, 'Mit Guthaben bezahlt: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Dazu kommt keine Abbuchung aufs Konto. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.')) summary.questions++;
+          continue;
+        }
         // Noch keine Abbuchung: normal in den ersten Tagen. Erst danach genau einmal fragen.
         if (r.from.kind === 'mail' && now() - Date.parse(r.created) > waitDays * DAY && day(today()) - day(d.date) > waitDays * DAY)
-          if (askOnce('beleg/' + r.id, 'Beleg ohne Abbuchung: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Auch nach ' + waitDays + ' Tagen finde ich keine passende Abbuchung auf dem Konto. Wurde das gar nicht abgebucht (Gutschrift, Guthaben, storniert), dann unter Belege → Einlesen verwerfen. Sonst dort von Hand buchen.')) summary.questions++;
+          if (askOnce('beleg/' + r.id, 'Beleg ohne Abbuchung: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Auch nach ' + waitDays + ' Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.')) summary.questions++;
       } catch (e) { console.error('Abgleich Beleg:', r.file_name, e?.message || e); }
     }
   }

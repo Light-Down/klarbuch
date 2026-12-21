@@ -16,7 +16,7 @@ export const TAX_SOURCES=[
 ];
 export const MONTH_FIELDS=['gross','wageTax','churchTax','soli','pension','health','care','unemployment','miniGross','miniWageTax','miniChurchTax','miniSoli','miniPension'];
 export const ANNUAL_FIELDS=['plannedIncome','plannedExpense','plannedDepreciation','employmentExpenses','otherSpecial','otherDeductions','otherInsurance','extraChurchPaid','churchRefunds','advanceIncomeTax','advanceChurchTax','advanceSoli','savedReserve'];
-export const defaults=(year=FIRST_TAX_YEAR)=>({version:0,year,minijobTaxation:'unknown',insurance:'statutorySickpay',church:true,businessComplete:false,months:Array.from({length:12},(_,i)=>({month:i+1,state:'missing',taxableGross:null,...Object.fromEntries(MONTH_FIELDS.map(k=>[k,null]))})),...Object.fromEntries(ANNUAL_FIELDS.map(k=>[k,0])),employerPension:null,homeOfficeDays:0,sharedMonthly:0,sharedPercent:0,sharedMonths:0});
+export const defaults=(year=FIRST_TAX_YEAR)=>({version:0,year,minijobTaxation:'unknown',insurance:'statutorySickpay',church:true,businessComplete:false,months:Array.from({length:12},(_,i)=>({month:i+1,state:'missing',taxableGross:null,...Object.fromEntries(MONTH_FIELDS.map(k=>[k,null]))})),...Object.fromEntries(ANNUAL_FIELDS.map(k=>[k,0])),employerPension:null,homeOfficeDays:0,homeOfficeDates:[],sharedMonthly:0,sharedPercent:0,sharedMonths:0});
 // Homeoffice-Tagespauschale (§ 4 Abs. 5 Satz 1 Nr. 6c EStG): 6 € je Tag, höchstens 1.260 € im Jahr.
 export const HOME_OFFICE_DAY=600,HOME_OFFICE_MAX=126000;
 export const TAX_RULES={
@@ -42,7 +42,12 @@ export function validateTaxInput(value){
  d.months=value.months.map((m,i)=>{if(m.month!==i+1||!['missing','actual','planned','none'].includes(m.state))throw Error('Bitte Monatszuordnung und tatsächliche/geplante Werte prüfen.');const row={month:i+1,state:m.state};for(const k of MONTH_FIELDS)row[k]=money(m[k],true);row.taxableGross=money(m.taxableGross??null,true);if(row.taxableGross!==null&&(row.gross===null||row.taxableGross>row.gross))throw Error('Steuer-Brutto darf das Gesamtbrutto nicht übersteigen und benötigt ein Gesamtbrutto.');if(m.state==='none'&&[...MONTH_FIELDS,'taxableGross'].some(k=>(row[k]??0)!==0))throw Error('Ein Monat ohne Einkommen darf keine Beträge enthalten.');return row;});
  for(const k of ANNUAL_FIELDS)d[k]=money(value[k]);d.employerPension=money(value.employerPension,true);
  const count=(v,max,label)=>{v=v??0;if(!Number.isSafeInteger(v)||v<0||v>max)throw Error(label);return v;};
- d.homeOfficeDays=count(value.homeOfficeDays,210,'Homeoffice-Tage: bitte eine ganze Zahl von 0 bis 210.');d.sharedMonthly=money(value.sharedMonthly??0);d.sharedPercent=count(value.sharedPercent,100,'Geschäftlicher Anteil: bitte 0 bis 100 %.');d.sharedMonths=count(value.sharedMonths,12,'Monate: bitte 0 bis 12.');return d;
+ // Einzelne Homeoffice-Tage als Nachweis. Die Zahl bleibt maßgeblich, solange noch nicht jeder Tag ein Datum hat;
+ // sie ist aber nie kleiner als die Liste (höchstens 210, mehr Tage bringen keine höhere Pauschale).
+ const dates=value.homeOfficeDates??[];
+ if(!Array.isArray(dates)||dates.length>366||dates.some(x=>typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x)||Number(x.slice(0,4))!==d.year||new Date(x+'T12:00:00Z').toJSON()?.slice(0,10)!==x))throw Error('Homeoffice-Tage: bitte nur gültige Tage aus '+d.year+' auswählen.');
+ d.homeOfficeDates=[...new Set(dates)].sort();
+ d.homeOfficeDays=Math.max(count(value.homeOfficeDays,210,'Homeoffice-Tage: bitte eine ganze Zahl von 0 bis 210.'),Math.min(210,d.homeOfficeDates.length));d.sharedMonthly=money(value.sharedMonthly??0);d.sharedPercent=count(value.sharedPercent,100,'Geschäftlicher Anteil: bitte 0 bis 100 %.');d.sharedMonths=count(value.sharedMonths,12,'Monate: bitte 0 bis 12.');return d;
 }
 export function incomeTax2026(cents){
  const x=Math.floor(Math.max(0,cents)/100);let t=0;

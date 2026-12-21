@@ -25,7 +25,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 export const EXTRACTION_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['is_receipt', 'direction', 'document_type', 'vendor', 'invoice_number', 'invoice_date', 'currency', 'gross_total', 'net_total', 'vat_total', 'vat_rate', 'description', 'category', 'business_share', 'share_reason', 'confidence', 'hints'],
+  required: ['is_receipt', 'direction', 'document_type', 'vendor', 'invoice_number', 'invoice_date', 'currency', 'gross_total', 'net_total', 'vat_total', 'vat_rate', 'description', 'category', 'business_share', 'share_reason', 'confidence', 'paid_from_balance', 'hints'],
   properties: {
     is_receipt: { type: 'boolean', description: 'true, wenn das Dokument eine Rechnung, Quittung, ein Kassenbon oder eine Gutschrift ist.' },
     direction: { type: 'string', enum: ['expense', 'income'], description: 'expense = Mark hat bezahlt, income = Mark hat die Rechnung gestellt oder erhält Geld.' },
@@ -43,6 +43,7 @@ export const EXTRACTION_SCHEMA = {
     business_share: { type: 'integer', description: 'Vorgeschlagener geschäftlicher Anteil in Prozent, 0 bis 100.' },
     share_reason: { type: 'string', description: 'Ein kurzer Satz, warum dieser Anteil.' },
     confidence: { type: 'string', enum: ['hoch', 'mittel', 'niedrig'] },
+    paid_from_balance: { type: 'boolean', description: 'true nur, wenn der Beleg ausdrücklich zeigt, dass der ganze Betrag aus einem Guthaben bezahlt wurde (z. B. PayPal-Guthaben) und keine Bank oder Karte belastet wird. Sonst false.' },
     hints: { type: 'string', description: 'Hinweise für die Prüfung, z. B. Fremdwährung, Reverse Charge, unleserlich. Leer, wenn nichts.' }
   }
 };
@@ -90,6 +91,7 @@ export function normalizeExtraction(x) {
     share,
     shareReason: s(x.share_reason, 200),
     confidence: ['hoch', 'mittel', 'niedrig'].includes(x.confidence) ? x.confidence : 'niedrig',
+    paidFromBalance: x.paid_from_balance === true,
     hints: s(x.hints, 400)
   };
 }
@@ -116,6 +118,8 @@ export function applyRules(draft, extraction) {
   const rule = ownerRule([draft.vendor, draft.description].join(' '), extraction.currency === 'EUR' ? extraction.gross : draft.gross);
   if (rule?.kind === 'private') return { draft: { ...draft, share: 0 }, rule };
   if (rule?.kind === 'business') return { draft: { ...draft, share: rule.share, category: CATEGORIES.includes(rule.category) ? rule.category : draft.category }, rule };
+  // Kaufhaus mit Arbeitsmittel: nicht mit 0 % still ablegen. Den Anteil bestätigt Mark, gebucht wird nie von allein.
+  if (rule?.mixed && !(draft.share > 0)) return { draft: { ...draft, share: 100 }, rule };
   return { draft, rule };
 }
 
@@ -229,7 +233,7 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
     const extraction = r.extraction ? JSON.parse(r.extraction) : null, draft = r.draft ? JSON.parse(r.draft) : null;
     return { id: r.id, created: r.created, status: r.status, origin: r.origin ? JSON.parse(r.origin) : null, fileName: r.file_name, contentType: r.content_type, error: r.error, model: r.model, entryId: r.entry_id, version: r.version, extraction, draft, booking: draft ? bookingFor(draft) : null, missing: draft ? missingFor(draft) : [], duplicates: draft ? duplicates(r.id, draft, r.file_hash) : [],
       // Belege aus E-Mails werden nicht zum Buchen angeboten: Sie warten auf die Abbuchung, dann bucht der Abgleich.
-      waiting: r.status === 'ready' && !!draft && draft.type === 'expense' && !!extraction?.isReceipt && (r.origin ? JSON.parse(r.origin).kind === 'mail' : false), fx: r.status === 'ready' && draft ? fxCandidates(draft, extraction, bankRowsNear(draft.date)) : [] };
+      waiting: r.status === 'ready' && !!draft && draft.type === 'expense' && !!extraction?.isReceipt && !extraction.paidFromBalance && (r.origin ? JSON.parse(r.origin).kind === 'mail' : false), fx: r.status === 'ready' && draft ? fxCandidates(draft, extraction, bankRowsNear(draft.date)) : [] };
   };
   // Bankumsätze rund um ein Belegdatum (die Tabelle gibt es nur, wenn die Bankanbindung geladen ist).
   const bankRowsNear = date => {
