@@ -12,13 +12,16 @@ const FOREIGN = [
   ['Vercel', /vercel/i], ['vidIQ', /vidiq/i], ['Wix', /\bwix\b/i], ['Zoom', /\bzoom\b/i]
 ];
 
+// Eine Zahlungsbestätigung (PayPal) nennt nie Umsatzsteuer, auch wenn die Rechnung sie ausweist. Sie sagt also nichts aus.
+const PAYMENT_MAIL = /^\s*(?:beleg für (?:ihre|deine) zahlung|dein beleg für deinen einkauf|(?:du hast|sie haben) eine zahlung)/i;
+
 // → [{vendor, gross (Cent), count, status}] mit status 'none' (Beleg ohne Umsatzsteuer), 'unknown' (kein ausgelesener Beleg), 'shown'.
 export function foreignServices(db, year) {
   const rows = db.prepare("SELECT id,description,amount,note FROM entries WHERE archived=0 AND type='expense' AND COALESCE(classification,'operating')='operating' AND category IN ('Software & Abos','Werbung','Sonstiges') AND date LIKE ?").all(year + '-%');
   const vat = new Map();
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipt_drafts'").get())
-    for (const r of db.prepare("SELECT entry_id,extraction FROM receipt_drafts WHERE status='accepted' AND entry_id IS NOT NULL").all()) {
-      try { const x = JSON.parse(r.extraction); if (x) vat.set(r.entry_id, x.vat > 0 || x.vatRate > 0); } catch {}
+    for (const r of db.prepare("SELECT entry_id,extraction,file_name FROM receipt_drafts WHERE status='accepted' AND entry_id IS NOT NULL").all()) {
+      try { const x = JSON.parse(r.extraction); const has = x && (x.vat > 0 || x.vatRate > 0); if (x && (has || !PAYMENT_MAIL.test(r.file_name || ''))) vat.set(r.entry_id, has); } catch {}
     }
   const out = new Map();
   for (const e of rows) {
