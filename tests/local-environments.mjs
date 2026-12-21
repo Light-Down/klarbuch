@@ -47,10 +47,13 @@ try {
     assert.ok(html.indexOf('/settings.js')<html.indexOf('/workspace-ui.js'));
     assert.equal(html.includes('/online-sync.js'),id==='test');
     // Gleiche Oberfläche in allen Umgebungen: nur Sandbox-Abgleich und „Echte Daten übernehmen“ gibt es allein im Test.
-    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/settings2.css','/report2.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
+    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/settings2.css','/report2.js','/alte-ansicht.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
     assert.equal(html.includes('/live-copy.js'),id==='test');
     pageAssets[id]=[...html.matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]).filter(x=>!['/online-sync.js','/live-copy.js'].includes(x));
     assert.ok(!html.includes('${'),'keine unausgewerteten Platzhalter im HTML');
+    // Neue Oberfläche: in beiden Umgebungen da, mit denselben Dateien (Browser-Prüfung: tests/neu-browser.mjs).
+    const neu=await fetch(profiles[id].origin+'/neu/');assert.equal(neu.status,200,'/neu ist gebaut (npm run build) und in '+id+' erreichbar');
+    pageAssets[id].push(...[...(await neu.text()).matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]));
     if(id==='test')assert.ok(html.includes('<span class="testbadge">Testumgebung</span>'));else assert.ok(!html.includes('class="testbadge"'));
   }
   assert.deepEqual(pageAssets.main,pageAssets.test,'Buchhaltung und Testumgebung laden dieselben Dateien');

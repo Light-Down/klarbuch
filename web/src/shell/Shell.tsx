@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRead } from '../api/client';
+import { environment } from '../lib/environment';
+import { dateTime } from '../lib/format';
+import { followLink, pathOf } from '../lib/router';
+import { allItems, areas, Icon, isScreen, mobileItems, oldView, settingsItem, type NavItem } from './areas';
+import { useBadges } from './badges';
+import { EnvironmentPicker } from './EnvironmentPicker';
+import { Logo } from './Logo';
+import { NavLink } from './NavLink';
+import { ThemeSwitch } from './ThemeSwitch';
+
+const areaOf = (screen: string) => areas.find(area => area.groups.flat().some(item => item.id === screen)) ?? areas[0]!;
+
+function SaveState() {
+  const { data, isError } = useRead('local/status');
+  if (isError) return <span className="save-state save-state-bad">Nicht erreichbar</span>;
+  if (!data) return null;
+  if (data.backupError) return <span className="save-state save-state-bad">Sicherung fehlgeschlagen</span>;
+  return data.lastBackup && <span className="save-state">Gesichert {dateTime(data.lastBackup.at)}</span>;
+}
+
+export function Shell({ screen, children }: { screen: string; children: ReactNode }) {
+  const [areaId, setAreaId] = useState(() => areaOf(screen).id), badges = useBadges(), sheet = useRef<HTMLDialogElement>(null);
+  const area = areas.find(item => item.id === areaId)!, name = allItems.find(item => item.id === screen)?.name ?? 'Neue Ansicht';
+  const old = <a className="button" href={oldView(isScreen(screen) ? screen : undefined)}>Zurück zur alten Ansicht</a>;
+  const closeSheet = () => sheet.current?.close();
+  const link = (item: NavItem, onFollow?: () => void) => <NavLink key={item.id} item={item} current={item.id === screen} badge={badges[item.id]} {...(onFollow && { onFollow })} />;
+
+  useEffect(() => { document.title = [name, 'Klarbuch', ...(environment.testing ? [environment.label] : [])].join(' · '); }, [name]);
+  useEffect(() => { setAreaId(areaOf(screen).id); }, [screen]);
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <a className="home" href={pathOf('')} onClick={followLink}><Logo /></a>
+        <div className="segment segment-wide" role="group" aria-label="Arbeitsbereich">
+          {areas.map(item => <button key={item.id} type="button" aria-pressed={item.id === areaId} onClick={() => setAreaId(item.id)}>{item.name}</button>)}
+        </div>
+        <nav className="nav" aria-label={area.name}>
+          {area.groups.map((group, index) => <div className="nav-group" key={index}>{group.map(item => link(item))}</div>)}
+        </nav>
+        <div className="sidebar-bottom">{old}{link(settingsItem)}</div>
+      </aside>
+
+      <header className="topbar">
+        <a className="home only-mobile" href={pathOf('')} onClick={followLink}><Logo /></a>
+        <span className="topbar-name">{name}</span>
+        <SaveState />
+        <div className="only-desktop"><ThemeSwitch /></div>
+        {environment.testing && <span className="test-badge">{environment.label}</span>}
+        <EnvironmentPicker />
+      </header>
+
+      <main>{children}</main>
+
+      <nav className="bottom-bar" aria-label="Hauptbereiche">
+        {mobileItems.map(item => link(item))}
+        <button type="button" className="nav-link" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()}>
+          <Icon><path d="M4 7h16M4 12h16M4 17h16" /></Icon><span className="nav-name">Mehr</span>
+        </button>
+      </nav>
+      <dialog className="sheet" ref={sheet} aria-label="Weitere Bereiche" onClick={event => { if (event.target === sheet.current) closeSheet(); }}>
+        <div className="sheet-body">
+          {areas.map(item => <section key={item.id}><h2>{item.name}</h2>{item.groups.flat().filter(entry => !(mobileItems as NavItem[]).includes(entry)).map(entry => link(entry, closeSheet))}</section>)}
+          <section>{link(settingsItem, closeSheet)}</section>
+          <ThemeSwitch />
+          {old}
+          <button type="button" className="button button-quiet" onClick={closeSheet}>Schließen</button>
+        </div>
+      </dialog>
+    </div>
+  );
+}
