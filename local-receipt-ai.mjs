@@ -119,7 +119,7 @@ export function applyRules(draft, extraction) {
   if (rule?.kind === 'private') return { draft: { ...draft, share: 0 }, rule };
   if (rule?.kind === 'business') return { draft: { ...draft, share: rule.share, category: CATEGORIES.includes(rule.category) ? rule.category : draft.category }, rule };
   // Kaufhaus mit Arbeitsmittel: nicht mit 0 % still ablegen. Den Anteil bestätigt Mark, gebucht wird nie von allein.
-  if (rule?.mixed && !(draft.share > 0)) return { draft: { ...draft, share: 100 }, rule };
+  if (rule?.work && !(draft.share > 0)) return { draft: { ...draft, share: 100 }, rule };
   return { draft, rule };
 }
 

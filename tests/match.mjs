@@ -174,7 +174,7 @@ try {
   assert.equal(drafts().find(x => x.id === zero).status, 'ready', 'zurückgeholt bleibt er stehen und wird nicht wieder abgelegt');
   await call('/api/local/receipt-ai/' + zero + '/private', {}); assert.equal(drafts().find(x => x.id === zero).status, 'private', 'von Hand ablegen');
   // Feste Regel geht vor der KI: klar privat, auch wenn die KI 100 % vorschlägt.
-  const shop = await ingest('warenhaus', 'Warenhaus.pdf', receipt({ vendor: 'Warenhausbeispiel EU', invoice_number: 'WB-1', gross_total: 19.99, description: 'Bestellung', business_share: 100 }));
+  const shop = await ingest('warenhaus', 'Warenhaus.pdf', receipt({ vendor: 'Beispielimbiss EU', invoice_number: 'WB-1', gross_total: 19.99, description: 'Bestellung', business_share: 100 }));
   assert.equal(drafts().find(x => x.id === shop).status, 'private');
   // Kein Beleg (nur eine Mitteilung) mit 0 %: abgelegt statt Frage „E-Mail ohne erkennbaren Beleg“.
   const notice = await ingest('mitteilung', 'Mitteilung.pdf', receipt({ is_receipt: false, vendor: 'Beispielversand', invoice_number: '', gross_total: 0, description: 'Versandmitteilung', business_share: 0 }));
@@ -198,7 +198,7 @@ try {
   assert.equal(txs().find(t => t.amount === -45900).status, 'open', 'nicht von allein gebucht'); assert.equal(drafts().find(x => x.id === cam).status, 'ready');
   assert.ok(openQuestions().some(n => /geschäftlich\?/.test(n.title + n.text) && /Fotokiste/.test(n.title + n.text)), 'Rückfrage an Mark');
 
-  // ---- I: Kaufhaus (Amazon): bleibt privat, aber Arbeitsmaterial wird gefragt statt still aussortiert ----
+  // ---- I: Kaufhaus (Amazon): bleibt immer offen zur Prüfung, bei Arbeitsmaterial kommt eine Frage ----
   const amz = (ref, amount, date) => ({ entry_reference: ref, transaction_amount: { amount, currency: 'EUR' }, credit_debit_indicator: 'DBIT', status: 'BOOK', booking_date: date, creditor: { name: 'Warenhausbeispiel EU' }, remittance_information: [ref + ' Bestellung'] });
   const amzReceipt = (no, gross, description) => receipt({ vendor: 'Warenhausbeispiel EU', invoice_number: no, invoice_date: day(2), gross_total: gross, description, category: 'Material & Waren', business_share: 0 });
   // I1: Beleg zuerst, dann Abbuchung: offen, eine Frage, nichts gebucht.
@@ -212,24 +212,24 @@ try {
   // Antwort „privat“: Beleg gleich mit abgelegt, keine neue Frage.
   await call('/api/local/bank/book', { items: [{ id: tA().id, decision: { kind: 'private', reason: 'privat' } }] }); await services.matcher.run();
   assert.equal(tA().status, 'ignored'); assert.equal(drafts().find(x => x.id === a1).status, 'private');
-  // I2: Abbuchung zuerst als privat aussortiert, Beleg kommt später: wieder offen, einmal gefragt.
+  // I2: Abbuchung zuerst: bleibt offen. Der Beleg nennt später die Ware, dann eine Frage.
   await fetchBank([amz('amz2', '101.99', day(1))]); const tB = () => txs().find(t => t.amount === -10199);
-  assert.equal(tB().status, 'ignored', 'ohne Beleg bleibt Amazon privat');
+  assert.deepEqual([tB().status, tB().s.kind, tB().s.ask], ['open', 'private', true], 'ohne Beleg offen zur Prüfung'); assert.ok(!openQuestions().some(n => n.tx_id === tB().id));
   await ingest('amz-tisch', 'Amazon-2.pdf', amzReceipt('AMZ-2', 101.99, 'Höhenverstellbarer Schreibtisch')); await services.matcher.run();
-  assert.equal(tB().status, 'open'); assert.equal(openQuestions().filter(n => n.tx_id === tB().id).length, 1);
-  // I3: Alltagskauf bei Amazon bleibt ohne Frage privat.
-  const a3 = await ingest('amz-alltag', 'Amazon-3.pdf', amzReceipt('AMZ-3', 12.49, 'Kaffeefilter')); assert.equal(drafts().find(x => x.id === a3).status, 'private');
-
-  // I4: Sammelfrage im Folgemonat, genau einmal, nur stille Käufe.
-  { const { createBank } = await import('../local-bank.mjs'), old = (id, amount, ask) => db.prepare("INSERT INTO bank_transactions (id,account,date,amount,currency,party,iban,text,status,suggestion,decision,created,updated) VALUES (?,'acc-1','2027-01-10',?,'EUR','Warenhausbeispiel EU','','Bestellung','ignored',?,'{\"kind\":\"private\"}','2020','2020')").run(id.repeat(32), amount, JSON.stringify({ kind: 'private', source: 'regel', ...(ask ? { ask: true } : {}) }));
-    old('7', -1111); old('8', -2222); old('9', -3333, true);
-    const later = createBank({ store, worker, origin, vault, aiVault, fetchImpl, classifierFactory, today: () => '2027-02-01', now: () => Date.parse('2027-02-01T09:00:00Z') });
-    bankList = []; for (let i = 0; i < 2; i++) await later.fetchTransactions(true);
-    const month = openQuestions().filter(n => /Warenhausbeispiel im Januar/.test(n.title)); assert.equal(month.length, 1);
-    assert.match(month[0].text, /2 Käufe.*11,11 €.*22,22 €/); assert.doesNotMatch(month[0].text, /33,33/);
-    const shown = async () => (await call('/api/local/bank')).transactions.filter(t => t.date === '2027-01-10').length;
-    assert.equal(await shown(), 2, 'zurückholbar, solange die Frage offen ist'); db.prepare("UPDATE ai_notes SET status='done' WHERE title=?").run(month[0].title); assert.equal(await shown(), 0);
-    db.prepare("DELETE FROM bank_transactions WHERE date='2027-01-10'").run(); await later.stop?.(); }
+  assert.deepEqual([tB().status, tB().s.kind, tB().s.description], ['open', 'expense', 'Höhenverstellbarer Schreibtisch']); assert.equal(openQuestions().filter(n => n.tx_id === tB().id).length, 1);
+  // Mit 20 % gebucht: Der Beleg hängt danach an der Buchung.
+  await call('/api/local/bank/book', { items: [{ id: tB().id, decision: { kind: 'expense', description: 'Schreibtisch', category: 'Büro & Telefon', share: 20 } }] }); await services.matcher.run();
+  assert.deepEqual((await entries()).filter(e => e.description === 'Schreibtisch').map(e => [e.amount, e.file_name]), [[2040, 'Amazon-2.pdf']]);
+  // I3: Alltagskauf: Beleg und Umsatz bleiben offen, ohne eigene Frage. Nach „privat“ ist auch der Beleg abgelegt.
+  const a3 = await ingest('amz-alltag', 'Amazon-3.pdf', amzReceipt('AMZ-3', 12.49, 'Kaffeefilter')); assert.equal(drafts().find(x => x.id === a3).status, 'ready', 'nicht mehr still abgelegt');
+  await fetchBank([amz('amz3', '12.49', day(0))]); await services.matcher.run(); const tC = () => txs().find(t => t.amount === -1249);
+  assert.equal(tC().status, 'open'); assert.match(tC().s.reason, /Kaffeefilter/); assert.ok(!openQuestions().some(n => n.tx_id === tC().id));
+  await call('/api/local/bank/book', { items: [{ id: tC().id, decision: { kind: 'private', reason: 'privat' } }] }); await services.matcher.run(); assert.equal(drafts().find(x => x.id === a3).status, 'private');
+  // I4: früher still aussortiert (vor dieser Regel) und der Beleg zeigt Arbeitsmaterial: wieder öffnen, einmal fragen.
+  await fetchBank([amz('amz4', '33.33', day(1))]); const tD = () => txs().find(t => t.amount === -3333);
+  db.prepare("UPDATE bank_transactions SET status='ignored',suggestion=?,decision=? WHERE id=?").run('{"kind":"private","source":"regel","auto":true}', '{"kind":"private"}', tD().id);
+  await ingest('amz-stativ', 'Amazon-4.pdf', amzReceipt('AMZ-4', 33.33, 'Stativ')); await services.matcher.run();
+  assert.equal(tD().status, 'open'); assert.equal(openQuestions().filter(n => n.tx_id === tD().id).length, 1);
 
   // ---- J: aus PayPal-Guthaben bezahlt: gleich eine Frage, kein dreiwöchiges Warten ----
   const bal = await ingest('guthaben', 'Guthaben.pdf', receipt({ vendor: 'Novo Beispiel', invoice_number: 'NB-77', gross_total: 22.88, description: 'Stromadapter', paid_from_balance: true }));

@@ -128,8 +128,10 @@ export function dropDateRemark(note, txDate, today) {
   return String(note).split(/(?<=[.!?])\s+/).filter(s => !(/(datum|gebucht|buchung|wertstellung)/i.test(s) && (/(nach heute|zukunft|künftig|noch nicht|morgen|später als heute|vorausdatiert|vordatiert)/i.test(s) || s.includes(iso) || s.includes(german) || s.includes(short)))).join(' ').replace(/^(Außerdem|Zudem|Und)\s+/i, '').trim();
 }
 
-// Vorschlag für den Umsatz eines Kaufhauses, dessen Beleg nach Arbeitsmaterial aussieht. Nie automatisch.
-export const mixedSuggestion = (d, rule) => ({ kind: 'expense', description: String(d.description || d.vendor).slice(0, 80), category: d.category || 'Material & Waren', share: d.share > 0 ? d.share : 100, reason: rule.reason + '. Bitte selbst entscheiden (sonst privat).', confidence: 'niedrig', source: 'regel', auto: false, ask: true });
+// Vorschlag für den Umsatz eines Kaufhauses, sobald der Beleg die Ware nennt. Nie automatisch.
+export const mixedSuggestion = (d, rule) => rule.work
+  ? { kind: 'expense', description: String(d.description || d.vendor).slice(0, 80), category: d.category || 'Material & Waren', share: d.share > 0 ? d.share : 100, reason: rule.reason + '. Bitte selbst entscheiden (sonst privat).', confidence: 'niedrig', source: 'regel', auto: false, ask: true }
+  : { kind: 'private', reason: rule.reason + (d.description ? ': ' + String(d.description).slice(0, 120) : '') + '. Vermutlich privat, bitte kurz prüfen.', confidence: 'niedrig', source: 'regel', auto: false, ask: true };
 
 export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = () => Date.now(), waitDays = MATCH_DAYS }) {
   const db = store.sqlite;
@@ -165,7 +167,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
   // Belege aus E-Mails mit 0 % geschäftlich werden nicht gebucht, sondern als „privat“ abgelegt (zurückholbar).
   // Ausnahme: Beim selben Anbieter wurde bisher ein geschäftlicher Anteil gebucht. Dann entscheidet Mark.
   // Belege, die Mark von Hand hochlädt oder zurückgeholt hat, bleiben stehen.
-  const fileable = r => r.d?.type === 'expense' && r.d.share === 0 && r.from.kind === 'mail' && !r.from.restored;
+  const fileable = r => r.d?.type === 'expense' && r.d.share === 0 && r.from.kind === 'mail' && !r.from.restored && !r.x?.rule?.mixed;
   function fileZero(r, summary) {
     const hist = r.x?.rule?.kind === 'private' ? null : lastShare(r.d.vendor);
     if (hist > 0) {
@@ -215,14 +217,20 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
         // wieder öffnen und einmal fragen. Selbst entschiedene Umsätze (ohne Regel) bleiben, wie sie sind.
         if (!tx && r.x.rule?.mixed && has('bank_transactions')) {
           const old = findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,suggestion,'open' status FROM bank_transactions WHERE status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private' AND json_extract(suggestion,'$.source')='regel'").all());
-          // Mark hat die Rückfrage schon mit „privat“ beantwortet: dann ist auch der Beleg erledigt.
-          if (old && parse(old.suggestion)?.ask) { if (receiptAi.filePrivate(r.id, 'Privat laut deiner Antwort zur Abbuchung. Nicht gebucht.')) summary.private++; continue; }
+          // Mark hat den Umsatz als privat bestätigt oder nichts spricht dagegen: dann ist auch der Beleg erledigt.
+          if (old && (parse(old.suggestion)?.ask || !r.x.rule.work)) { if (receiptAi.filePrivate(r.id, 'Die Abbuchung ist als privat erledigt. Nicht gebucht.')) summary.private++; continue; }
           if (old && askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': ' + (d.description || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Die Abbuchung hatte ich als privat aussortiert. Ich habe sie wieder geöffnet, weil der Kauf nach Arbeitsmaterial aussieht. Geschäftlich oder privat?', old.id)) {
             db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,suggestion=?,updated=?,version=version+1 WHERE id=? AND status='ignored'").run(JSON.stringify(mixedSuggestion(d, r.x.rule)), stamp(), old.id); summary.questions++;
           }
           if (old) continue;
         }
         if (tx) {
+          // Kaufhaus: Der Beleg nennt die Ware, also steht sie auch beim offenen Umsatz. Ohne Arbeitsmittel reicht das.
+          if (r.x.rule?.mixed) {
+            const next = JSON.stringify(mixedSuggestion(d, r.x.rule));
+            db.prepare("UPDATE bank_transactions SET suggestion=?,updated=?,version=version+1 WHERE id=? AND status='open' AND suggestion IS NOT ?").run(next, stamp(), tx.id, next);
+            if (!r.x.rule.work) continue;
+          }
           // Kamera, Technik u. Ä.: nie von allein buchen, einmal nachfragen.
           if (r.x.rule?.kind === 'ask') { if (askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': geschäftlich? ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Die Abbuchung ist da. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.', tx.id)) summary.questions++; continue; }
           if ((r.x.confidence !== 'hoch' && r.x.rule?.kind !== 'business') || missingFor(d).length) continue;
