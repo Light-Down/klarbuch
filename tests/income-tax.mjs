@@ -31,7 +31,10 @@ try{
  // § 13b: ausländische Anbieter mit und ohne Beleg, private Kategorien und andere Jahre zählen nicht.
  {const db=store.sqlite,add=(id,date,description,amount,note='',category='Software & Abos')=>db.prepare("INSERT INTO entries (id,date,type,description,category,amount,classification,note,archived,created,version) VALUES (?,?,'expense',?,?,?,'operating',?,0,'x',1)").run(id,date,description,category,amount,note);
   add('f1','2026-05-01','Tailscale VPN',449);add('f2','2026-06-01','Claude Abo',1714,'21,42 €, davon 80 % geschäftlich');add('f3','2025-06-01','Adobe',1000);add('f4','2026-06-02','IONOS Domain',150);
-  assert.deepEqual(foreignServices(db,2026),[{vendor:'Anthropic (Claude)',gross:2142,count:1,status:'unknown'},{vendor:'Tailscale',gross:449,count:1,status:'unknown'}]);db.prepare("DELETE FROM entries WHERE id LIKE 'f_'").run();}
+  assert.deepEqual(foreignServices(db,2026),[{vendor:'Anthropic (Claude)',gross:2142,count:1,status:'unknown'},{vendor:'Tailscale',gross:449,count:1,status:'unknown'}]);
+  // Rechnung ohne Steuer zählt als „ohne“, eine PayPal-Zahlungsbestätigung sagt nichts aus.
+  const fake={prepare:q=>/FROM receipt_drafts/.test(q)?{all:()=>[{entry_id:'f1',file_name:'Beleg für Ihre Zahlung an Tailscale.pdf',extraction:'{"vat":0}'},{entry_id:'f2',file_name:'Invoice-1.pdf',extraction:'{"vat":0}'}]}:/sqlite_master/.test(q)?{get:()=>1}:db.prepare(q)};
+  assert.deepEqual(foreignServices(fake,2026).map(x=>x.status),['none','unknown']);db.prepare("DELETE FROM entries WHERE id LIKE 'f_'").run();}
  let initial=await (await service.route(req('GET'))).json();assert.equal(initial.input.version,0);assert.equal(store.read().entries.length,0);
  await service.route(req('POST',complete(),undefined,'/api/local/income-tax/calculate'));assert.equal(store.read().settings.length,0);
  await assert.rejects(()=>service.route(req('POST',complete(),'http://evil.invalid')),/akzeptiert/);
