@@ -84,6 +84,7 @@ html[data-theme=light] #finance .btn.primary{border-color:var(--green, #524975)}
 html[data-theme=light] #taxes .tax-hero-amount.is-refund{color:var(--green,#524975)}
 html[data-theme=light] #taxes .tax-segment button[aria-checked=true]{background:#dfdafc}
 html[data-theme=light] #taxes .tax-check input{accent-color:var(--green,#524975)}
+html[data-theme=light] .tax-home-grid button[aria-pressed=true]{background:var(--primary,#524975);border-color:var(--primary,#524975)}
 /* income-overview.css */
 /* online-sync.css */
 html[data-theme=light] #online-billing button:hover{background:#423a62}

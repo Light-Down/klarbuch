@@ -22,12 +22,21 @@ export const BUSINESS_RULES = owner.businessRules.map(([pattern, booking]) => [n
 // Käufe, die geschäftlich oder privat sein können: nie automatisch, immer nachfragen.
 export const ASK_RULES = (owner.askRules || []).map(([pattern, label]) => [new RegExp(pattern), label]);
 
+// Kaufhäuser, die als privat gelten, in denen aber auch Arbeitsmittel gekauft werden (Amazon). Nennt der Beleg ein
+// Arbeitsmittel, wird gefragt statt still aussortiert. Der Kontoumsatz allein nennt die Ware nicht.
+export const MIXED_SHOPS = (owner.mixedShops || []).map(([pattern, label]) => [new RegExp(pattern), label]);
+export const WORK_ITEMS = /kamera|camera|objektiv|stativ|tripod|gimbal|smallrig|topgriff|tophandle|blitzgerat|aufsteckblitz|softbox|studioleuchte|videoleuchte|mikrofon|microphone|speicherkarte|sdkarte|sdxc|cfexpress|externessd|ssdfestplatte|nvme|festplatte|usbstick|ladegerat|netzteil|charger|powerbank|usbhub|dockingstation|monitor|bildschirm|tastatur|computermaus|laptop|notebook|macbook|schreibtisch|burostuhl|burobedarf|drucker|toner|druckerpatrone|fotopapier|fachbuch|versandtasche|briefumschl/;
+export const mixedShop = flat => MIXED_SHOPS.find(([re]) => re.test(flat))?.[1] || null;
+
 const fits = (b, cents) => !Array.isArray(b.amounts) || !b.amounts.length || b.amounts.includes(Math.abs(Math.round(Number(cents) || 0)));
 const businessOf = b => ({ description: b.description, category: b.category, share: b.share });
 
 // Erste passende Regel für einen Text (Händler, Verwendungszweck oder Beleg) und Betrag in Cent.
+// Beim Kaufhaus mit Arbeitsmittel im Text: Rückfrage mit mixed: true.
 // { kind: 'private', reason } | { kind: 'business', description, category, share } | { kind: 'ask', reason } | null
 export function ownerRule(text, cents, { flat = squash(text) } = {}) {
+  const shop = mixedShop(flat);
+  if (shop && WORK_ITEMS.test(flat)) return { kind: 'ask', reason: shop + '-Kauf, der fürs Geschäft sein könnte', mixed: true };
   for (const [re, reason] of PRIVATE_RULES) if (re.test(flat)) return { kind: 'private', reason };
   for (const [re, b] of BUSINESS_RULES) if (re.test(flat) && fits(b, cents)) return { kind: 'business', ...businessOf(b) };
   for (const [re, reason] of ASK_RULES) if (re.test(flat)) return { kind: 'ask', reason };

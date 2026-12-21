@@ -459,6 +459,8 @@ html[data-theme=dark] #taxes .tax-more-lead{color:var(--muted,#b0aeb6)}
 html[data-theme=dark] #tax-reserve .tax-reserve-list{border-top:1px solid #65616c14}
 html[data-theme=dark] #tax-reserve .tax-reserve-list li{border-bottom:1px solid #65616c14}
 html[data-theme=dark] .tax-provisional{color:var(--muted,#afacb5)}
+html[data-theme=dark] .tax-home-grid button{border:1px solid var(--line,#38353f)}
+html[data-theme=dark] .tax-home-grid button[aria-pressed=true]{background:var(--primary,#7e66ca);border-color:var(--primary,#877bbd);color:var(--on-primary,#f6f3fc)}
 /* income-overview.css */
 /* online-sync.css */
 html[data-theme=dark] #online-billing button:hover{background:#7e66ca}
