@@ -122,6 +122,9 @@ export function planSuggestion(tx, flat = squash(tx.party + ' ' + tx.text)) {
 export function obviousSuggestion(tx) {
   const flat = squash(tx.party + ' ' + tx.text);
   if (owner.ownAccountPattern && new RegExp(owner.ownAccountPattern).test(squash(tx.party))) return { kind: 'private', reason: 'Familie oder eigenes Konto. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
+  // Kaufhäuser wie Amazon: Der Umsatz nennt die Ware nicht. Immer offen lassen, Mark prüft selbst.
+  const shop = tx.amount < 0 && mixedShop(flat);
+  if (shop) return { kind: 'private', reason: shop + '-Kauf. Vermutlich privat, bitte kurz prüfen.', confidence: 'niedrig', source: 'regel', auto: false, ask: true };
   for (const [re, reason] of PRIVATE_RULES_) if (re.test(flat)) return { kind: 'private', reason: reason + '. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
   const plan = planSuggestion(tx, flat); if (plan) return plan;
   if (tx.amount >= 0) return null;
@@ -369,8 +372,7 @@ export function createBank({ store, worker, origin, environment = { testing: fal
   // Wie Mark denselben Händler bisher gebucht hat: Daraus wird ein Vorschlag, bevor die KI gefragt wird.
   const pastDecisions = () => db.prepare("SELECT date,amount,party,text,decision FROM bank_transactions WHERE status IN ('booked','ignored') AND decision IS NOT NULL ORDER BY date DESC LIMIT 1500").all().map(r => { try { return { ...r, decision: JSON.parse(r.decision) }; } catch { return null; } }).filter(Boolean);
 
-  // Kaufhäuser wie Amazon gelten als privat. Liegt zum Umsatz aber ein Beleg mit Arbeitsmaterial bereit, wird gefragt.
-  // Die Frage selbst stellt der Abgleich (local-match.mjs), hier unterbleibt nur das stille Aussortieren.
+  // Liegt zum Umsatz eines Kaufhauses schon ein Beleg bereit, steht die Ware gleich im Vorschlag.
   const isMixed = r => r.amount < 0 && !!mixedShop(squash(r.party + ' ' + r.text));
   function mixedHint(r) {
     if (!isMixed(r)) return null;
@@ -381,22 +383,6 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     } catch (e) { if (!/no such table/.test(e?.message)) console.error('Rückfrage zum Kaufhaus:', e?.message || e); }
     return null;
   }
-  // Der Kontoumsatz nennt die Ware nicht. Deshalb einmal je abgeschlossenem Monat eine Sammelfrage zu den Käufen,
-  // die ohne Rückfrage als privat aussortiert wurden (ab Dezember 2026).
-  function askMixedMonth() {
-    const month = addDays(today().slice(0, 7) + '-01', -1).slice(0, 7), key = 'bank/kaufhaus-gefragt/' + month;
-    if (month < '2026-12' || settings.get(key)) return 0;
-    const rows = db.prepare("SELECT * FROM bank_transactions WHERE status='ignored' AND amount<0 AND date LIKE ? ORDER BY date").all(month + '-%')
-      .filter(r => { const s = r.suggestion ? JSON.parse(r.suggestion) : null, d = r.decision ? JSON.parse(r.decision) : null; return d?.kind === 'private' && s?.source === 'regel' && !s.ask && isMixed(r); });
-    if (!rows.length) { settings.set(key, { at: new Date(now()).toISOString(), ids: [] }); return 0; }
-    const shop = mixedShop(squash(rows[0].party + ' ' + rows[0].text)), name = new Date(month + '-15T12:00:00Z').toLocaleDateString('de-DE', { month: 'long', timeZone: 'UTC' });
-    const title = `${shop} im ${name}: War etwas fürs Geschäft dabei?`;
-    settings.set(key, { at: new Date(now()).toISOString(), title, ids: rows.map(r => r.id) });
-    addNote('frage', title, `${rows.length === 1 ? 'Einen Kauf habe' : rows.length + ' Käufe habe'} ich als privat aussortiert: ${rows.slice(0, 30).map(r => de(r.date) + ' ' + euro(Math.abs(r.amount))).join(', ')}${rows.length > 30 ? ' und weitere' : ''}. Falls etwas für die Arbeit war, tippe beim Umsatz unter Bankkonto → „Erledigt in den letzten Tagen“ auf „Zurückholen“ und buche ihn. Die Käufe stehen dort, solange diese Frage offen ist. Sonst hier auf „Erledigt“ tippen.`);
-    return 1;
-  }
-  // Umsätze offener Sammelfragen bleiben auf der Bankseite sichtbar (sonst nur drei Tage).
-  const askedMonthIds = () => db.prepare("SELECT value FROM settings WHERE key LIKE 'bank/kaufhaus-gefragt/%'").all().flatMap(r => { try { const v = JSON.parse(r.value); return v.title && db.prepare("SELECT 1 FROM ai_notes WHERE title=? AND status='open'").get(v.title) ? v.ids : []; } catch { return []; } });
   async function suggest(ids) {
     const rows = ids.map(id => db.prepare('SELECT * FROM bank_transactions WHERE id=?').get(id)).filter(r => r && r.status === 'open' && !r.suggestion);
     if (!rows.length) return;
@@ -466,7 +452,6 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     if (fresh.length) { try { await beforeSuggest(fresh); } catch (e) { console.error('Abgleich vor den Vorschlägen:', e?.message || e); } }
     await suggest(fresh);
     const summary = await afterFetch(fresh, manual);
-    summary.questions += askMixedMonth();
     return { fetched: fresh.length, ...summary };
   }
 
@@ -580,7 +565,7 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     if (p === '/api/local/bank/mirror' && m === 'GET') { if (!ownBank) fail('Diese Umgebung gibt keine Bankdaten weiter.', 404); return json(mirrorExport()); }
     if (p === '/api/local/bank' && m === 'GET') {
       const raw = config(), mirror = mirrorUrl ? raw.mirror || {} : null, c = mirror ? { ...raw, session: mirror.session || null, lastFetch: mirror.lastFetch || null, lastFetchKind: mirror.lastFetchKind || null, pending: null } : raw, key = mirror ? true : ownBank ? await vault.get('private-key') : null;
-      const rows = db.prepare("SELECT * FROM bank_transactions WHERE status IN ('open','booking') OR updated>=? OR id IN (SELECT value FROM json_each(?)) ORDER BY date DESC, created DESC LIMIT 300").all(new Date(now() - 3 * 864e5).toISOString(), JSON.stringify(askedMonthIds()));
+      const rows = db.prepare("SELECT * FROM bank_transactions WHERE status IN ('open','booking') OR updated>=? ORDER BY date DESC, created DESC LIMIT 300").all(new Date(now() - 3 * 864e5).toISOString());
       return json({
         environment: environment.testing ? 'test' : 'main', appId: c.appId, keyStored: !!key, redirectUrl: REDIRECT_URL, bankName: owner.bankName,
         mirrored: mirror ? { at: mirror.at || null } : null, bankOff: !ownBank && !mirror,

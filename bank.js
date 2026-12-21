@@ -144,7 +144,7 @@
     const meta = [t.what, t.via ? 'über ' + t.via : '', dayDe(t.date)].filter(Boolean);
     const initial = (t.title || t.party || '?').replace(/[^A-Za-zÄÖÜäöü0-9]/g, '').charAt(0).toUpperCase() || '?';
     const why = s.reason ? `${s.source === 'ki' ? 'Vorschlag der KI' : s.source === 'regel' ? 'Regel' : 'Hinweis'}: ${esc(s.reason)}${s.confidence && s.confidence !== 'hoch' ? ' (Sicherheit ' + esc(s.confidence) + ')' : ''}` : '';
-    const reason = !changed(t) && s.reason && !['private', 'skip'].includes(d.kind) ? ' ' + esc(sentence(s.reason)) : '';
+    const reason = !changed(t) && s.reason && (s.ask || !['private', 'skip'].includes(d.kind)) ? ' ' + esc(sentence(s.reason)) : '';
     const amt = intern ? '± ' + eur(Math.abs(t.amount)) : (income ? '+ ' : '− ') + eur(Math.abs(t.amount));
     return `<li class="ko-txn bk-card ${income ? 'is-in' : 'is-out'} ${leaving.has(t.id) ? 'is-leaving' : ''}" data-id="${esc(t.id)}" style="animation-delay:${Math.min(i, 8) * 60}ms">
       <div class="ko-txn__head">
