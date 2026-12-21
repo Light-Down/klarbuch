@@ -18,6 +18,8 @@ import { berlinDate } from './local-storage.mjs';
 const DAY = 864e5;
 // So lange darf eine Abbuchung nach dem Rechnungsdatum kommen (Vodafone bucht z. B. erst nach ~12 Tagen ab).
 export const MATCH_DAYS = 21;
+// Ältere Barbelege bucht der Abgleich nicht von allein, die sieht Mark sich an.
+const CASH_DAYS = 60;
 const day = d => Date.parse(d + 'T12:00:00Z');
 const de = d => String(d || '').split('-').reverse().join('.');
 const euro = c => (Math.abs(c) / 100).toFixed(2).replace('.', ',') + ' €';
@@ -167,14 +169,17 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
   // Belege aus E-Mails mit 0 % geschäftlich werden nicht gebucht, sondern als „privat“ abgelegt (zurückholbar).
   // Ausnahme: Beim selben Anbieter wurde bisher ein geschäftlicher Anteil gebucht. Dann entscheidet Mark.
   // Belege, die Mark von Hand hochlädt oder zurückgeholt hat, bleiben stehen.
-  const fileable = r => r.d?.type === 'expense' && r.d.share === 0 && r.from.kind === 'mail' && !r.from.restored && !r.x?.rule?.mixed;
+  // Ein Scan wird nur abgelegt, wenn der Kommentar ausdrücklich „privat“ sagt.
+  const fileable = r => r.d?.type === 'expense' && r.d.share === 0 && (r.from.kind === 'mail' || (r.from.kind === 'scan' && r.x?.shareFromComment)) && !r.from.restored && !r.x?.rule?.mixed;
+  // Anteil fürs Buchen: Marks Wort zum Scan, sonst feste Regel, sonst wie zuletzt bei diesem Anbieter, sonst der Vorschlag.
+  const shareFor = (r, d) => r.x.shareFromComment || r.from.shareByHand ? d.share : r.x.rule?.kind === 'business' ? r.x.rule.share : lastShare(d.vendor) ?? d.share;
   function fileZero(r, summary) {
-    const hist = r.x?.rule?.kind === 'private' ? null : lastShare(r.d.vendor);
+    const hist = r.x?.rule?.kind === 'private' || r.x?.shareFromComment ? null : lastShare(r.d.vendor);
     if (hist > 0) {
       if (askOnce('privat-oder-nicht/' + r.id, 'Privat oder geschäftlich: ' + (r.d.vendor || r.file_name), 'Die KI hält „' + (r.d.description || r.file_name) + '“ (' + euro(r.d.gross) + ') für privat, bei diesem Anbieter hast du zuletzt aber ' + hist + ' % geschäftlich gebucht. Der Beleg liegt unter Belege → Einlesen.')) summary.questions++;
       return false;
     }
-    const reason = r.x?.rule?.kind === 'private' ? 'Privat laut deiner Regel: ' + r.x.rule.reason + '. Nicht gebucht.' : 'Privat (0 % geschäftlich), nicht gebucht.' + (r.x?.shareReason ? ' ' + r.x.shareReason : '');
+    const reason = r.x?.rule?.kind === 'private' ? 'Privat laut deiner Regel: ' + r.x.rule.reason + '. Nicht gebucht.' : r.x?.shareFromComment ? 'Privat laut deinem Kommentar. Nicht gebucht.' : 'Privat (0 % geschäftlich), nicht gebucht.' + (r.x?.shareReason ? ' ' + r.x.shareReason : '');
     if (receiptAi.filePrivate(r.id, reason)) summary.private++;
     return true;
   }
@@ -211,8 +216,19 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           summary.discarded++; continue;
         }
         if (fileable(r) && fileZero(r, summary)) continue;
+        // Bar bezahlt (nur Scans): Auf dem Konto kommt nie etwas an, also gleich buchen. Nicht bei unsicher gelesenen oder
+        // alten Belegen und nicht, wenn es rund um den Tag schon eine Buchung über denselben Betrag gibt.
+        if (r.x.paidCash) {
+          const share = shareFor(r, d), draft = { ...d, share, note: ['Bar bezahlt', d.note].filter(Boolean).join(' · ').slice(0, 300) }, amount = bookingFor(draft).amount;
+          const sure = r.x.confidence === 'hoch' && r.x.rule?.kind !== 'ask' && share > 0 && !missingFor(draft).length && day(today()) - day(d.date) <= CASH_DAYS * DAY;
+          if (!sure || hit || entriesNear(d.date, 4, 4).some(e => e.amount === amount || grossOf(e).gross === d.gross)) continue;
+          if (db.prepare('UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status=?').run(JSON.stringify(draft), stamp(), r.id, r.version, 'ready').changes !== 1) continue;
+          await receiptAi.accept(r.id);
+          addNote('gebucht', (d.vendor || 'Beleg') + ': ' + euro(amount) + ' bar gebucht', 'Gescannter Beleg vom ' + de(d.date) + ' über ' + euro(d.gross) + ', bar bezahlt' + (share < 100 ? ', ' + share + ' % geschäftlich' : '') + '. Falls das nicht stimmt: Buchung unter Buchungen ändern.');
+          summary.booked++; continue;
+        }
         // Buchung mit anderem Beleg (hit.taken): Das kann ein zweiter gleicher Kauf sein. Dann gibt es dazu eine eigene Abbuchung.
-        const tx = has('bank_transactions') ? findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0").all()) : null;
+        let tx = has('bank_transactions') ? findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0").all()) : null;
         // Der Kontoumsatz eines Kaufhauses wurde schon als privat aussortiert, bevor der Beleg das Arbeitsmittel gezeigt hat:
         // wieder öffnen und einmal fragen. Selbst entschiedene Umsätze (ohne Regel) bleiben, wie sie sind.
         if (!tx && r.x.rule?.mixed && has('bank_transactions')) {
@@ -224,6 +240,11 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           }
           if (old) continue;
         }
+        // Die Abbuchung liegt schon als privat aussortiert da, der Kommentar zum Scan sagt aber geschäftlich: Marks Wort gilt.
+        if (!tx && r.x.shareFromComment && d.share > 0 && r.x.confidence === 'hoch' && !missingFor(d).length && has('bank_transactions')) {
+          const old = findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,'open' status FROM bank_transactions WHERE status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private'").all());
+          if (old && db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,updated=?,version=version+1 WHERE id=? AND status='ignored'").run(stamp(), old.id).changes === 1) tx = old;
+        }
         if (tx) {
           // Kaufhaus: Der Beleg nennt die Ware, also steht sie auch beim offenen Umsatz. Ohne Arbeitsmittel reicht das.
           if (r.x.rule?.mixed) {
@@ -234,7 +255,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           // Kamera, Technik u. Ä.: nie von allein buchen, einmal nachfragen.
           if (r.x.rule?.kind === 'ask') { if (askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': geschäftlich? ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Die Abbuchung ist da. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.', tx.id)) summary.questions++; continue; }
           if ((r.x.confidence !== 'hoch' && r.x.rule?.kind !== 'business') || missingFor(d).length) continue;
-          const share = r.x.rule?.kind === 'business' ? r.x.rule.share : lastShare(d.vendor) ?? d.share;
+          const share = shareFor(r, d);
           if (!(share > 0)) continue;
           const draft = { ...d, share, note: [/Kontoumsatz am/.test(d.note || '') ? '' : 'Bankumsatz ' + de(tx.date), merchantOf(tx).via ? 'über ' + merchantOf(tx).via : '', d.note].filter(Boolean).join(' · ').slice(0, 300) };
           if (db.prepare('UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status=?').run(JSON.stringify(draft), stamp(), r.id, r.version, 'ready').changes !== 1) continue;
@@ -246,7 +267,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           catch (e) { db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,updated=?,version=version+1 WHERE id=? AND status='booking'").run(stamp(), tx.id); throw e; }
           db.prepare("UPDATE bank_transactions SET status='booked',result=?,updated=?,version=version+1 WHERE id=?").run(JSON.stringify({ entryId, amount: bookingFor(draft).amount, draftId: r.id }), stamp(), tx.id);
           closeNotes(tx.id);
-          addNote('gebucht', (d.vendor || 'Beleg') + ': ' + euro(bookingFor(draft).amount) + ' gebucht', 'Beleg vom ' + de(d.date) + ' und Abbuchung vom ' + de(tx.date) + ' über ' + euro(d.gross) + ' gehören zusammen. Einmal gebucht als „' + draft.description + '“' + (share < 100 ? ', ' + share + ' % geschäftlich wie zuletzt bei diesem Anbieter' : '') + ', der Beleg hängt dran. Falls das nicht stimmt: Buchung unter Buchungen ändern.', tx.id);
+          addNote('gebucht', (d.vendor || 'Beleg') + ': ' + euro(bookingFor(draft).amount) + ' gebucht', 'Beleg vom ' + de(d.date) + ' und Abbuchung vom ' + de(tx.date) + ' über ' + euro(d.gross) + ' gehören zusammen. Einmal gebucht als „' + draft.description + '“' + (share < 100 ? ', ' + share + ' % geschäftlich' + (r.x.shareFromComment ? ' laut deinem Kommentar' : r.from.shareByHand ? '' : ' wie zuletzt bei diesem Anbieter') : '') + ', der Beleg hängt dran. Falls das nicht stimmt: Buchung unter Buchungen ändern.', tx.id);
           summary.booked++; continue;
         }
         // Mit Guthaben bezahlt: Auf dem Konto kommt nie etwas an. Gleich einmal fragen statt drei Wochen zu warten.
@@ -255,8 +276,8 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           continue;
         }
         // Noch keine Abbuchung: normal in den ersten Tagen. Erst danach genau einmal fragen.
-        if (r.from.kind === 'mail' && now() - Date.parse(r.created) > waitDays * DAY && day(today()) - day(d.date) > waitDays * DAY)
-          if (askOnce('beleg/' + r.id, 'Beleg ohne Abbuchung: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Auch nach ' + waitDays + ' Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.')) summary.questions++;
+        if (['mail', 'scan'].includes(r.from.kind) && now() - Date.parse(r.created) > waitDays * DAY && day(today()) - day(d.date) > waitDays * DAY)
+          if (askOnce('beleg/' + r.id, 'Beleg ohne Abbuchung: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Auch nach ' + waitDays + ' Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du bar oder mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.')) summary.questions++;
       } catch (e) { console.error('Abgleich Beleg:', r.file_name, e?.message || e); }
     }
   }
