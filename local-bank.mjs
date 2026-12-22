@@ -4,7 +4,7 @@
 // (Mac-Schlüsselbund bzw. privates Verzeichnis auf dem Fuji) und geht nie an den Browser.
 // Doku: https://enablebanking.com/docs/api/latest/
 import { owner } from './local-owner.mjs';
-import { PRIVATE_RULES as PRIVATE_RULES_, ownerRule } from './local-rules.mjs';
+import { PRIVATE_RULES as PRIVATE_RULES_, ownerRule, mixedShop } from './local-rules.mjs';
 import { createPrivateKey, createSign, createHash, randomUUID, randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { json, fail } from './common.mjs';
@@ -12,7 +12,7 @@ import { secretVault, settingsStore } from './local-secrets.mjs';
 import { runtimeState, splitSettings } from './local-runtime.mjs';
 import { berlinDate } from './local-storage.mjs';
 import { merchantOf, kindOf } from './local-finance.mjs';
-import { historySuggestion, dropDateRemark, grossOf } from './local-match.mjs';
+import { historySuggestion, dropDateRemark, grossOf, findBankForDraft, mixedSuggestion } from './local-match.mjs';
 
 export const API = 'https://api.enablebanking.com';
 export const REDIRECT_URL = owner.bankRedirectUrl;
@@ -122,6 +122,9 @@ export function planSuggestion(tx, flat = squash(tx.party + ' ' + tx.text)) {
 export function obviousSuggestion(tx) {
   const flat = squash(tx.party + ' ' + tx.text);
   if (owner.ownAccountPattern && new RegExp(owner.ownAccountPattern).test(squash(tx.party))) return { kind: 'private', reason: 'Familie oder eigenes Konto. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
+  // Kaufhäuser wie Amazon: Der Umsatz nennt die Ware nicht. Immer offen lassen, Mark prüft selbst.
+  const shop = tx.amount < 0 && mixedShop(flat);
+  if (shop) return { kind: 'private', reason: shop + '-Kauf. Vermutlich privat, bitte kurz prüfen.', confidence: 'niedrig', source: 'regel', auto: false, ask: true };
   for (const [re, reason] of PRIVATE_RULES_) if (re.test(flat)) return { kind: 'private', reason: reason + '. Automatisch als privat aussortiert.', confidence: 'hoch', source: 'regel', auto: true };
   const plan = planSuggestion(tx, flat); if (plan) return plan;
   if (tx.amount >= 0) return null;
@@ -369,6 +372,17 @@ export function createBank({ store, worker, origin, environment = { testing: fal
   // Wie Mark denselben Händler bisher gebucht hat: Daraus wird ein Vorschlag, bevor die KI gefragt wird.
   const pastDecisions = () => db.prepare("SELECT date,amount,party,text,decision FROM bank_transactions WHERE status IN ('booked','ignored') AND decision IS NOT NULL ORDER BY date DESC LIMIT 1500").all().map(r => { try { return { ...r, decision: JSON.parse(r.decision) }; } catch { return null; } }).filter(Boolean);
 
+  // Liegt zum Umsatz eines Kaufhauses schon ein Beleg bereit, steht die Ware gleich im Vorschlag.
+  const isMixed = r => r.amount < 0 && !!mixedShop(squash(r.party + ' ' + r.text));
+  function mixedHint(r) {
+    if (!isMixed(r)) return null;
+    try {
+      for (const x of db.prepare("SELECT draft,extraction FROM receipt_drafts WHERE status='ready' AND json_extract(extraction,'$.rule.mixed')=1").all()) {
+        const d = JSON.parse(x.draft); if (findBankForDraft(d, [{ ...r, status: 'open' }])) return mixedSuggestion(d, JSON.parse(x.extraction).rule);
+      }
+    } catch (e) { if (!/no such table/.test(e?.message)) console.error('Rückfrage zum Kaufhaus:', e?.message || e); }
+    return null;
+  }
   async function suggest(ids) {
     const rows = ids.map(id => db.prepare('SELECT * FROM bank_transactions WHERE id=?').get(id)).filter(r => r && r.status === 'open' && !r.suggestion);
     if (!rows.length) return;
@@ -380,7 +394,7 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     // beide auf dieselbe Buchung zeigen. Schon vergebene Buchungen fallen für den nächsten Umsatz weg.
     const taken = new Set();
     for (const t of db.prepare('SELECT suggestion,decision,result FROM bank_transactions').all()) for (const j of [t.suggestion, t.decision, t.result]) { try { const id = j && JSON.parse(j)?.entryId; if (id) taken.add(id); } catch {} }
-    for (const r of rows) { const s = ruleSuggestion(r, { invoices, entries: entries.filter(e => !taken.has(e.id)) }) || learnedRule(r) || historySuggestion(r, past); if (s?.entryId) taken.add(s.entryId); if (s) set(r.id, s); else rest.push(r); }
+    for (const r of rows) { const s = mixedHint(r) || ruleSuggestion(r, { invoices, entries: entries.filter(e => !taken.has(e.id)) }) || learnedRule(r) || historySuggestion(r, past); if (s?.entryId) taken.add(s.entryId); if (s) set(r.id, s); else rest.push(r); }
     if (!rest.length) return;
     const key = (await aiVault.get('anthropic')) || process.env.ANTHROPIC_API_KEY;
     if (!key) { for (const r of rest) set(r.id, fallbackSuggestion(r)); return; }
@@ -636,7 +650,7 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     if (p === '/api/local/bank/sort-obvious') {
       let privat = 0, booked = 0; const errors = [];
       for (const r of db.prepare("SELECT * FROM bank_transactions WHERE status='open' ORDER BY date").all()) {
-        const s = obviousSuggestion(r); if (!s || !s.auto) continue;
+        const s = mixedHint(r) || obviousSuggestion(r); if (!s || !s.auto) continue;
         if (s.kind === 'expense' && recentEntries(r.date).some(e => e.type === 'expense' && e.amount === Math.abs(r.amount) && Math.abs(Date.parse(e.date) - Date.parse(r.date)) <= 5 * 864e5)) continue;
         try {
           db.prepare('UPDATE bank_transactions SET suggestion=?,updated=?,version=version+1 WHERE id=?').run(JSON.stringify(s), new Date().toISOString(), r.id);

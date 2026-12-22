@@ -113,3 +113,14 @@
 @media (max-width:760px){#tax-reserve .tax-reserve-grid{grid-template-columns:1fr}#tax-reserve .tax-reserve-list li{grid-template-columns:1fr auto}#tax-reserve .tax-reserve-list li span:nth-child(1),#tax-reserve .tax-reserve-list li span:nth-child(4){display:none}}
 
 .tax-provisional{font-size:13px;color:var(--muted,#5b6b63);margin-top:6px}
+
+/* Homeoffice-Kalender */
+.tax-home{max-width:340px;margin:0 0 18px}
+.tax-home-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.tax-home-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.tax-home-name{font-size:12px;opacity:.7}
+.tax-home-grid button{min-height:40px;padding:0;border:1px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.tax-home-grid button[aria-pressed=true]{background:var(--primary,#315b48);border-color:var(--primary,#315b48);color:var(--on-primary,#fff);font-weight:700}
+.tax-home-grid button:disabled{opacity:.35;cursor:default}
+.tax-home-grid button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.tax-home-state{margin:10px 0 0;font-size:13px}

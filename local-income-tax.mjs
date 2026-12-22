@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';
 import {json,fail} from './common.mjs';import {defaults,validateTaxInput,calculateTax,validTaxYear,FIRST_TAX_YEAR,MONTH_FIELDS} from './income-tax-2026.mjs';
-import {validatePayrollEvidence} from './payroll-evidence.mjs';import {owner} from './local-owner.mjs';
+import {validatePayrollEvidence} from './payroll-evidence.mjs';import {owner} from './local-owner.mjs';import {foreignServices} from './foreign-services.mjs';
 export function createIncomeTax({store,environment,root,worker}){
  const berlin=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit'}).format(now).slice(0,7);
  // Neues Steuerjahr ohne gespeicherte Planung: Profil (Minijob, Versicherung, Kirche, Handy/Internet) und den
@@ -53,7 +53,7 @@ export function createIncomeTax({store,environment,root,worker}){
    const income=pay.reduce((a,r)=>a+r.amount,0);
    return json({month,year,provisional:base.provisional,carried:!stored(year),rate,scenario:pickRow.id,uncertain:rows.length>1&&new Set(rows.map(r=>Math.round(r.rate*100))).size>1,monthIncome:income,monthReserve:Math.round(income*rate),payments:pay,stillOpen:pickRow.reserve,monthlyReserve:pickRow.monthlyReserve,owed:pickRow.owed,complete:base.complete});
   }
-  if(p==='/api/local/income-tax'&&request.method==='GET'){const input=validateTaxInput(read());return json({taxNotes:owner.taxNotes,input,result:annotate(input,calculateTax(input,await business(year))),payrollEvidence:evidence(),suggestions:suggestions(),carriedFrom:stored(year)?null:(read().carriedFrom||null)});}
+  if(p==='/api/local/income-tax'&&request.method==='GET'){const input=validateTaxInput(read());return json({taxNotes:owner.taxNotes,foreignServices:foreignServices(db,year),input,result:annotate(input,calculateTax(input,await business(year))),payrollEvidence:evidence(),suggestions:suggestions(),carriedFrom:stored(year)?null:(read().carriedFrom||null)});}
   if(request.method!=='POST')fail('Methode nicht erlaubt.',405);
   if(request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);
   let input,importedEvidence;try{const raw=await request.json();input=validateTaxInput(raw);if(input.year!==year)fail('Das Steuerjahr passt nicht zur Anfrage.');if(raw.payrollEvidence!==undefined){if(p.endsWith('/calculate'))fail('Nachweise nur zusammen mit einer gespeicherten Planung übernehmen.');importedEvidence=validatePayrollEvidence(raw.payrollEvidence);}}catch(e){fail(e.message);}

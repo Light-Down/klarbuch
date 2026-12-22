@@ -59,7 +59,7 @@
    </button>
    ${isOpen?`<div class="rk-body">${hint}${form(d,foreign,e)}
     <div class="bk-actions">${main}<a class="btn" href="/api/local/receipt-ai/${d.id}/file" target="_blank" rel="noopener">Original ansehen ↗</a>${twin?'':`<button class="btn ghost" data-discard="${d.id}">Verwerfen</button>`}</div>
-    <p class="rk-src">${esc(e.documentType||'Beleg')}${x.invoiceNumber?' Nr. '+esc(x.invoiceNumber):''} · ${esc(x.vendor||'')}${d.origin?.kind==='mail'?' · aus E-Mail':''}</p>
+    <p class="rk-src">${esc(e.documentType||'Beleg')}${x.invoiceNumber?' Nr. '+esc(x.invoiceNumber):''} · ${esc(x.vendor||'')}${d.origin?.kind==='mail'?' · aus E-Mail':d.origin?.kind==='scan'?' · gescannt':''}</p>${d.origin?.comment?`<p class="rk-src">Dein Kommentar: „${esc(d.origin.comment)}“</p>`:''}
     ${e.hints?`<details class="bk-raw"><summary>Notiz der KI</summary><p>${esc(e.hints)}</p></details>`:''}
    </div>`:''}
   </li>`;}
@@ -74,10 +74,10 @@
   const all=open(),wait=all.filter(d=>d.waiting),list=all.filter(d=>!d.waiting),tw=twins(all),ready=list.filter(d=>bookable(d)&&!tw.has(d.id)&&!d.duplicates.length),done=state.drafts.filter(d=>d.status==='accepted');
   const todo=list.filter(d=>!ready.includes(d)),ids=all.filter(d=>d.status!=='pending').map(d=>d.id),allOpen=ids.length&&ids.every(id=>opened.has(id));
   const group=(title,rows,extra='')=>rows.length?`<div class="rk-group"><div class="rk-grouphead"><h3>${title} <span class="bk-count">${rows.length}</span></h3>${extra}</div><ul class="rk-list">${rows.map(d=>card(d,tw.has(d.id)?tw.get(d.id):null)).join('')}</ul></div>`:'';
-  panel.innerHTML=`<div class="rk-top"><label class="rai-drop" id="rai-drop"><input type="file" id="rai-input" multiple accept=".pdf,.jpg,.jpeg,.png,.xml,application/pdf,image/jpeg,image/png"><strong>＋ Beleg hinzufügen</strong><span>PDF oder Foto hierher ziehen oder tippen</span></label>
+  panel.innerHTML=`<div class="rk-top"><button type="button" class="ko-btn ko-btn--primary rai-scan" data-scan><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>Beleg scannen</button><label class="rai-drop" id="rai-drop"><input type="file" id="rai-input" multiple accept=".pdf,.jpg,.jpeg,.png,.xml,application/pdf,image/jpeg,image/png"><strong>＋ Beleg hinzufügen</strong><span>PDF oder Foto hierher ziehen oder tippen</span></label>
     ${ids.length?`<button class="btn small" id="rai-toggle-all">${allOpen?'Alle zuklappen':'Alle aufklappen'}</button>`:''}</div>
    ${list.length?group('Bitte ansehen',todo)+group('Bereit zum Buchen',ready,ready.length>1?`<button class="btn primary small" id="rai-all-book" ${busy?'disabled':''}>Alle ${ready.length} buchen · ${eur(ready.reduce((s,d)=>s+d.booking.amount,0))}</button>`:''):'<p class="rai-muted rai-empty">Gerade liegt nichts zum Prüfen an.</p>'}
-   ${wait.length?`<details class="rai-more rai-wait"${wait.some(d=>opened.has(d.id))?' open':''}><summary>${wait.length===1?'1 Beleg aus E-Mails wartet':wait.length+' Belege aus E-Mails warten'} auf die Abbuchung</summary><p class="rai-muted">Hier musst du nichts tun. Sobald die Abbuchung auf dem Konto ist, bucht Klarbuch einmal und hängt den Beleg an. Bei Belegen in Dollar kommt der Euro-Betrag aus der Abbuchung.</p>${group('Abgelegt',wait)}</details>`:''}
+   ${wait.length?`<details class="rai-more rai-wait"${wait.some(d=>opened.has(d.id))?' open':''}><summary>${wait.length===1?'1 Beleg wartet':wait.length+' Belege warten'} auf die Abbuchung</summary><p class="rai-muted">Hier musst du nichts tun. Sobald die Abbuchung auf dem Konto ist, bucht Klarbuch einmal und hängt den Beleg an. Bei Belegen in Dollar kommt der Euro-Betrag aus der Abbuchung.</p>${group('Abgelegt',wait)}</details>`:''}
    ${privateList()}
    ${done.length?`<p class="rai-muted">Heute übernommen: ${done.length} ${done.length===1?'Beleg':'Belege'}. Du findest sie unter Buchungen.</p>`:''}
    <details class="rai-more"><summary>KI-Einstellungen</summary>${settingsForm(false)}<p class="rai-muted">Schlüssel: ${esc(state.keySource||'fehlt')}. Die Belege gehen zum Auslesen an Anthropic.</p></details>`;
@@ -143,6 +143,8 @@
  panel.addEventListener('dragleave',e=>{e.target.closest?.('#rai-drop')?.classList.remove('is-over');});
  panel.addEventListener('drop',e=>{const z=e.target.closest('#rai-drop');if(!z)return;e.preventDefault();z.classList.remove('is-over');upload([...e.dataTransfer.files]);});
 
+ // Aus dem Scan-Dialog: Entwurf aufgeklappt zeigen.
+ window.klarbuchReceipts={open:id=>{opened.add(id);navigate('receipts');document.querySelector('#rp-tab-inbox')?.click();},reload:()=>{if(!host.classList.contains('hide'))load();}};
  const originalNavigate=navigate;navigate=p=>{originalNavigate(p);if(p==='receipts')load();else clearTimeout(poll);};
  if(!document.querySelector('#receipts').classList.contains('hide'))load();else render();
 })();
