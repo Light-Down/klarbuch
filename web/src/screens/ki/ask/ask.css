@@ -1,0 +1,32 @@
+.ask { position: fixed; inset: 12px 12px 12px auto; width: min(460px, calc(100vw - 24px)); max-width: none; height: auto; max-height: none; margin: 0; padding: 0; color: var(--text); animation: ask-in var(--duration-base) var(--ease-out) both; }
+.ask:focus { outline: none; }
+.ask::backdrop { background: transparent; }
+@keyframes ask-in { from { transform: translateX(16px); opacity: 0; } }
+@keyframes ask-up { from { transform: translateY(24px); opacity: 0; } }
+.ask-name { flex: 1; min-width: 0; }
+.ask .ko-ai__head { flex: none; padding-right: var(--space-2); }
+.ask .ko-ai__head .ko-btn { white-space: nowrap; }
+.ask .ko-ai__body { overscroll-behavior: contain; }
+.ask .ko-ai__hello { padding-top: var(--space-3); }
+.ask-turn { display: grid; gap: var(--space-4); flex: none; }
+.ask-turn:last-child:not(:first-child) { min-height: 100%; align-content: start; }
+.ask .ko-msg--me { justify-self: end; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ask .ko-msg__content, .ask .ko-msg__list span { overflow-wrap: anywhere; }
+.ask .ko-msg__list .num { flex: none; max-width: 60%; text-align: right; }
+.ask-wait { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: 14px; }
+.ask-wait .ko-typing { flex: none; }
+.ask-failed { display: grid; gap: var(--space-3); }
+.ask-failed p { color: var(--negative); }
+.ask .ko-followups button { height: auto; min-height: 36px; padding: 6px var(--space-3); text-align: left; }
+.ask .ko-composer { flex: none; }
+.ask .ko-composer__note { color: var(--text-muted); }
+@media (max-width: 900px) {
+  html:has(.ask[open]) { overflow: hidden; }
+  .ask { inset: auto 0 var(--ask-keyboard, 0px); width: 100%; height: min(92dvh, var(--ask-height, 100dvh) - 12px); border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; animation-name: ask-up; }
+  .ask::backdrop { background: rgb(0 0 0 / .55); }
+  .ask .ko-composer { padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
+  /* 16px, sonst zoomt das iPhone beim Antippen hinein. */
+  .ask .ko-composer textarea { font-size: 16px; padding: 11px 0; }
+  .ask .ko-followups button, .ask .ko-ai__prompts button { min-height: 44px; }
+  .ask .ko-send { width: 44px; height: 44px; }
+}
