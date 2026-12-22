@@ -36,6 +36,10 @@ main { min-width: 0; padding: var(--space-8); }
 .topbar-scan { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text); font-weight: 500; }
 .topbar-scan:hover { border-color: var(--border-strong); }
 .topbar-scan .icon { width: 18px; height: 18px; }
+/* Schmaler Rechner: Suchfeld und Scannen gehen vor, der Rest macht Platz. */
+.save-state { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1400px) { .topbar .save-state:not(.save-state-bad) { display: none; } }
+@media (max-width: 1150px) { .topbar-scan span, .topbar .environment-name { display: none; } }
 .bottom-bar, .sheet, .only-mobile { display: none; }
 
 @media (max-width: 900px) {
@@ -59,3 +63,5 @@ main { min-width: 0; padding: var(--space-8); }
   .sheet .segment button { flex: 1; min-height: 40px; }
 }
 @media (max-width: 370px) { .bottom-bar .nav-link { font-size: 10px; } }
+/* Kleine Handys: Mit dem Testschild passt der Schriftzug nicht daneben, das Zeichen bleibt. */
+@media (max-width: 385px) { .topbar:has(.test-badge) .home { width: 38px; overflow: hidden; } }
