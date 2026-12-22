@@ -15,7 +15,7 @@ export const TAX_SOURCES=[
  ['Minijob-Besteuerung','https://magazin.minijob-zentrale.de/minijob-richtig-versteuern/']
 ];
 export const MONTH_FIELDS=['gross','wageTax','churchTax','soli','pension','health','care','unemployment','miniGross','miniWageTax','miniChurchTax','miniSoli','miniPension'];
-export const ANNUAL_FIELDS=['plannedIncome','plannedExpense','plannedDepreciation','employmentExpenses','otherSpecial','otherDeductions','otherInsurance','extraChurchPaid','churchRefunds','advanceIncomeTax','advanceChurchTax','advanceSoli','savedReserve'];
+export const ANNUAL_FIELDS=['plannedIncome','plannedExpense','plannedDepreciation','employmentExpenses','unionDues','otherSpecial','otherDeductions','otherInsurance','extraChurchPaid','churchRefunds','advanceIncomeTax','advanceChurchTax','advanceSoli','savedReserve'];
 export const defaults=(year=FIRST_TAX_YEAR)=>({version:0,year,minijobTaxation:'unknown',insurance:'statutorySickpay',church:true,businessComplete:false,months:Array.from({length:12},(_,i)=>({month:i+1,state:'missing',taxableGross:null,...Object.fromEntries(MONTH_FIELDS.map(k=>[k,null]))})),...Object.fromEntries(ANNUAL_FIELDS.map(k=>[k,0])),employerPension:null,homeOfficeDays:0,homeOfficeDates:[],sharedMonthly:0,sharedPercent:0,sharedMonths:0});
 // Homeoffice-Tagespauschale (§ 4 Abs. 5 Satz 1 Nr. 6c EStG): 6 € je Tag, höchstens 1.260 € im Jahr.
 export const HOME_OFFICE_DAY=600,HOME_OFFICE_MAX=126000;
@@ -40,7 +40,8 @@ export function validateTaxInput(value){
  if(!Number.isSafeInteger(d.version)||d.version<0)throw Error('Bitte die gespeicherten Steuerdaten neu laden.');
  if(!Array.isArray(value.months)||value.months.length!==12)throw Error('Bitte genau zwölf Monate erfassen.');
  d.months=value.months.map((m,i)=>{if(m.month!==i+1||!['missing','actual','planned','none'].includes(m.state))throw Error('Bitte Monatszuordnung und tatsächliche/geplante Werte prüfen.');const row={month:i+1,state:m.state};for(const k of MONTH_FIELDS)row[k]=money(m[k],true);row.taxableGross=money(m.taxableGross??null,true);if(row.taxableGross!==null&&(row.gross===null||row.taxableGross>row.gross))throw Error('Steuer-Brutto darf das Gesamtbrutto nicht übersteigen und benötigt ein Gesamtbrutto.');if(m.state==='none'&&[...MONTH_FIELDS,'taxableGross'].some(k=>(row[k]??0)!==0))throw Error('Ein Monat ohne Einkommen darf keine Beträge enthalten.');return row;});
- for(const k of ANNUAL_FIELDS)d[k]=money(value[k]);d.employerPension=money(value.employerPension,true);
+ for(const k of ANNUAL_FIELDS)d[k]=money(k==='unionDues'?value[k]??0:value[k]); // unionDues kam im Dezember 2026 dazu
+ d.employerPension=money(value.employerPension,true);
  const count=(v,max,label)=>{v=v??0;if(!Number.isSafeInteger(v)||v<0||v>max)throw Error(label);return v;};
  // Einzelne Homeoffice-Tage als Nachweis. Die Zahl bleibt maßgeblich, solange noch nicht jeder Tag ein Datum hat;
  // sie ist aber nie kleiner als die Liste (höchstens 210, mehr Tage bringen keine höhere Pauschale).
@@ -75,7 +76,8 @@ export function calculateTax(raw,business,{month,now=new Date()}={}){
  if(pension*2>rules.retirementMax&&d.employerPension===null)warnings.push('Arbeitgeberanteil zur Rentenversicherung für die Höchstbetragsprüfung ergänzen.');
  const flat=allowances(d),profitBeforeAllowances=business.preliminaryResult+d.plannedIncome-d.plannedExpense-d.plannedDepreciation,profit=profitBeforeAllowances-flat.total;
  const calc=individual=>{
-  const wages=taxableGross+(individual?mini:0),employment=Math.max(0,wages-Math.min(wages,Math.max(123000,d.employmentExpenses)));
+  // Gewerkschaftsbeiträge zählen seit 2026 zusätzlich zum Pauschbetrag (§ 9a Satz 3 EStG).
+  const wages=taxableGross+(individual?mini:0),employment=Math.max(0,wages-Math.max(123000,d.employmentExpenses)-d.unionDues);
   // Employer pension share assumed equal to main-job employee share unless supplied.
   const retirement=Math.max(0,Math.min(rules.retirementMax,pension+employer+sum('miniPension'))-employer);
   const basicHealth=d.insurance==='statutorySickpay'?Math.round(health*.96):health;

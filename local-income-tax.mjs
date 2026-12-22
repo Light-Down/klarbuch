@@ -1,13 +1,14 @@
 import fs from 'node:fs';import path from 'node:path';
 import {json,fail} from './common.mjs';import {defaults,validateTaxInput,calculateTax,validTaxYear,FIRST_TAX_YEAR,MONTH_FIELDS} from './income-tax-2026.mjs';
 import {validatePayrollEvidence} from './payroll-evidence.mjs';import {owner} from './local-owner.mjs';import {foreignServices} from './foreign-services.mjs';
-export function createIncomeTax({store,environment,root,worker}){
+import {buildElster} from './tax-elster.mjs';import {elsterHtml} from './tax-elster-pdf.mjs';import {renderPdf} from './local-pdf.mjs';
+export function createIncomeTax({store,environment,root,worker,tempRoot,render=renderPdf}){
  const berlin=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit'}).format(now).slice(0,7);
  // Neues Steuerjahr ohne gespeicherte Planung: Profil (Minijob, Versicherung, Kirche, Handy/Internet) und den
  // Durchschnitt der abgerechneten Lohnmonate des Vorjahres als „Geplant“ übernehmen. So stimmt die Rücklage
  // schon im Januar ungefähr, bevor die erste Abrechnung des neuen Jahres da ist.
  function carryOver(year,prev){const d=defaults(year);if(!prev)return d;
-  for(const k of ['minijobTaxation','insurance','church','sharedMonthly','sharedPercent','employmentExpenses'])if(prev[k]!==undefined)d[k]=prev[k];
+  for(const k of ['minijobTaxation','insurance','church','sharedMonthly','sharedPercent','employmentExpenses','unionDues'])if(prev[k]!==undefined)d[k]=prev[k];
   const actual=(prev.months||[]).filter(m=>m.state==='actual');
   if(actual.length){const avg=k=>{const v=actual.map(m=>m[k]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;};
    const template=Object.fromEntries([...MONTH_FIELDS,'taxableGross'].map(k=>[k,avg(k)]));if(template.taxableGross!==null&&template.gross!==null&&template.taxableGross>template.gross)template.taxableGross=template.gross;
@@ -16,7 +17,7 @@ export function createIncomeTax({store,environment,root,worker}){
  async function business(year){const r=await worker.fetch(new Request('http://127.0.0.1:8789/api/annual-preparation?year='+year),{DB:store.DB,BUCKET:store.BUCKET});if(!r.ok)fail('Der Geschäftsgewinn konnte nicht geladen werden.',503);return r.json();}
  async function route(request){
   const u=new URL(request.url),p=u.pathname;
-  if(!['/income-tax.js','/income-tax.css','/tax-export.js','/api/local/income-tax','/api/local/income-tax/calculate','/api/local/income-tax/reserve'].includes(p))return null;
+  if(!['/income-tax.js','/income-tax.css','/tax-export.js','/api/local/income-tax','/api/local/income-tax/calculate','/api/local/income-tax/reserve','/api/local/income-tax/elster.pdf'].includes(p))return null;
   if(p==='/income-tax.js'||p==='/income-tax.css'||p==='/tax-export.js'){if(request.method!=='GET')fail('Methode nicht erlaubt.',405);return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});}
   const db=store.sqlite;
   const evidence=(y=year)=>{const r=db.prepare('SELECT value FROM settings WHERE key=?').get('payroll-evidence/'+y);return r?JSON.parse(r.value):null;};
@@ -42,6 +43,15 @@ export function createIncomeTax({store,environment,root,worker}){
     const left=[];for(let m=month;m<=12;m++)if(!months.has(m))left.push(m);if(left.length)recurring.push({description,perMonth,months:left,amount:perMonth*left.length});}
    return {openInvoices:open,income:open.reduce((s,r)=>s+r.open,0),recurring,expense:recurring.reduce((s,r)=>s+r.amount,0)};
   };
+  // ELSTER-Hilfe zum selben Stand wie das Ergebnis. Nur laufende Betriebsbuchungen, wie in der Jahresvorbereitung.
+  const elster=(input,result)=>{const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const rows=db.prepare("SELECT date,type,description,category,amount,note,file_key,classification FROM entries WHERE archived=0 AND classification IN ('operating','asset') AND date LIKE ? ORDER BY date,created").all(year+'-%');
+   const january=db.prepare("SELECT date,type,description,category,amount,note FROM entries WHERE archived=0 AND classification='operating' AND date BETWEEN ? AND ?").all((year+1)+'-01-01',(year+1)+'-01-10');
+   return buildElster({input,result,january,entries:rows.filter(r=>r.classification==='operating'),purchases:rows.filter(r=>r.classification==='asset'&&r.type==='expense'),assets:result.business.assets||[],foreign:foreignServices(db,year),taxNotes:owner.taxNotes,today});};
+  // PDF zum gespeicherten Stand.
+  if(p==='/api/local/income-tax/elster.pdf'){if(request.method!=='GET')fail('Methode nicht erlaubt.',405);
+   const input=validateTaxInput(read()),result=annotate(input,calculateTax(input,await business(year)));
+   return new Response(await render(elsterHtml(elster(input,result)),tempRoot),{headers:{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="ELSTER-Ausfuellhilfe-${year}.pdf"`,'Cache-Control':'no-store'}});}
   // Steuerrücklage laufend: Satz = zusätzliche Steuer auf die nächsten 1.000 € Gewinn (Grenzsteuersatz inkl. Soli/Kirche).
   // Bei unklarer Minijob-Versteuerung zählt das vorsichtigere Szenario. Gilt für jede neue Einnahme.
   if(p==='/api/local/income-tax/reserve'&&request.method==='GET'){
@@ -53,12 +63,12 @@ export function createIncomeTax({store,environment,root,worker}){
    const income=pay.reduce((a,r)=>a+r.amount,0);
    return json({month,year,provisional:base.provisional,carried:!stored(year),rate,scenario:pickRow.id,uncertain:rows.length>1&&new Set(rows.map(r=>Math.round(r.rate*100))).size>1,monthIncome:income,monthReserve:Math.round(income*rate),payments:pay,stillOpen:pickRow.reserve,monthlyReserve:pickRow.monthlyReserve,owed:pickRow.owed,complete:base.complete});
   }
-  if(p==='/api/local/income-tax'&&request.method==='GET'){const input=validateTaxInput(read());return json({taxNotes:owner.taxNotes,foreignServices:foreignServices(db,year),input,result:annotate(input,calculateTax(input,await business(year))),payrollEvidence:evidence(),suggestions:suggestions(),carriedFrom:stored(year)?null:(read().carriedFrom||null)});}
+  if(p==='/api/local/income-tax'&&request.method==='GET'){const input=validateTaxInput(read()),result=annotate(input,calculateTax(input,await business(year)));return json({taxNotes:owner.taxNotes,foreignServices:foreignServices(db,year),input,result,elster:elster(input,result),payrollEvidence:evidence(),suggestions:suggestions(),carriedFrom:stored(year)?null:(read().carriedFrom||null)});}
   if(request.method!=='POST')fail('Methode nicht erlaubt.',405);
   if(request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);
   let input,importedEvidence;try{const raw=await request.json();input=validateTaxInput(raw);if(input.year!==year)fail('Das Steuerjahr passt nicht zur Anfrage.');if(raw.payrollEvidence!==undefined){if(p.endsWith('/calculate'))fail('Nachweise nur zusammen mit einer gespeicherten Planung übernehmen.');importedEvidence=validatePayrollEvidence(raw.payrollEvidence);}}catch(e){fail(e.message);}
   const result=annotate(input,calculateTax(input,await business(year)),importedEvidence??evidence());
-  if(p.endsWith('/calculate'))return json({input,result});
+  if(p.endsWith('/calculate'))return json({input,result,elster:elster(input,result)});
   const old=read();delete old.carriedFrom;if(input.version!==old.version)fail('Die Steuerplanung wurde inzwischen geändert. Bitte neu laden.',409);
   input.version++;db.exec('BEGIN');try{
    db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('income-tax/'+year,JSON.stringify(input));
@@ -66,7 +76,7 @@ export function createIncomeTax({store,environment,root,worker}){
    if(importedEvidence){const previous=evidence();db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('payroll-evidence/'+year,JSON.stringify(importedEvidence));db.prepare('INSERT INTO audit_events (id,entity,entity_id,action,before_json,after_json,reason,created) VALUES (?,?,?,?,?,?,?,?)').run(crypto.randomUUID(),'settings','payroll-evidence/'+year,'payroll_import',previous?JSON.stringify(previous):null,JSON.stringify(importedEvidence),'Gehaltsabrechnungen und Minijob-Kontoeingänge; Netto nicht als Brutto angesetzt.',new Date().toISOString());}
    db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
-  return json({input,result,payrollEvidence:evidence()});
+  return json({input,result,elster:elster(input,result),payrollEvidence:evidence()});
  }
  return {route};
 }

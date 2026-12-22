@@ -281,7 +281,7 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     const missingEntries=rows.filter(x=>x.date.startsWith(period)&&x.classification!=='private'&&!x.file_name).map(x=>({id:x.id,date:x.date,description:x.description,amount:x.amount,type:x.type,category:x.category}));const file=path.join(archiveRoot,y,folder,period+'_'+label+'_'+stamp()+'.'+extension);writeNew(file,bytes);const reconstructions=(await get('/api/invoices')).filter(x=>JSON.parse(x.data).historical&&x.payments.some(p=>p.date.startsWith(period))).map(x=>({id:x.id,number:x.number,customer:JSON.parse(x.data).customer}));return {path:file,name:path.basename(file),missing:missingEntries.length,missingEntries,reconstructions};
   }
   const historical=createHistorical({store,environment,tempRoot,reconcile});
-  const incomeTax=createIncomeTax({store,environment,root,worker});
+  const incomeTax=createIncomeTax({store,environment,root,worker,tempRoot});
   // KI-Verbrauch: jeder Claude-Aufruf meldet Tokens (auch Zwischenspeicher) und Kosten, angezeigt im KI-Bereich.
   const aiUsage=createAiUsage({store});const meter=(feature,model,usage,opts)=>aiUsage.record(feature,model,usage,opts);
   const receiptAi=createReceiptAi({store,worker,origin,root,reconcile,meter,...(receiptAiOptions||{})});

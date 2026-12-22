@@ -35,13 +35,13 @@ window.klarbuchTaxXlsx=(()=>{
  // Gesamtbetrag und Anteil einer Buchung: Bei anteilig gebuchten Kosten steht im Hinweis „… 42,98 €, davon 20 % geschäftlich“.
  function shareOf(note,amount){const m=String(note||'').match(/([\d.]+,\d{2}) €, davon (\d{1,3}) % geschäftlich/);if(m){const gross=Math.round(Number(m[1].replace(/\./g,'').replace(',','.'))*100);return {gross,share:Number(m[2])};}return {gross:amount,share:100};}
  const vendor=d=>String(d||'Ohne Beschreibung').split(' · ')[0].trim()||'Ohne Beschreibung';
- // model: {year, groups:[{form,lead,items:[{field,amount,hint,sum,details:[{kind:'booking',date,description,category,amount,note}|{kind:'calc',label,calc,gross,share,amount}]}]}], expenses:[booking...], categoryField:fn}
+ // model: {year, groups:[{form,lead,items:[{line,field,amount,entry,hint,sum,details:[{kind:'booking',date,description,category,amount,note}|{kind:'calc',label,calc,gross,share,amount}]}]}], expenses:[booking mit field...]}
  function build(model){const H=STYLE;
   const head={cells:['Formular','Feld / Posten','Datum','Gesamtbetrag','Geschäftlich','Angesetzt','Anteil am Feld','Hinweis'],style:H.head};
   const rows=[head];
   for(const g of model.groups){rows.push({cells:[g.form,'','','','','','',g.lead],style:H.section,level:0});
    for(const it of g.items){const det=it.details||[];
-    rows.push({cells:['',{v:it.field,s:it.sum?H.bold:H.text},'','','',{v:eur(it.amount),s:it.sum?H.eurBold:H.eur},'',{v:it.hint,s:H.muted}],level:1,collapsed:det.length>0});
+    rows.push({cells:['',{v:(it.line?'Zeile '+it.line+': ':'')+it.field,s:it.sum?H.bold:H.text},'','','',{v:eur(it.amount),s:it.sum?H.eurBold:H.eur},'',{v:[it.amount==null?it.entry:'',it.hint].filter(Boolean).join('. '),s:H.muted}],level:1,collapsed:det.length>0});
     if(!det.length)continue;
     // Ebene 2: je Anbieter/Posten mit Jahressumme und Anteil am Feld, Ebene 3: die einzelnen Buchungen.
     const by=new Map();for(const d of det){const k=d.kind==='calc'?d.label:vendor(d.description);if(!by.has(k))by.set(k,[]);by.get(k).push(d);}
@@ -56,11 +56,12 @@ window.klarbuchTaxXlsx=(()=>{
      if(!many)continue;
      for(const d of list.sort((a,b)=>String(a.date).localeCompare(String(b.date)))){const s=d.kind==='calc'?{gross:d.gross,share:d.share}:shareOf(d.note,d.amount);
       rows.push({cells:['','      '+(d.kind==='calc'?d.calc:d.description),de(d.date),{v:eur(s.gross),s:H.eur},{v:s.share/100,s:H.pct},{v:eur(d.amount),s:H.eur},{v:ratio(d.amount,total),s:H.pct},{v:[d.category,d.note].filter(Boolean).join(' · '),s:H.muted}],level:3,hidden:true});}}}}
+  const fieldFor=list=>[...new Set(list.map(e=>e.field).filter(Boolean))].join(' / ');
   // Blatt 2: Ausgaben nach Kategorie mit Jahressumme und Prozent aller Ausgaben.
   const ex=model.expenses,all=ex.reduce((a,e)=>a+e.amount,0),cats=new Map();for(const e of ex){const k=e.category||'Sonstiges';if(!cats.has(k))cats.set(k,[]);cats.get(k).push(e);}
   const cat=[{cells:['Kategorie','Anbieter / Posten','Buchungen','Summe im Jahr','Anteil an allen Ausgaben','ELSTER-Feld'],style:H.head}];
   for(const [k,list] of [...cats].sort((a,b)=>b[1].reduce((s,e)=>s+e.amount,0)-a[1].reduce((s,e)=>s+e.amount,0))){const sum=list.reduce((a,e)=>a+e.amount,0);
-   cat.push({cells:[k,'',list.length,{v:eur(sum),s:H.eurSection},{v:ratio(sum,all),s:H.pctBold},model.fieldFor(k)],style:H.section,collapsed:true});
+   cat.push({cells:[k,'',list.length,{v:eur(sum),s:H.eurSection},{v:ratio(sum,all),s:H.pctBold},fieldFor(list)],style:H.section,collapsed:true});
    const by=new Map();for(const e of list){const v=vendor(e.description);by.set(v,[...(by.get(v)||[]),e]);}
    for(const [v,l] of [...by].sort((a,b)=>b[1].reduce((s,e)=>s+e.amount,0)-a[1].reduce((s,e)=>s+e.amount,0))){const s=l.reduce((a,e)=>a+e.amount,0);cat.push({cells:['','   '+v,l.length,{v:eur(s),s:H.eur},{v:ratio(s,all),s:H.pct},''],level:1,hidden:true});}}
   cat.push({cells:['Alle Ausgaben','',ex.length,{v:eur(all),s:H.eurBold},{v:all?1:null,s:H.pctBold},''],style:H.bold});

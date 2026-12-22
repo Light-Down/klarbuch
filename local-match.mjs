@@ -29,8 +29,8 @@ const GENERIC = new Set(['paypal', 'unbekannt', 'software', 'services', 'service
 // Bruttobetrag und geschäftlicher Anteil einer Buchung. Bei anteiligen Buchungen steht beides im Vermerk
 // („87,56 €, davon 80 % geschäftlich“), sonst ist der gebuchte Betrag der Bruttobetrag.
 export function grossOf(entry) {
-  const m = String(entry?.note || '').match(/(\d+),(\d{2}) €, davon (\d{1,3}) % geschäftlich/);
-  if (m) { const gross = Number(m[1]) * 100 + Number(m[2]), share = Number(m[3]); if (share > 0 && share <= 100 && Math.abs(Math.round(gross * share / 100) - entry.amount) <= 1) return { gross, share }; }
+  const m = String(entry?.note || '').match(/(\d[\d.]*),(\d{2}) €, davon (\d{1,3}) % geschäftlich/);
+  if (m) { const gross = Number(m[1].replaceAll('.', '')) * 100 + Number(m[2]), share = Number(m[3]); if (share > 0 && share <= 100 && Math.abs(Math.round(gross * share / 100) - entry.amount) <= 1) return { gross, share }; }
   return { gross: entry.amount, share: 100 };
 }
 
