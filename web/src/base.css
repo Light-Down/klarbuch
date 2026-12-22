@@ -18,7 +18,7 @@ a { color: var(--primary); }
 .card { padding: var(--space-5) var(--space-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .card p + .button, .card h1 + p { margin-top: var(--space-3); }
 
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 var(--space-4); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); color: var(--text); font-weight: 500; text-decoration: none; transition: background-color var(--duration-fast) var(--ease-out); }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-4); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); color: var(--text); font-weight: 500; text-decoration: none; transition: background-color var(--duration-fast) var(--ease-out); }
 .button:hover { background: var(--surface-raised); }
 .button-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
 .button-primary:hover { background: var(--primary-hover); }

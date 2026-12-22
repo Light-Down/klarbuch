@@ -1,11 +1,11 @@
 // Kennzahlen der Übersicht. Gleiche Rechnung wie in der alten Ansicht (overview2.js), ohne React, damit Tests sie direkt prüfen.
 import type { BankNotes, Entry, Invoice, InvoiceData } from '../../api/types';
-import { daysBetween, euro, euroWhole, monthNames } from '../../lib/format.ts';
+import { daysBetween, euro, monthNames } from '../../lib/format.ts';
+import { missesReceipt } from '../entries/list.ts';
 
 export interface Month { income: number; expense: number; incomes: number; expenses: number }
 export interface Bill { invoice: Invoice; data: InvoiceData; cancelled: boolean; overdue: boolean }
 
-const isPayment = (entry: Entry) => entry.id.startsWith('invpay:') || entry.id.startsWith('payment:');
 /** Buchungen des Jahres, ohne Privates. */
 export const businessEntries = (entries: Entry[], year: number) => entries.filter(entry => entry.date.startsWith(year + '-') && entry.classification !== 'private');
 
@@ -76,7 +76,8 @@ export function bankTodos(notes: BankNotes): Todo[] {
 }
 
 export function receiptTodo(entries: Entry[], year: number): Todo[] {
-  const missing = businessEntries(entries, year).filter(entry => entry.type === 'expense' && !entry.file_name && !isPayment(entry));
+  // Dieselbe Auswahl wie die Liste, zu der der Knopf führt, also auch Anschaffungen aus dem Anlagenverzeichnis.
+  const missing = entries.filter(entry => entry.type === 'expense' && entry.date.startsWith(String(year)) && missesReceipt(entry));
   if (!missing.length) return [];
   return [{ key: 'receipts', kind: 'receipt', tone: 'warn', text: missing.length === 1 ? 'Zu einer Ausgabe fehlt noch der Beleg.' : 'Zu ' + missing.length + ' Ausgaben fehlt noch der Beleg.', sub: 'zusammen ' + euro(missing.reduce((sum, entry) => sum + entry.amount, 0)), action: 'Nachreichen', to: 'entries?art=expense&beleg=fehlt&jahr=' + year }];
 }
@@ -100,19 +101,6 @@ export function scale(values: number[]) {
   const low = Math.min(0, ...values), high = Math.max(0, ...values), raw = (high - low) / 4 || 10000, power = 10 ** Math.floor(Math.log10(raw)), step = ([1, 2, 2.5, 5].find(size => raw / power <= size) ?? 10) * power;
   const from = Math.floor(low / step) * step, ticks = [from]; while (ticks.at(-1)! < high) ticks.push(ticks.at(-1)! + step);
   return { from, to: ticks.at(-1)! === from ? from + step : ticks.at(-1)!, ticks };
-}
-
-export interface TaxSummary { year: number; current: number; previousRecorded: number; prior: number; founding: boolean; status: 'unconfigured' | 'ineligible' | 'exceeded' | 'near' | 'ok'; config: { startYear?: number; priorTurnover?: number; estimatedTax?: number; paidAdvances?: number } }
-export interface Limit { name: string; value: number; limit: number; meaning: string; warn: boolean; notes: { text: string; bad?: boolean }[] }
-const small = 2_500_000, big = 10_000_000;
-
-/** Grenzen nach § 19 UStG: 25.000 € als Vorjahresumsatz, 100.000 € im laufenden Jahr, im Gründungsjahr 25.000 €. */
-export function limits(tax: TaxSummary): Limit[] {
-  const { current, year } = tax, next: Limit['notes'] = current > small ? [{ text: 'Für ' + (year + 1) + ' fällt die Kleinunternehmerregelung damit voraussichtlich weg. Bitte steuerlich klären.', bad: true }]
-    : current >= small * .8 ? [{ text: 'Bei weiteren ' + euroWhole(small - current) + ' Umsatz überschreitest du die Grenze für ' + (year + 1) + '.' }] : [];
-  const first = { name: 'Umsatz ' + year, value: current, limit: small, meaning: 'Zählt als Vorjahr für ' + (year + 1), warn: current >= small * .8, notes: next };
-  if (tax.founding) return [{ ...first, notes: [...next, { text: 'Gründungsjahr: Hier gilt die Grenze von ' + euroWhole(small) + ' schon im laufenden Jahr.' }] }];
-  return [first, { name: 'Laufendes Jahr', value: current, limit: big, meaning: 'Ab ' + euroWhole(big) + ' endet der Status sofort', warn: current >= big * .8, notes: [{ text: 'Vorjahr ' + (year - 1) + ': ' + euroWhole(tax.prior) + (tax.prior > small ? ', über ' + euroWhole(small) + '.' : ''), bad: tax.prior > small }] }];
 }
 
 export interface Reserve { month: string; year: number; rate: number; monthIncome: number; monthReserve: number; payments: { id: string; date: string; description: string; amount: number; reserve: number }[]; stillOpen: number; owed: number; uncertain: boolean }

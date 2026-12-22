@@ -24,8 +24,8 @@ export function DoneTab({ search, kind }: { search: string; kind: string }) {
   return (
     <div className="stack">
       <div className="bank-filter">
-        <SearchField label="Erledigte Umsätze durchsuchen" placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
         <Segment label="Art" value={chosen} options={kinds} onValue={art => setQuery({ art: art === 'alle' ? null : art })} />
+        <SearchField label="Erledigte Umsätze durchsuchen" placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
       </div>
       <Loaded query={list} lines={6}>{({ total, transactions }) => !total
         ? <Card>{text || chosen !== 'alle' ? <Empty title="Nichts gefunden."><Button onClick={() => setQuery({ q: null, art: null })}>Suche zurücksetzen</Button></Empty> : <Empty title="Noch nichts erledigt." />}</Card>

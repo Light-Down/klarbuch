@@ -16,7 +16,7 @@ function Upload({ first, onClose }: { first: File | null; onClose: () => void })
   const save = useAction(async () => { const form = new FormData(); form.set('kind', kind); form.set('file', await prepareFile(file!)); await api('documents', { body: form }); }, { success: 'Dokument gespeichert', onDone: onClose });
   const pick = (files: File[]) => { const next = files[0]; if (!next) return; setFile(next); if (/\.xml$/i.test(next.name)) setKind('E-Rechnung'); };
   return (
-    <Dialog title="Dokument hochladen" onClose={onClose} busy={save.busy} onSubmit={() => { if (file) void save.run(); }} footer={<Button type="submit" kind="primary" busy={save.busy} disabled={!file}>Speichern</Button>}>
+    <Dialog title="Dokument hochladen" onClose={onClose} busy={save.busy} onSubmit={() => { if (file) void save.run(); }} footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button type="submit" kind="primary" busy={save.busy} disabled={!file}>Speichern</Button></>}>
       <Select label="Art" value={kind} onValue={setKind} options={kinds} />
       <DropZone onFiles={pick} disabled={save.busy} className="attach-zone">{file && <p className="file-name"><strong>{file.name}</strong></p>}<FileButton accept={receiptTypes} onFiles={pick}>{file ? 'Andere Datei wählen' : 'Datei wählen'}</FileButton><p className="ko-muted only-desktop">Oder die Datei hierher ziehen</p></DropZone>
       {file && /\.xml$/i.test(file.name) && <p className="ko-muted">Klarbuch bewahrt die E-Rechnung im Original auf, prüft sie aber nicht technisch oder steuerlich. Lesen kannst du sie mit dem ELSTER-Viewer für E-Rechnungen.</p>}
@@ -34,7 +34,7 @@ export default function Documents() {
   return (
     <DropZone onFiles={files => setUpload({ file: files[0] ?? null })} className="page-zone">
       <div className="stack">
-        <div className="filters"><p className="ko-muted">Unterschriebene Verträge und weitere Originale, die zu keiner einzelnen Buchung gehören.</p><Button onClick={() => setUpload({ file: null })}>Dokument hochladen</Button></div>
+        <div className="filter-bar"><p className="ko-muted">Unterschriebene Verträge und weitere Originale, die zu keiner einzelnen Buchung gehören.</p><Button onClick={() => setUpload({ file: null })}>Dokument hochladen</Button></div>
         <Loaded query={library} lines={6}>{({ documents, configured }) => {
           const isContract = (item: LibraryItem) => /^Vertrag/.test(item.kind);
           return <><Group title="Verträge" items={documents.filter(isContract)} configured={configured} empty="Noch keine Verträge" /><Group title="Weitere Dokumente" items={documents.filter(item => !isContract(item))} configured={configured} empty="Noch keine weiteren Dokumente" /></>;

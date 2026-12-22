@@ -2,12 +2,30 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { euro, euroWhole } from '../lib/format';
-import { Button } from './controls';
+import { navigate } from '../lib/router';
+import { Button, Link } from './controls';
+import { Menu } from './overlays';
+import { useWide } from './wide';
 
-/** Überschrift eines Bildschirms mit den wichtigsten Knöpfen. */
-export const PageHead = ({ title, lead, children }: { title: ReactNode; lead?: ReactNode; children?: ReactNode }) => (
-  <header className="page-head"><div><h1>{title}</h1>{lead && <p className="ko-muted">{lead}</p>}</div>{children && <div className="page-actions">{children}</div>}</header>
-);
+interface HeadAction { name: string; to?: string; href?: string; download?: string; onSelect?: () => void; kind?: 'primary' | 'secondary' | 'ghost'; disabled?: boolean; busy?: boolean }
+/**
+ * Überschrift eines Bildschirms. children: der wichtigste Knopf, am Handy immer oben rechts neben dem Titel.
+ * more: alles Weitere, am Rechner bis zu zwei Knöpfe davor, am Handy oder bei mehr Einträgen im Menü daneben. detail: Zusatz zum Titel (Jahr, Monat), am Handy nur vorgelesen.
+ */
+export function PageHead({ title, detail, lead, more = [], children }: { title: ReactNode; detail?: string; lead?: ReactNode; more?: HeadAction[]; children?: ReactNode }) {
+  const wide = useWide() && more.filter(item => item.kind !== 'primary').length < 3;
+  const button = ({ name, to, href, download, onSelect, kind = 'secondary', disabled, busy }: HeadAction) => to ? <Link key={name} to={to} kind={kind}>{name}</Link>
+    : href ? <a key={name} className={'ko-btn ko-btn--' + kind} href={href} download={download}>{name}</a> : <Button key={name} kind={kind} disabled={disabled} busy={busy} onClick={onSelect}>{name}</Button>;
+  const follow = ({ to, href, download, onSelect }: HeadAction) => {
+    if (to) void navigate(to); else if (href) { const link = document.createElement('a'); link.href = href; link.download = download ?? ''; link.click(); } else onSelect?.();
+  };
+  const first = more.filter(item => item.kind === 'primary'), rest = more.filter(item => item.kind !== 'primary');
+  return (
+    <header className="page-head"><div><h1>{title}{detail && <span className="page-detail"> {detail}</span>}</h1>{lead && <p className="ko-muted">{lead}</p>}</div>
+      {(children || more.length > 0) && <div className="page-actions">{wide && rest.map(button)}{children}{wide ? first.map(button) : more.length > 0 && <Menu label="Weitere Aktionen" items={[...first, ...rest].map(item => ({ name: item.name, disabled: item.disabled || item.busy, onSelect: () => follow(item) }))} />}</div>}
+    </header>
+  );
+}
 
 export const Card = ({ title, action, children, className, flush }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; /** Ohne Innenabstand, für Listen und Tabellen. */ flush?: boolean }) => (
   <section className={['ko-card', 'card-box', flush && 'card-flush', className].filter(Boolean).join(' ')}>

@@ -1,15 +1,9 @@
 /* CRM: Leads, Kunden, Verträge. Handy zuerst; ab 901px kommen Spalten dazu. */
 .crm .page-head { margin-bottom: 0; }
 .crm-icon { width: 18px; height: 18px; flex: none; }
-.crm-tools { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
-.crm-tabs .ko-segment { display: flex; }
-.crm-tabs .ko-segment button { flex: 1; }
-.crm-count { color: var(--text-subtle); font-weight: 500; font-variant-numeric: tabular-nums; }
 .crm-sync { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); color: var(--text-muted); font-size: 13px; }
 .crm-sync .ko-btn { flex: none; }
 .crm-list { margin: 0; padding: 0; list-style: none; }
-.crm-list > li + li { border-top: 1px solid var(--border); }
-.crm-list .row { border-bottom: 0; }
 .crm-more { display: grid; place-items: center; padding: var(--space-3); border-top: 1px solid var(--border); }
 .crm-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); }
 .crm-facts { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); }
@@ -83,8 +77,7 @@
   .crm-contract .row-main { flex-basis: 100%; }
 }
 @media (min-width: 901px) {
-  .crm-tabs, .crm-narrow { display: none; }
-  .crm-tools { grid-template-columns: minmax(220px, 420px) minmax(0, 1fr); align-items: center; }
+  .crm-narrow { display: none; }
   .crm-wide { display: block; }
   .crm-customer { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) minmax(110px, 1fr) 80px minmax(100px, 1fr) minmax(110px, 1fr) minmax(110px, 1fr); gap: var(--space-4); align-items: center; }
   .crm-customer-head { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); background: var(--surface-raised); color: var(--text-muted); font-size: 13px; font-weight: 500; }

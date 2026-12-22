@@ -1,8 +1,5 @@
 /* Belege: Prüfliste, Einzelprüfung, Sammlung. */
 .plain-list { list-style: none; margin: 0; padding: 0; }
-/* Trennlinie an der Zeile der Liste: Knopf und Zeile teilen sich ein li. */
-.plain-list > li + li { border-top: 1px solid var(--border); }
-.plain-list > li > .row { border-bottom: 0; }
 .stack.tight { gap: var(--space-3); }
 .tab-warn { background: var(--warning-soft); color: var(--warning); }
 .card-foot { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
@@ -27,9 +24,7 @@
 .upload-zone p:empty { display: none; }
 .file-name { overflow-wrap: anywhere; }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.filters > .ko-search { flex: 1 1 260px; }
-.filters > p { flex: 1 1 260px; }
+.filter-bar > p { flex: 1 1 260px; }
 .year-select { width: 140px; gap: 0; }
 
 .receipt-tiles .ko-docitem { position: relative; padding: var(--space-4); color: inherit; font: inherit; text-align: left; animation: none; min-width: 0; }
@@ -88,8 +83,6 @@
   .card-foot .ko-btn { flex: 1; }
   .ready-row > .row { padding-right: var(--space-2); }
   .ready-row .row-icon { display: none; }
-  .filters .segment-scroll { flex-basis: 100%; }
-  .filters > .ko-search { flex: 1 1 0; min-width: 0; }
   .year-select { width: 120px; }
   .receipt-tiles.ko-docs { display: block; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
   .receipt-tiles .ko-docitem { flex-direction: row; align-items: center; gap: var(--space-3); width: 100%; min-height: 60px; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }

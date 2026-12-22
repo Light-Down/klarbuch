@@ -64,7 +64,7 @@ export const areas: Area[] = [
 ];
 export const settingsItem: NavItem = { id: 'settings', name: 'Einstellungen', icon: icons.settings };
 
-/** Bildschirme ohne eigenen Platz in der Leiste. Sie sind über Berichte und Einstellungen verlinkt. */
+/** Bildschirme ohne eigenen Platz in der Leiste. Am Handy stehen sie im Blatt „Mehr“, sonst sind sie über Berichte und Einstellungen verlinkt. */
 export const moreItems: NavItem[] = [
   { id: 'history', name: 'Historie', icon: icons.month },
   { id: 'assets', name: 'Anlagen', icon: icons.overview },

@@ -11,9 +11,8 @@
 .entry-month-sum { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-4); font-size: 14px; font-weight: 500; color: var(--text-muted); }
 
 .entry-list { list-style: none; margin: 0; padding: 0; }
-.entry-item { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
-.entry-item:last-child { border-bottom: 0; }
-.entry-row { flex: 1; min-width: 0; border-bottom: 0; }
+.entry-item { display: flex; align-items: center; }
+.entry-row { flex: 1; min-width: 0; }
 .entry-date { flex: none; width: 92px; color: var(--text-muted); font-size: 13px; }
 .entry-date-small, .entry-open { display: none; }
 .entry-row .row-right { font-weight: 500; }

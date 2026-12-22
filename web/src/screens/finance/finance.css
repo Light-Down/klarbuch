@@ -3,16 +3,10 @@
 .fin ul { list-style: none; padding: 0; }
 .fin-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); transition: opacity var(--duration-fast); }
 .fin-body[aria-busy] { opacity: .55; }
-.fin > .ko-callout { margin-bottom: var(--space-5); }
+.fin > :is(.ko-callout, .screen-tabs) { margin-bottom: var(--space-5); }
 .fin-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .fin-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 
-.fin-tabs { display: flex; gap: var(--space-1); margin-bottom: var(--space-5); border-bottom: 1px solid var(--border); }
-.fin-tabs a { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; margin-bottom: -1px; padding: 0 var(--space-4); border-bottom: 2px solid transparent; color: var(--text-muted); font-weight: 500; text-decoration: none; }
-.fin-tabs a:hover { color: var(--text); }
-.fin-tabs a[aria-current] { border-color: var(--primary); color: var(--primary); font-weight: 600; }
-.fin-short { display: none; }
-.fin-tabcount { margin-left: 6px; opacity: .75; font-size: 12px; }
 
 .fin-monthnav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .fin-monthnav button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
@@ -59,9 +53,6 @@
 .fin-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); }
 .fin-muted { color: var(--text-muted); }
 .fin-amount { font-weight: 500; white-space: nowrap; }
-.fin-list > li { border-bottom: 1px solid var(--border); }
-.fin-list > li:last-child { border-bottom: 0; }
-.fin-list .row { border-bottom: 0; }
 .fin-list .ko-date { flex: none; width: 48px; height: 48px; }
 .fin-row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-5) var(--space-3) calc(var(--space-5) + 40px + var(--space-3)); }
 
@@ -122,15 +113,8 @@ html .fin-chart .area-1 { opacity: 1; fill-opacity: .14; animation: none; }
   .fin-columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .fin-column { display: contents; }
   .fin-column:first-child > :not(:first-child) { order: 1; }
-  .fin-tabs { position: sticky; z-index: 3; top: 0; margin: 0 calc(-1 * var(--space-4)) var(--space-4); padding: 0 var(--space-2); background: var(--bg); }
-  .fin-tabs a { flex: 1; min-height: 48px; padding: 0 2px; }
-  .fin-tabs a .ko-count { margin-left: -4px; }
-  .fin-long { display: none; }
-  .fin-short { display: inline; }
   .fin-body { gap: var(--space-4); }
   .fin-filters { grid-template-columns: minmax(0, 1fr); }
-  .fin-filters .ko-segment { display: flex; }
-  .fin-filters .ko-segment button, .fin .segment-scroll > .ko-segment button { flex: 1; }
   .fin-link { display: inline-flex; align-items: center; min-height: 44px; }
   .fin-foot > .ko-btn { width: 100%; margin: 0; }
   .fin-more > .ko-btn { width: auto; margin: 0 -12px 0 auto; }

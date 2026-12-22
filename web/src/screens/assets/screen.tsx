@@ -20,9 +20,8 @@ export default function Assets() {
   const waiting = linkable.filter(entry => entry.classification === 'asset');
   const ready = !!assets.data && !!entries.data;
   return <>
-    <PageHead title="Anlagen" lead="Kamera, Objektive und weitere Anschaffungen. Nutzungsdauer und Methode legst du nach steuerlicher Prüfung fest.">
-      <Link kind="ghost" to="report">Jahresübersicht</Link>
-      <Button kind="primary" disabled={!ready} onClick={() => setOpen({ kind: 'new' })}>Anlage erfassen</Button>
+    <PageHead title="Anlagen" lead="Kamera, Objektive und weitere Anschaffungen. Nutzungsdauer und Methode legst du nach steuerlicher Prüfung fest." more={[{ name: 'Jahresübersicht', to: 'report', kind: 'ghost' }]}>
+      <Button kind="primary" disabled={!ready} onClick={() => setOpen({ kind: 'new' })}>Neue Anlage</Button>
     </PageHead>
     <div className="stack">
       {entries.error && !entries.data && <Loaded query={entries}>{() => null}</Loaded>}

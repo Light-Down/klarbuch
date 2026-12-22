@@ -3,12 +3,13 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useApi, useRead } from '../../api/client';
 import { environment, environments } from '../../lib/environment';
-import { euro, monthNames, plural, today } from '../../lib/format';
+import { monthNames, plural, today } from '../../lib/format';
 import { useThemeMode } from '../../lib/theme';
 import { Link } from '../../ui';
 import { SettingIcon, type IconName } from './icons';
 import { backupProblems, shortTime, usd } from './logic';
-import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, MailStatus, OnlineStatus, StripeStatus, TaxLimits } from './types';
+import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, MailStatus, OnlineStatus, StripeStatus } from './types';
+import { limitStates, turnoverText, type TurnoverLimit } from '../limits';
 
 type State = { text: string; tone?: 'warn' | 'bad' | 'ok' } | null;
 interface RowProps { to: string; icon: IconName; title: string; meta: ReactNode; state?: State; current?: boolean }
@@ -37,9 +38,9 @@ function BrandsRow({ current }: AreaRow) {
     !profiles.length ? { text: 'Einrichten', tone: 'warn' } : profiles.some(brand => brand.smtpStatus?.state === 'failed') ? { text: 'Postfach prüfen', tone: 'bad' } : { text: plural(profiles.length, 'Marke', 'Marken') })} />;
 }
 function LimitsRow({ current }: AreaRow) {
-  const query = useApi<TaxLimits>('tax?year=' + today().slice(0, 4)), tax = query.data;
-  return <SettingRow {...at('grenzen', current)} icon="limits" title="Kleinunternehmer-Grenzen" meta={tax ? euro(tax.current) + ' von ' + euro(tax.limit) : 'Umsatz nach § 19 UStG'} state={stateOf(query, data =>
-    data.status === 'unconfigured' ? { text: 'Einrichten', tone: 'warn' } : data.status === 'ineligible' || data.status === 'exceeded' ? { text: 'Überschritten', tone: 'bad' } : { text: Math.round(Math.max(0, data.current) / data.limit * 100) + ' % genutzt', ...(data.status === 'near' && { tone: 'warn' as const }) })} />;
+  const query = useApi<TurnoverLimit>('tax?year=' + today().slice(0, 4)), tax = query.data;
+  return <SettingRow {...at('grenzen', current)} icon="limits" title="Kleinunternehmer-Grenzen" meta={tax ? turnoverText(tax) : 'Umsatz nach § 19 UStG'} state={stateOf(query, data =>
+    data.status === 'unconfigured' ? { text: 'Einrichten', tone: 'warn' } : limitStates[data.status].tone === 'bad' ? { text: limitStates[data.status].name, tone: 'bad' } : { text: Math.round(Math.max(0, data.current) / data.limit * 100) + ' % genutzt', ...(data.status === 'near' && { tone: 'warn' as const }) })} />;
 }
 function BankRow() {
   const query = useRead('local/bank/notes');
@@ -88,7 +89,7 @@ export const Overview = ({ current }: AreaRow) => (
   <div className={current ? 'setting-groups setting-slim' : 'setting-groups'}>
     <Group title="Ich & Marken">
       <SenderRow current={current} /><BrandsRow current={current} /><LimitsRow current={current} />
-      <SettingRow to="invoices" icon="old" title="Alte Rechnung nachtragen" meta="Bezahlte Rechnungen aus der Zeit vor Klarbuch, bei den Rechnungen" />
+      <SettingRow to="invoices?nachtragen=1" icon="old" title="Alte Rechnung nachtragen" meta="Bezahlte Rechnungen aus der Zeit vor Klarbuch" />
     </Group>
     <Group title="Verbindungen">
       <BankRow /><StripeRow current={current} /><MailRow />{environment.testing ? <OnlineRow current={current} /> : <ContractsRow current={current} />}<AiRow />

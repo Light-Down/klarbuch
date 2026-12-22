@@ -29,7 +29,7 @@ export default function Taxes({ query }: ScreenProps) {
   return (
     <>
       <PageHead title="Steuern" lead="Was voraussichtlich fällig wird und was du dafür zurücklegen solltest.">
-        <select className="ko-input tax-year" aria-label="Steuerjahr" value={year} onChange={event => void choose(event.target.value)}>
+        <select className="ko-input head-year" aria-label="Steuerjahr" value={year} onChange={event => void choose(event.target.value)}>
           {Array.from({ length: last - FIRST_YEAR + 2 }, (_, index) => last - index).map(item => <option key={item}>{item}</option>)}
         </select>
       </PageHead>

@@ -13,7 +13,7 @@ function Setup({ state, onClose }: { state: MailState; onClose: () => void }) {
   const save = useAction(async () => { await api(settingsPath, { body: { user: user.trim(), folder: folder.trim(), enabled: true, ...(password && { password }) } }); await start(); }, { success: 'Gespeichert. Belege werden abgeholt.', onDone: onClose, onError: () => true });
   const dirty = user !== (state.user ?? '') || folder !== (state.folder || 'Klarbuch') || !!password;
   return (
-    <Dialog title="Belege aus Gmail" onClose={onClose} busy={save.busy} dirty={dirty} onSubmit={() => void save.run()} footer={<Button type="submit" kind="primary" busy={save.busy}>Speichern und abholen</Button>}>
+    <Dialog title="Belege aus Gmail" onClose={onClose} busy={save.busy} dirty={dirty} onSubmit={() => void save.run()} footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button type="submit" kind="primary" busy={save.busy}>Speichern und abholen</Button></>}>
       {first && <ol className="steps">
         <li>Lege in Gmail das Label <strong>Klarbuch</strong> an und sortiere Rechnungen dorthin, am einfachsten mit einem Filter.</li>
         <li>Erstelle unter <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> ein App-Passwort. Dafür muss die Bestätigung in zwei Schritten an sein.</li>

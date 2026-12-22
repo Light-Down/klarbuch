@@ -4,7 +4,7 @@ import type { ScreenProps } from '..';
 import { useRead } from '../../api/client';
 import { date, euro, monthNames, plural, today } from '../../lib/format';
 import { navigate, setQuery } from '../../lib/router';
-import { BarChart, Button, Callout, Card, Empty, Kpi, KpiRow, Link, Loaded, PageHead, Select, Status } from '../../ui';
+import { BarChart, Callout, Card, Empty, Kpi, KpiRow, Link, Loaded, PageHead } from '../../ui';
 import { AnnualPreparation } from './Annual';
 import { EntryList } from './EntryList';
 import { ExportDialog } from './ExportDialog';
@@ -24,16 +24,11 @@ export default function Report({ query }: ScreenProps) {
   const currentYear = Number(now.slice(0, 4)), currentMonth = year === currentYear ? Number(now.slice(5, 7)) - 1 : -1;
   const openMonth = (index: number) => void navigate('month?monat=' + year + '-' + String(index + 1).padStart(2, '0'));
   return <>
-    <PageHead title={'Jahresübersicht ' + year} lead={'Erfasste betriebliche Zahlungen. Stand ' + date(now) + '.'}>
-      <Button onClick={() => window.print()}>Drucken</Button>
-      <Button disabled={!figures} onClick={() => setDialog('export')}>Exportieren</Button>
-      <Link kind="primary" to="entries?neu=expense">Buchung hinzufügen</Link>
+    <PageHead title="Jahresübersicht" detail={String(year)} lead={'Erfasste betriebliche Zahlungen. ' + (year < currentYear ? 'Das Jahr ist vorbei.' : 'Vorläufiger Stand ' + date(now) + '.')}
+      more={[{ name: 'Drucken', onSelect: () => window.print() }, { name: 'Exportieren', disabled: !figures, onSelect: () => setDialog('export') }, { name: 'Neue Buchung', to: 'entries?neu=expense', kind: 'primary' }]}>
+      <select className="ko-input head-year no-print" aria-label="Jahr" value={year} onChange={event => setQuery({ jahr: event.target.value === String(currentYear) ? null : event.target.value })}>{reportYears(now).map(item => <option key={item}>{item}</option>)}</select>
     </PageHead>
     <div className="stack">
-      <div className="year-pick no-print">
-        <Select label="Jahr" fieldClass="pick" value={String(year)} onValue={value => setQuery({ jahr: value === String(currentYear) ? null : value })} options={reportYears(now).map(item => [String(item), String(item)] as const)} />
-        <Status tone={year < currentYear ? 'ok' : 'neutral'}>{year < currentYear ? 'Jahr vorbei' : 'Vorläufig'}</Status>
-      </div>
       <Loaded query={entries} lines={8}>{() => figures && <>
         <KpiRow>
           <Kpi hero label="Überschuss" value={euro(figures.surplus)} foot={figures.share === null ? 'Noch keine Einnahmen' : figures.share + ' % der Einnahmen'} />

@@ -9,7 +9,9 @@ import { ContractDialog } from './ContractDialog';
 import { ContractRow } from './ContractRow';
 import { useSaveProject } from './data';
 import { dayOf, InvoiceStatus } from './parts';
+import type { DocumentKind } from '../invoices/send/mail';
 
+export type OnSend = (invoice: string, document: DocumentKind) => void;
 type OnDirty = (key: string, dirty: boolean) => void;
 const mailStates: Record<MailEvent['state'], string> = { sent: 'Verschickt', failed: 'Fehlgeschlagen', unknown: 'Unklar, bitte im Postfach prüfen' };
 
@@ -50,7 +52,7 @@ function AssignInvoice({ crm, project, candidates, onClose }: { crm: Crm; projec
   );
 }
 
-function Invoices({ crm, project, onSend }: { crm: Crm; project: Project; onSend: (id: string) => void }) {
+function Invoices({ crm, project, onSend }: { crm: Crm; project: Project; onSend: OnSend }) {
   const [assigning, setAssigning] = useState(false), invoices = crm.invoices.filter(invoice => invoice.projectId === project.id), sources = new Map(crm.projects.map(item => [item.id, item.source]));
   const candidates = crm.invoices.filter(invoice => invoice.projectId !== project.id && sources.get(invoice.projectId) === 'accounting'), here = 'invoices/new?customer=' + encodeURIComponent(project.id) + '&kind=';
   const final = useAction((id: string) => api<{ draft: { id: string; number: string | null } | null }>('local/invoices/' + encodeURIComponent(id) + '/final-draft', { body: {} }), {
@@ -68,8 +70,9 @@ function Invoices({ crm, project, onSend }: { crm: Crm; project: Project; onSend
     ]}>Anlegen</Menu>}>
       {!invoices.length && <p className="crm-none ko-muted">Noch keine Rechnung.</p>}
       <ul className="crm-list">{invoices.map(invoice => {
-        // Rechnung oder Zahlungsbestätigung wählt man im Versand-Dialog.
         const sendable = Boolean(invoice.number) && !invoice.historical && invoice.status !== 'cancelled';
+        // Ist die Schlussrechnung bezahlt, geht als Nächstes die Bestätigung raus. Alles andere wählt man im Versand-Dialog.
+        const confirmable = sendable && invoice.kind === 'final' && invoice.remaining === 0 && invoice.paidAmount > 0;
         const due = invoice.number && invoice.remaining > 0 && invoice.dueDate && invoice.status !== 'cancelled';
         return (
           <li key={invoice.id} className="crm-item">
@@ -78,7 +81,9 @@ function Invoices({ crm, project, onSend }: { crm: Crm; project: Project; onSend
               <span className="row-right"><span className="num crm-amount">{euro(invoice.amount)}</span><InvoiceStatus invoice={invoice} /></span>
             </Link>
             {!invoice.number ? <Link kind="secondary" to={'invoices/' + encodeURIComponent(invoice.id) + '/edit'} aria-label={'Entwurf ' + kindNames[invoice.kind] + ' bearbeiten'}>Bearbeiten</Link>
-              : sendable && <Button aria-label={invoice.number + ' versenden'} onClick={() => onSend(invoice.id)}>Versenden</Button>}
+              : sendable && (confirmable
+                ? <Button aria-label={'Zahlungsbestätigung zu ' + invoice.number + ' senden'} onClick={() => onSend(invoice.id, 'receipt')}>Zahlungsbestätigung</Button>
+                : <Button aria-label={invoice.number + ' senden'} onClick={() => onSend(invoice.id, 'invoice')}>Senden</Button>)}
           </li>
         );
       })}</ul>
@@ -112,7 +117,7 @@ function History({ crm, project, onDirty }: { crm: Crm; project: Project; onDirt
   );
 }
 
-export function ProjectSection({ crm, project, onSend, onDirty }: { crm: Crm; project: Project; onSend: (id: string) => void; onDirty: OnDirty }) {
+export function ProjectSection({ crm, project, onSend, onDirty }: { crm: Crm; project: Project; onSend: OnSend; onDirty: OnDirty }) {
   const [open, setOpen] = useState<string | null>(null), contracts = crm.contracts.filter(contract => contract.projectId === project.id);
   return (
     <div className="stack">

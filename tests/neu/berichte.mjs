@@ -63,17 +63,17 @@ await neuTest('Berichte', async ({ server, api, open, phone }) => {
     await checkLayout(page);
 
     // Steuerangaben speichern.
-    await page.getByRole('button', { name: 'Angaben ändern' }).click();
+    await page.getByRole('button', { name: /^(Einrichten|Ändern)$/ }).click();
     await page.getByLabel('Gründungsjahr').fill(year);
-    await page.getByLabel('Vollständiger § 19-Umsatz im Vorjahr').fill('1.234,50');
+    await page.getByLabel(/^Umsatz im Vorjahr/).fill('1.234,50');
     await checkLayout(page);
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     const tax = await api('/api/tax?year=' + year); assert.equal(tax.config.priorTurnover, 123450); assert.equal(tax.config.startYear, Number(year));
-    await page.getByText('Im Rahmen').waitFor();
+    await page.getByText('Innerhalb der Kleinunternehmer-Grenzen').waitFor();
 
     // Export und Einnahmenübersicht.
-    await page.getByRole('button', { name: 'Exportieren' }).click(); await checkLayout(page);
+    if (show === phone) { await page.locator('.page-head').getByRole('button', { name: 'Weitere Aktionen' }).click(); await page.getByRole('menuitem', { name: 'Exportieren' }).click(); } else await page.getByRole('button', { name: 'Exportieren' }).click(); await checkLayout(page);
     let [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Jahres-CSV herunterladen' }).click()]);
     assert.equal(download.suggestedFilename(), year + '_Jahresbuchungen.csv');
     await page.getByRole('button', { name: 'Jahres-CSV in Ablage speichern' }).click();
@@ -111,7 +111,7 @@ await neuTest('Berichte', async ({ server, api, open, phone }) => {
     await page.getByLabel('Vereinbarter Betrag für den Monat').fill(String(agreed / 100).replace('.', ',')); await page.getByLabel('Vereinbarung und Hinweise').fill('Bericht bitte\nals PDF'); await checkLayout(page);
     await page.getByRole('button', { name: 'Schließen', exact: true }).click();
     await page.getByRole('button', { name: 'Weiter bearbeiten' }).click();
-    await page.getByRole('button', { name: 'Hinweise speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     assert.deepEqual((await api('/api/month-report?month=' + month)).note, { note: 'Bericht bitte\nals PDF', agreedAmount: agreed, transferredAmount: 0 });
     await page.locator('.note-text').getByText('Bericht bitte').waitFor();

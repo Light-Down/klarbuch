@@ -49,7 +49,7 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
 await neuTest('Einstellungen: Übersicht, Absender, Grenzen, Marken', async ({ api, open, phone }) => {
   const page = await phone('settings'); await page.locator('.setting-ok, .setting-warn').first().waitFor(); await checkLayout(page);
   assert.equal(await page.locator('.setting').count(), 16);
-  for (const target of ['bank', 'receipts', 'ki', 'history', 'assets', 'guide', 'invoices']) assert.equal(await page.locator(`main a[href="/neu/${target}"]`).count(), 1, target);
+  for (const target of ['bank', 'receipts', 'ki', 'history', 'assets', 'guide', 'invoices?nachtragen=1']) assert.equal(await page.locator(`main a[href="/neu/${target}"]`).count(), 1, target);
 
   // Absender: speichern, Rückfrage bei ungespeicherten Eingaben, Zurück.
   await page.getByRole('link', { name: /Absenderdaten/ }).click(); await page.getByLabel('Name oder Unternehmensname').waitFor(); assert.match(page.url(), /bereich=absender/); await checkLayout(page);
@@ -63,7 +63,7 @@ await neuTest('Einstellungen: Übersicht, Absender, Grenzen, Marken', async ({ a
   // Kleinunternehmer-Grenzen
   await page.getByRole('link', { name: /Kleinunternehmer-Grenzen/ }).click(); await page.getByLabel('Gründungsjahr').fill('1800');
   await page.getByRole('button', { name: 'Angaben speichern' }).click(); await page.getByText(/Bitte ein Jahr bis/).waitFor();
-  await page.getByLabel('Gründungsjahr').fill('2020'); await page.getByLabel('Umsatz im Vorjahr nach § 19').fill('12.345,67'); await page.getByLabel('Geschätzte Steuern im Jahr').fill('500'); await page.getByLabel('Schon gezahlte Vorauszahlungen').fill('120,50');
+  await page.getByLabel('Gründungsjahr').fill('2020'); await page.getByLabel(/^Umsatz im Vorjahr/).fill('12.345,67'); await page.getByLabel('Geschätzte Steuern im Jahr').fill('500'); await page.getByLabel('Gezahlte Vorauszahlungen').fill('120,50');
   await page.getByRole('button', { name: 'Angaben speichern' }).click(); await toast(page, 'Grenzen gespeichert'); await page.getByText('Innerhalb der Kleinunternehmer-Grenzen').waitFor(); await checkLayout(page);
   const year = new Date().getFullYear(), tax = await api('/api/tax?year=' + year); assert.deepEqual(tax.config, { startYear: 2020, priorTurnover: 1234567, estimatedTax: 50000, paidAdvances: 12050 });
   await page.getByRole('button', { name: String(year - 1) }).click(); await page.getByRole('heading', { name: 'Angaben für ' + (year - 1) }).waitFor(); assert.match(page.url(), new RegExp('jahr=' + (year - 1)));

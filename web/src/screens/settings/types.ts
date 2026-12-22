@@ -35,17 +35,6 @@ export interface Brand {
 }
 export interface Brands { profiles: Brand[]; archiveBcc: string; sender: Partial<SenderData> }
 
-export interface TaxLimits {
-  year: number;
-  current: number;
-  previousRecorded: number;
-  prior: number;
-  limit: number;
-  founding: boolean;
-  status: 'unconfigured' | 'ineligible' | 'exceeded' | 'near' | 'ok';
-  config: { startYear?: number; priorTurnover?: number; estimatedTax?: number; paidAdvances?: number };
-  reserve: number;
-}
 
 export interface StripeStatus {
   configured: boolean;

@@ -23,7 +23,7 @@ await neuTest('Anlagen', async ({ api, open, phone }) => {
     await page.getByText('Noch prüfen', { exact: true }).waitFor(); assert.equal(await page.getByText('Anschaffungen ohne Anlage').count(), 0); await checkLayout(page);
 
     // Neue Anschaffung mit eigener Buchung.
-    await page.getByRole('button', { name: 'Anlage erfassen', exact: true }).click();
+    await page.getByRole('button', { name: 'Neue Anlage', exact: true }).click();
     await page.getByLabel('Bezeichnung').fill('Objektiv ' + name); await cost.fill('450,99');
     await page.getByRole('button', { name: 'Anlage speichern' }).click(); await page.getByRole('dialog').waitFor({ state: 'hidden' });
     assert.equal((await api('/api/entries')).length, entries + 1);

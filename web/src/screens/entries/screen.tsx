@@ -5,7 +5,7 @@ import { useRead } from '../../api/client';
 import type { Entry } from '../../api/types';
 import { date, month as monthName, monthNames, plural, today } from '../../lib/format';
 import { setQuery } from '../../lib/router';
-import { Button, Card, Checkbox, Empty, Link, Loaded, Money, PageHead, SearchField, Segment, Select, Status } from '../../ui';
+import { Button, Card, Checkbox, Empty, Loaded, Money, PageHead, SearchField, Segment, Select, Status } from '../../ui';
 import { EntryDetail, receiptUrl } from './EntryDetail';
 import { EntryForm } from './EntryForm';
 import { TypeIcon } from './icons';
@@ -27,9 +27,8 @@ export default function Entries({ query }: ScreenProps) {
   };
   return (
     <>
-      <PageHead title="Buchungen" lead="Alle Einnahmen und Ausgaben, nach Zahlungsdatum.">
+      <PageHead title="Buchungen" lead="Alle Einnahmen und Ausgaben, nach Zahlungsdatum." more={[{ name: 'Jahresübersicht', to: 'report?jahr=' + (filterOf(query, today()).year.replace('alle', '') || today().slice(0, 4)) }]}>
         <Button kind="primary" onClick={() => setQuery({ neu: 'expense', id: null })}>Neue Buchung</Button>
-        <Link kind="secondary" to={'report?jahr=' + (filterOf(query, today()).year.replace('alle', '') || today().slice(0, 4))}>Einnahmenübersicht</Link>
       </PageHead>
       <Loaded query={entries} lines={8}>{rows => <List entries={rows} query={query} />}</Loaded>
       {(wanted === 'income' || wanted === 'expense') && <EntryForm key="neu" type={wanted} onClose={close} onSaved={saved} />}

@@ -1,16 +1,15 @@
 // Liste und Einzelansicht: am Rechner nebeneinander, am Handy je eine eigene Ansicht mit Rückweg.
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from './controls';
+import { useWide } from './wide';
 import './panes.css';
 
-const wide = matchMedia('(min-width: 1100px)');
-const subscribe = (listener: () => void) => { wide.addEventListener('change', listener); return () => wide.removeEventListener('change', listener); };
 /** true, wenn Liste und Einzelansicht nebeneinander passen. */
-export const useWide = () => useSyncExternalStore(subscribe, () => wide.matches);
+export const useBoth = () => useWide(1100);
 
 /** list wird nur gezeichnet, wenn sie zu sehen ist. So lädt das Handy in der Einzelansicht nichts Unnötiges. */
 export function Panes({ list, label, children }: { list: ReactNode; label: string; children: ReactNode }) {
-  const both = useWide();
+  const both = useBoth();
   return <div className="panes">{both && <nav className="panes-list" aria-label={label}>{list}</nav>}<div className="panes-detail">{children}</div></div>;
 }
 

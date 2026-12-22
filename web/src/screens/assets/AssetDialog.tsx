@@ -24,8 +24,8 @@ export function AssetDialog({ asset, entry, linkable, onClose }: { asset?: Asset
     ...(asset && { id: asset.id, version: asset.version }), name: form.name.trim(), date: form.date, cost: form.cost, business_percent: Number(form.percent), years: Number(form.years), method: form.method, note: form.note, entry_id: form.entryId, reason: form.reason.trim()
   } }), { success: asset ? 'Anlage korrigiert.' : 'Anlage und Anschaffung gespeichert.', onDone: onClose });
   return (
-    <Dialog title={asset ? 'Anlage korrigieren' : 'Anlage erfassen'} onClose={onClose} busy={save.busy} dirty={JSON.stringify(form) !== JSON.stringify(first)} onSubmit={() => { if (valid) void save.run(); }}
-      footer={<Button kind="primary" type="submit" busy={save.busy} disabled={!valid}>Anlage speichern</Button>}>
+    <Dialog title={asset ? 'Anlage korrigieren' : 'Neue Anlage'} onClose={onClose} busy={save.busy} dirty={JSON.stringify(form) !== JSON.stringify(first)} onSubmit={() => { if (valid) void save.run(); }}
+      footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy} disabled={!valid}>Anlage speichern</Button></>}>
       {!asset && <Select label="Schon als Ausgabe gebucht?" value={form.entryId} onValue={choose} options={[['', 'Nein, neue Ausgabe anlegen'], ...linkable.map(row => [row.id, row.description + ' · ' + euro(row.amount) + ' · ' + date(row.date)] as const)]}
         hint={fixed ? 'Datum und Kosten kommen aus der Buchung. Die Buchung wird als Anschaffung markiert.' : 'Wähle die Ausgabe aus, damit der Kauf nicht doppelt zählt.'} />}
       <TextField label="Bezeichnung" maxLength={150} placeholder="z. B. Kamera Canon R6" value={form.name} onValue={name => set({ name })} />

@@ -1,11 +1,9 @@
-.tax-year { width: auto; }
 .tax-hero { display: grid; gap: var(--space-5); }
 .tax-hero-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .tax-hero-head > div { flex: 1 1 260px; }
 .tax-hero .kpi-row .ko-kpi { background: var(--surface-raised); box-shadow: none; }
 .tax-amount { margin: 4px 0 6px; font-size: 32px; line-height: 38px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .tax-refund { color: var(--positive); }
-.tax-meter-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); }
 .tax-note, .tax-foot { font-size: 13px; line-height: 18px; }
 .tax-ledger + .tax-note { margin-top: var(--space-3); }
 .tax-pad { padding: var(--space-4) var(--space-5) var(--space-3); }
@@ -59,6 +57,12 @@
 .tax-elster-sum { background: var(--surface-raised); }
 .tax-elster-sum .row-title { font-weight: 600; }
 .tax-elster-item .tax-details { grid-column: 1 / -1; }
+/* Am Handy stehen Worte wie „selbst ausfüllen“ unter dem Hinweis, damit er die ganze Breite hat. */
+@media (max-width: 640px) {
+  .tax-elster-words { grid-template-columns: minmax(0, 1fr); }
+  .tax-elster-words .tax-elster-main { min-height: 0; }
+  .tax-elster-words .tax-elster-value { justify-content: flex-start; margin-top: 4px; }
+}
 .tax-bookings { padding: 0; list-style: none; }
 .tax-bookings li { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--border); }
 .tax-bookings .num { flex: none; }

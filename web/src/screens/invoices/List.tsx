@@ -3,11 +3,11 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useApi, useRead } from '../../api/client';
 import { date, dateTime, euro, plural, today } from '../../lib/format';
 import { navigate, setQuery } from '../../lib/router';
-import { Button, Callout, Card, Dialog, Empty, Kpi, KpiRow, Link, Loaded, Menu, Meter, PageHead, SearchField, Segment, Select } from '../../ui';
+import { Button, Callout, Card, Dialog, Empty, Kpi, KpiRow, Link, Loaded, Menu, Meter, PageHead, SearchField, Segment, Select, useWide } from '../../ui';
 import { stepLabel, useInvoiceActions } from './actions';
 import './invoices.css';
 import { active, buildItems, can, days, deletedDrafts, groupName, inYear, kindName, nextStep, search, todos, totals, type Group, type Item, type Row, type Step } from './logic';
-import { Icon, ItemIcon, StateBadge, useWide } from './parts';
+import { Icon, ItemIcon, StateBadge } from './parts';
 import { StripeNotice } from './stripe';
 
 const HistoricalDialog = lazy(() => import('./HistoricalDialog'));
@@ -18,16 +18,16 @@ const pageSize = 50;
 
 export default function List({ query }: { query: URLSearchParams }) {
   const invoices = useRead('invoices'), actions = useInvoiceActions(), [dialog, setDialog] = useState<'trash' | 'historical' | null>(null);
+  // Aus den Einstellungen heraus direkt zum Nachtragen.
+  const nachtragen = query.get('nachtragen') === '1';
+  useEffect(() => { if (nachtragen) { setDialog('historical'); setQuery({ nachtragen: null }); } }, [nachtragen]);
   return (
     <div className="stack">
-      <PageHead title="Rechnungen">
-        <Link to="invoices/new" kind="primary">Neue Rechnung</Link>
-        <Menu label="Mehr" items={[
-          { name: 'Gelöschte Entwürfe', onSelect: () => setDialog('trash') },
-          { name: 'Alte Rechnung nachtragen', onSelect: () => setDialog('historical') },
-          { name: 'Absenderdaten', onSelect: () => void navigate('settings?bereich=absender') }
-        ]}>Mehr</Menu>
-      </PageHead>
+      <PageHead title="Rechnungen" more={[
+        { name: 'Gelöschte Entwürfe', onSelect: () => setDialog('trash') },
+        { name: 'Alte Rechnung nachtragen', onSelect: () => setDialog('historical') },
+        { name: 'Absenderdaten', to: 'settings?bereich=absender' }
+      ]}><Link to="invoices/new" kind="primary">Neue Rechnung</Link></PageHead>
       <Loaded query={invoices} lines={8}>{rows => <Content rows={rows} query={query} actions={actions} />}</Loaded>
       {dialog === 'trash' && <Trash rows={invoices.data ?? []} actions={actions} onClose={() => setDialog(null)} />}
       {dialog === 'historical' && <Suspense><HistoricalDialog rows={invoices.data ?? []} onClose={() => setDialog(null)} /></Suspense>}

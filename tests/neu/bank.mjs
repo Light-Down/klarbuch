@@ -44,7 +44,7 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   const booked = await api('/api/local/bank/umsatz/' + cards[0].id);
   assert.equal(booked.transaction.status, 'booked'); assert.equal(booked.entry.file_name, 'beleg.png'); assert.equal(booked.entry.amount, Math.abs(cards[0].amount)); assert.equal(booked.entry.category, 'Sonstiges');
   assert.equal(new URL(await dialog.getByRole('link', { name: 'Buchung öffnen' }).evaluate(a => a.href)).searchParams.get('id'), booked.entryId);
-  await dialog.getByRole('button', { name: 'Schließen' }).tap(); await dialog.waitFor({ state: 'detached' });
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
   assert.equal(await card(cards[0]).count(), 0);
 
   // Privat und wieder zurück.
@@ -61,7 +61,7 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   await card(cards[3]).getByRole('button', { name: 'Ändern' }).tap();
   await dialog.getByLabel('Kategorie').selectOption('Fahrtkosten'); await dialog.getByLabel('Beschreibung').fill('Netzteil'); await dialog.getByRole('button', { name: '20 %', exact: true }).tap();
   await dialog.getByText(/^Gebucht werden/).waitFor(); await checkLayout(page);
-  await dialog.getByRole('button', { name: 'Schließen' }).tap(); await dialog.waitFor({ state: 'detached' });
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
   assert.match(await card(cards[3]).innerText(), /Fahrtkosten, 20 % geschäftlich.*Von dir geändert/s);
   await card(cards[3]).getByRole('button', { name: 'Ändern' }).tap(); await dialog.getByRole('button', { name: 'Buchen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
   const changed = await api('/api/local/bank/umsatz/' + cards[3].id);
@@ -76,7 +76,7 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   await dialog.getByRole('radio', { name: target.number }).check(); await dialog.getByText('Danach sind noch 60,00 € offen.').waitFor(); await checkLayout(page);
   await dialog.getByRole('button', { name: 'Buchen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
   assert.equal((await byId(income.id)).result.invoiceId, target.id); assert.equal((await state()).invoices.find(x => x.id === target.id).remaining, target.remaining - 30000);
-  await page.getByRole('button', { name: 'Ansehen' }).tap(); await dialog.getByRole('link', { name: 'Rechnung öffnen' }).waitFor(); await dialog.getByRole('button', { name: 'Schließen' }).tap();
+  await page.getByRole('button', { name: 'Ansehen' }).tap(); await dialog.getByRole('link', { name: 'Rechnung öffnen' }).waitFor(); await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap();
 
   // Nacheinander: überspringen, aussortieren, aus dem Ablauf heraus zurückholen.
   const left = cards.slice(4);
@@ -86,7 +86,7 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   await dialog.getByText('3 von ' + left.length).waitFor(); await checkLayout(page); assert.equal((await byId(left[1].id)).status, 'ignored');
   await dialog.getByRole('button', { name: 'Rückgängig' }).tap(); await dialog.getByRole('button', { name: 'Rückgängig' }).waitFor({ state: 'detached' }); assert.equal((await byId(left[1].id)).status, 'open');
   await dialog.getByRole('button', { name: 'Buchen', exact: true }).tap(); await dialog.getByText('4 von ' + left.length).waitFor(); await dialog.getByText('Beleg anhängen').waitFor(); assert.equal((await byId(left[2].id)).status, 'booked');
-  await dialog.getByRole('button', { name: 'Schließen' }).tap(); await dialog.waitFor({ state: 'detached' });
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
 
   // Inzwischen woanders erledigt: verständliche Meldung statt doppelter Buchung.
   await api('/api/local/bank/book', { items: [{ id: left[0].id, decision: { kind: 'private' } }] });
@@ -108,7 +108,7 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   const total = (await api('/api/local/bank/erledigt')).total; assert.ok(total > 50);
   await desk.getByRole('button', { name: 'Erledigt', exact: true }).click(); await desk.getByText('50 von ' + total).waitFor(); await desk.getByRole('button', { name: 'Mehr anzeigen' }).click(); await desk.waitForFunction(() => document.querySelectorAll('.bank-rows .row').length > 50);
   await desk.getByRole('button', { name: 'Gebucht', exact: true }).click(); await desk.getByText('Netzteil').or(desk.getByText('Zahlung zu')).first().waitFor();
-  await desk.getByRole('searchbox').fill('Netzteil'); await desk.getByText('1 Umsatz', { exact: true }).waitFor(); await desk.locator('.bank-rows .row').click(); await box.getByText('Netzteil').waitFor(); await box.getByRole('button', { name: 'Schließen' }).click();
+  await desk.getByRole('searchbox').fill('Netzteil'); await desk.getByText('1 Umsatz', { exact: true }).waitFor(); await desk.locator('.bank-rows .row').click(); await box.getByText('Netzteil').waitFor(); await box.getByRole('button', { name: 'Schließen', exact: true }).click();
   await desk.getByRole('searchbox').fill(''); await desk.getByRole('button', { name: 'Privat', exact: true }).click(); await desk.locator('.bank-rows .row').first().click();
   const back = new URL(desk.url()).searchParams.get('id'); await box.getByRole('button', { name: 'Zurückholen' }).click(); await box.waitFor({ state: 'detached' }); assert.equal((await byId(back)).status, 'open');
   // Alles mit der Tastatur: Karte öffnen, buchen mit Enter.

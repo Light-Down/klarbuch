@@ -64,16 +64,39 @@ export function Checkbox({ children, checked, onValue, disabled }: { children: R
   return <label className="checkbox"><input type="checkbox" className="ko-check" checked={checked} disabled={disabled} onChange={event => onValue(event.target.checked)} /><span>{children}</span></label>;
 }
 
-/** Umschalter zwischen wenigen Möglichkeiten (Reiter, Filter). Scrollt am Handy seitlich, statt über den Rand zu ragen. */
-export function Segment<T extends string>({ label, value, onValue, options }: { label: string; value: T; onValue: (value: T) => void; options: readonly (readonly [value: T, name: ReactNode])[] }) {
-  const box = useRef<HTMLDivElement>(null), names = options.map(([, name]) => typeof name === 'string' ? name : '').join('|');
-  // Am Handy ist die Leiste oft breiter als der Bildschirm: die gewählte Auswahl in die Mitte rücken.
+/** Leiste, die am Handy seitlich scrollt, statt über den Rand zu ragen. Wo noch etwas folgt, läuft sie weich aus (ui.css). */
+function Strip({ chosen, children }: { chosen: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const scroll = box.current, chosen = scroll?.querySelector<HTMLElement>('[aria-pressed=true]');
-    if (scroll && chosen && scroll.scrollWidth > scroll.clientWidth) scroll.scrollLeft += chosen.getBoundingClientRect().left - scroll.getBoundingClientRect().left - (scroll.clientWidth - chosen.offsetWidth) / 2;
-  }, [value, names]); // names: Zahlen in den Beschriftungen kommen oft erst nach dem Laden dazu
-  return <div ref={box} className="segment-scroll"><div className="ko-segment" role="group" aria-label={label}>{options.map(([key, name]) => <button key={key} type="button" aria-pressed={key === value} onClick={() => onValue(key)}>{name}</button>)}</div></div>;
+    const scroll = box.current!, mark = () => {
+      const left = scroll.scrollLeft > 4, right = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 4;
+      if (left || right) scroll.dataset.more = left && right ? 'both' : left ? 'left' : 'right'; else delete scroll.dataset.more;
+    };
+    const watch = new ResizeObserver(mark); watch.observe(scroll); watch.observe(scroll.firstElementChild!); // Zahlen in den Beschriftungen kommen oft erst nach dem Laden dazu
+    scroll.addEventListener('scroll', mark, { passive: true }); return () => { watch.disconnect(); scroll.removeEventListener('scroll', mark); };
+  }, []);
+  // Die gewählte Auswahl in die Mitte rücken, auch wenn sich die Breite noch ändert.
+  useEffect(() => {
+    const scroll = box.current!, center = () => {
+      const button = scroll.querySelector<HTMLElement>('[aria-pressed=true], [aria-current=page]');
+      if (button && scroll.scrollWidth > scroll.clientWidth) scroll.scrollLeft += button.getBoundingClientRect().left - scroll.getBoundingClientRect().left - (scroll.clientWidth - button.offsetWidth) / 2;
+    };
+    const watch = new ResizeObserver(center); watch.observe(scroll.firstElementChild!); center(); return () => watch.disconnect();
+  }, [chosen]);
+  return <div ref={box} className="segment-scroll">{children}</div>;
 }
+
+/** Umschalter zwischen wenigen Möglichkeiten: Reiter eines Bildschirms und Filter. */
+export function Segment<T extends string>({ label, value, onValue, options }: { label: string; value: T; onValue: (value: T) => void; options: readonly (readonly [value: T, name: ReactNode])[] }) {
+  return <Strip chosen={value}><div className="ko-segment" role="group" aria-label={label}>{options.map(([key, name]) => <button key={key} type="button" aria-pressed={key === value} onClick={() => onValue(key)}>{name}</button>)}</div></Strip>;
+}
+
+/** Wechsel zwischen verwandten Bildschirmen (CRM, Finanzen). Nur am Handy, am Rechner steht das in der Seitenleiste. */
+export const ScreenTabs = ({ label, current, tabs }: { label: string; current: string; tabs: readonly { id: string; to: string; name: string; full?: string; count?: number }[] }) => (
+  <nav className="screen-tabs" aria-label={label}><Strip chosen={current}><div className="ko-segment">{tabs.map(tab => (
+    <Link key={tab.id} to={tab.to} aria-current={tab.id === current ? 'page' : undefined} aria-label={tab.full}>{tab.name}{!!tab.count && <span className="ko-count">{tab.count}</span>}</Link>
+  ))}</div></Strip></nav>
+);
 
 export function SearchField({ label, value, onValue, placeholder = 'Suchen …' }: { label: string; value: string; onValue: (value: string) => void; placeholder?: string }) {
   return (

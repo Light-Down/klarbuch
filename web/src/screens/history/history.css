@@ -1,4 +1,3 @@
-.history-filter { display: grid; gap: var(--space-3); }
 .history-day { margin-bottom: var(--space-3); }
 .history-more { display: flex; justify-content: center; }
 .history-list, .history-items { list-style: none; margin: 0; padding: 0; }

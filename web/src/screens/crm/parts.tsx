@@ -2,8 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import { date, dateShort, dateTime, daysBetween, today } from '../../lib/format';
-import { navigate } from '../../lib/router';
-import { Button, Callout, Segment, Status, type Tone } from '../../ui';
+import { Button, Callout, Status, type Tone, ScreenTabs } from '../../ui';
 import { initials, isDue, overdueDays, replies, sourceNames, stageNames, type Channel, type CrmInvoice, type Project, type Source, type Stage, type Sync } from './crm';
 import { useAnswered } from './data';
 import './crm.css';
@@ -61,10 +60,8 @@ export function ReplyLinks({ person, project, compact }: { person: Person; proje
   ))}</>;
 }
 
-/** Wechsel zwischen den drei Bereichen. Nur am Handy, am Rechner steht das in der Seitenleiste. */
-export const CrmTabs = ({ current }: { current: 'leads' | 'customers' | 'contracts' }) => (
-  <div className="crm-tabs"><Segment label="CRM" value={current} onValue={tab => { void navigate('crm/' + tab); }} options={[['leads', 'Leads'], ['customers', 'Kunden'], ['contracts', 'Verträge']]} /></div>
-);
+/** Wechsel zwischen den drei Bereichen am Handy. */
+export const CrmTabs = ({ current }: { current: 'leads' | 'customers' | 'contracts' }) => <ScreenTabs label="CRM" current={current} tabs={([['leads', 'Leads'], ['customers', 'Kunden'], ['contracts', 'Verträge']] as const).map(([id, name]) => ({ id, name, to: 'crm/' + id }))} />;
 
 /** Stand des Abgleichs mit der Website. off: Hinweis, wenn er in dieser Umgebung nicht läuft. */
 export function SyncState({ sync, off }: { sync: Sync; off: string }) {

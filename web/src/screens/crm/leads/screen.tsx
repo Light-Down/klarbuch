@@ -8,7 +8,7 @@ import { Button, Card, Dialog, Empty, Link, Loaded, PageHead, SearchField, Segme
 import { inFilter, isDue, isLead, lastActivity, leadGroups, matches, sourceNames, stageNames, stages, type Crm, type LeadFilter, type Project } from '../crm';
 import { CustomerFile } from '../CustomerFile';
 import { useCrm } from '../data';
-import { ago, Avatar, CrmIcon, CrmTabs, followUpText, Pieces, ReplyLinks, SourceTag, StageStatus, SyncState } from '../parts';
+import { ago, Avatar, CrmTabs, followUpText, Pieces, ReplyLinks, SourceTag, StageStatus, SyncState } from '../parts';
 
 const emptyLead = { name: '', email: '', phone: '', package: '', source: 'manual', message: '' };
 function NewLead({ onClose }: { onClose: () => void }) {
@@ -56,14 +56,14 @@ function LeadList({ crm, query }: { crm: Crm; query: URLSearchParams }) {
   const visible = leads.filter(lead => inFilter(lead, filter) && matches(search, lead.name, lead.email, lead.phone, lead.package, lead.message, lead.nextStep)).sort((a, b) => last.get(b.id)!.localeCompare(last.get(a.id)!));
   return (
     <>
-      <div className="crm-tools">
+      <div className="filter-bar">
+        <Segment label="Status" value={filter} onValue={value => setQuery({ status: value === 'open' ? null : value })} options={filters.map(value => [value, <>{value === 'open' ? 'Offen' : value === 'all' ? 'Alle' : stageNames[value]} <span className="ko-count">{count(value)}</span></>] as const)} />
         <SearchField label="Leads suchen" placeholder="Name, E-Mail, Paket …" value={search} onValue={q => setQuery({ q })} />
-        <Segment label="Status" value={filter} onValue={value => setQuery({ status: value === 'open' ? null : value })} options={filters.map(value => [value, <>{value === 'open' ? 'Offen' : value === 'all' ? 'Alle' : stageNames[value]} <span className="crm-count">{count(value)}</span></>] as const)} />
       </div>
       <SyncState sync={crm.sync} off="Anfragen von der Website kommen in dieser Umgebung nicht automatisch an. Neue Leads legst du hier von Hand an." />
       {!visible.length && <Empty title={leads.length ? 'Keine Leads für diesen Filter.' : 'Noch keine Anfragen.'}>{leads.length ? <Button onClick={() => setQuery({ q: null, status: 'all' })}>Alle Leads zeigen</Button> : <p>Neue Anfragen erscheinen hier, sobald sie eingehen oder du sie anlegst.</p>}</Empty>}
       {leadGroups(visible, today()).map(group => (
-        <Card key={group.title} flush title={<>{group.title} <span className="crm-count">{group.leads.length}</span></>}>
+        <Card key={group.title} flush title={<>{group.title} <span className="ko-count">{group.leads.length}</span></>}>
           <Pieces items={group.leads}>{shown => <ul className="crm-list">{shown.map(lead => <LeadRow key={lead.id} lead={lead} last={last.get(lead.id)!} back={back} />)}</ul>}</Pieces>
         </Card>
       ))}
@@ -76,7 +76,7 @@ export default function Leads({ query }: ScreenProps) {
   if (id) return <CustomerFile crm={crm} id={id} back={{ screen: 'crm/leads', name: 'Alle Leads', query }} />;
   return (
     <div className="stack crm">
-      <PageHead title="Leads"><Button kind="primary" onClick={() => setCreating(true)}><CrmIcon name="plus" />Neuer Lead</Button></PageHead>
+      <PageHead title="Leads"><Button kind="primary" onClick={() => setCreating(true)}>Neuer Lead</Button></PageHead>
       <CrmTabs current="leads" />
       <Loaded query={crm} lines={8}>{data => <LeadList crm={data} query={query} />}</Loaded>
       {creating && <NewLead onClose={() => setCreating(false)} />}

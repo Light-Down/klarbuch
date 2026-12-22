@@ -6,11 +6,12 @@ import { Button, Card, Empty, Link, Loaded, Meter, Money, useLeaveGuard } from '
 import { customers, findCustomer, isDue, kindNames, overdueDays, type Crm, type Customer } from './crm';
 import { useSaveProject } from './data';
 import { Avatar, CrmIcon, dayOf, followUpText, ReplyLinks, SourceTag, StageStatus } from './parts';
-import { ProjectSection } from './ProjectSection';
+import { ProjectSection, type OnSend } from './ProjectSection';
 import { SendInvoice } from './SendInvoice';
+import type { DocumentKind } from '../invoices/send/mail';
 
 /** Der wichtigste nächste Schritt: erst Geld, dann Wiedervorlage. */
-function NextStep({ customer, onSend }: { customer: Customer; onSend: (invoice: string) => void }) {
+function NextStep({ customer, onSend }: { customer: Customer; onSend: OnSend }) {
   const day = today(), done = useSaveProject('Erledigt. Die Wiedervorlage ist weg.');
   const late = customer.invoices.filter(invoice => overdueDays(invoice, day)).sort((a, b) => overdueDays(b, day) - overdueDays(a, day))[0];
   const planned = customer.projects.filter(project => project.stage !== 'completed' && project.stage !== 'archived' && (project.nextStep || project.nextDate)).sort((a, b) => (a.nextDate || '9').localeCompare(b.nextDate || '9'))[0];
@@ -20,7 +21,7 @@ function NextStep({ customer, onSend }: { customer: Customer; onSend: (invoice: 
     <>
       {late && box(kindNames[late.kind] + ' seit ' + overdueDays(late, day) + (overdueDays(late, day) === 1 ? ' Tag' : ' Tagen') + ' überfällig', true, <>
         <p>{late.number} über {euro(late.remaining)} ist noch offen. Freundlich erinnern.</p>
-        <div className="actions">{!late.historical && <Button kind="primary" onClick={() => onSend(late.id)}>Erinnerung senden</Button>}<Link kind="secondary" to={'invoices/' + encodeURIComponent(late.id)}>Rechnung öffnen</Link></div>
+        <div className="actions">{!late.historical && <Button kind="primary" onClick={() => onSend(late.id, 'invoice')}>Erinnerung senden</Button>}<Link kind="secondary" to={'invoices/' + encodeURIComponent(late.id)}>Rechnung öffnen</Link></div>
       </>)}
       {planned && box(followUpText(planned) || 'Nächster Schritt', isDue(planned, day), <>
         <p>{planned.nextStep || 'Wiedervorlage ohne Notiz. Was ist zu tun?'}</p>
@@ -43,7 +44,7 @@ function Appointment({ customer }: { customer: Customer }) {
 }
 
 function FileContent({ crm, customer, id }: { crm: Crm; customer: Customer; id: string }) {
-  const [sending, setSending] = useState<string | null>(null), [unsaved, setUnsaved] = useState<string[]>([]), { projects } = customer;
+  const [sending, setSending] = useState<{ id: string; document: DocumentKind } | null>(null), [unsaved, setUnsaved] = useState<string[]>([]), { projects } = customer, send: OnSend = (id, document) => setSending({ id, document });
   // Jeder Vorgang meldet offene Eingaben; vor dem Verlassen wird einmal gefragt.
   const onDirty = useCallback((key: string, dirty: boolean) => setUnsaved(old => old.includes(key) === dirty ? old : dirty ? [...old, key] : old.filter(item => item !== key)), []);
   useLeaveGuard(unsaved.length > 0);
@@ -57,7 +58,7 @@ function FileContent({ crm, customer, id }: { crm: Crm; customer: Customer; id: 
         {hasContact && <div className="crm-contact-actions"><ReplyLinks person={{ name: customer.name, email: customer.email, phone: customer.phone, package: answering.package ?? '', source: answering.source }} project={fresh} /></div>}
       </header>
       <div className="crm-file">
-        <div className="crm-file-next"><NextStep customer={customer} onSend={setSending} /></div>
+        <div className="crm-file-next"><NextStep customer={customer} onSend={send} /></div>
         <aside className="crm-file-side">
           {hasAmounts && <Card title="Beträge">
             <dl className="crm-details">
@@ -80,19 +81,19 @@ function FileContent({ crm, customer, id }: { crm: Crm; customer: Customer; id: 
         </aside>
         <div className="crm-file-main">
           {projects.length === 1
-            ? <ProjectSection crm={crm} project={projects[0]!} onSend={setSending} onDirty={onDirty} />
+            ? <ProjectSection crm={crm} project={projects[0]!} onSend={send} onDirty={onDirty} />
             : <>
               <h2>{projects.length} Vorgänge</h2>
               {projects.map(project => (
                 <details key={project.id} className="crm-project" open={project.id === chosen || undefined}>
                   <summary><span className="crm-title"><strong>{project.package || 'Shooting'}</strong><StageStatus stage={project.stage} /></span><span className="row-meta">{project.date ? 'Termin ' + date(project.date) : 'Angelegt ' + dayOf(project.createdAt)}</span><CrmIcon name="next" /></summary>
-                  <ProjectSection crm={crm} project={project} onSend={setSending} onDirty={onDirty} />
+                  <ProjectSection crm={crm} project={project} onSend={send} onDirty={onDirty} />
                 </details>
               ))}
             </>}
         </div>
       </div>
-      {sending && <SendInvoice id={sending} onClose={() => setSending(null)} />}
+      {sending && <SendInvoice {...sending} onClose={() => setSending(null)} />}
     </>
   );
 }

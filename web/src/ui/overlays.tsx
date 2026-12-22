@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { setGuard } from '../lib/router';
 import { Button } from './controls';
+import { useModal } from './modal';
 
 interface DialogProps {
   title: ReactNode; onClose: () => void; children: ReactNode;
@@ -19,17 +20,8 @@ interface DialogProps {
 /** Nur anzeigen, wenn er offen sein soll: {open && <Dialog …>}. */
 export function Dialog({ title, onClose, children, footer, onSubmit, wide, busy, dirty }: DialogProps) {
   const box = useRef<HTMLDialogElement>(null), label = useId(), pressedOutside = useRef(false);
-  useEffect(() => {
-    const element = box.current!, before = document.activeElement;
-    if (!element.open) element.showModal();
-    document.documentElement.classList.add('dialog-open');
-    return () => {
-      element.close();
-      if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('dialog-open');
-      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
-    };
-  }, []);
   const close = async () => { if (!busy && (!dirty || await confirmDiscard())) onClose(); };
+  useModal(box, () => void close());
   const inner = <><div className="dialog-body">{children}</div>{footer && <div className="dialog-foot">{footer}</div>}</>;
   return (
     <dialog ref={box} className={wide ? 'dialog dialog-wide' : 'dialog'} aria-labelledby={label}
@@ -77,7 +69,7 @@ export function useLeaveGuard(dirty: boolean) {
 }
 
 /** Knopf mit Auswahlliste („Mehr …“). */
-export function Menu({ label, children, items }: { label: string; children?: ReactNode; items: ({ name: string; onSelect: () => void; danger?: boolean; disabled?: boolean } | false | null | undefined)[] }) {
+export function Menu({ label, children, items }: { label: string; children?: ReactNode; items: ({ name: string; onSelect: () => void; danger?: boolean; disabled?: boolean | undefined } | false | null | undefined)[] }) {
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
