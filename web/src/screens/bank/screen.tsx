@@ -29,8 +29,18 @@ function LastStep({ item, onUndo, undoing }: { item: Item; onUndo: (id: string) 
   );
 }
 
+/** Geänderte, noch nicht gebuchte Auswahl. Sie bleibt auch, wenn man zwischendurch bei den Belegen nachsieht. */
+let kept: Record<string, Decision> = {};
+function useDrafts(state: BankState) {
+  const [drafts, show] = useState(() => {
+    const open = new Set(state.transactions.filter(tx => tx.status === 'open').map(tx => tx.id));
+    return kept = Object.fromEntries(Object.entries(kept).filter(([id]) => open.has(id)));
+  });
+  return [drafts, (change: (all: Record<string, Decision>) => Record<string, Decision>) => { kept = change(kept); show(kept); }] as const;
+}
+
 function Screen({ state, query }: { state: BankState; query: URLSearchParams }) {
-  const [drafts, setDrafts] = useState<Record<string, Decision>>({}), [gone, setGone] = useState<Record<string, number>>({});
+  const [drafts, setDrafts] = useDrafts(state), [gone, setGone] = useState<Record<string, number>>({});
   const [manage, setManage] = useState(false), [limit, setLimit] = useState(PIECE);
   // Nacheinander prüfen: die Reihenfolge steht beim Start fest, damit nichts springt.
   const [walk, setWalk] = useState<{ ids: string[]; last: Item | null } | null>(null);
@@ -109,7 +119,7 @@ function Screen({ state, query }: { state: BankState; query: URLSearchParams }) 
             </>}
         </div>
       </div>
-      {manage && <ManageDialog state={state} onClose={() => setManage(false)} onSuggested={() => setDrafts({})} />}
+      {manage && <ManageDialog state={state} onClose={() => setManage(false)} onSuggested={() => setDrafts(() => ({}))} />}
       {id && (current?.status === 'open'
         ? <OpenDialog key={id} tx={current} d={decide(current)} state={state} onBooked={booked} onClose={close}
           onChange={d => d ? setDrafts(old => ({ ...old, [id]: d })) : forget([id])}

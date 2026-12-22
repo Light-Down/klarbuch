@@ -43,9 +43,16 @@ await neuTest('Buchungen: Filter, anlegen, korrigieren, stornieren, Zahlung korr
   // Korrigieren verlangt einen Grund; verwerfen fragt nach
   await page.locator('.entry-row', { hasText: 'Neue Leinwand' }).click(); await dialog.getByRole('link', { name: 'Beleg ansehen' }).waitFor(); assert.match(page.url(), /id=/); await checkLayout(page);
   await dialog.getByRole('button', { name: 'Bearbeiten' }).click(); await dialog.getByLabel('Betrag').fill('19,99'); await dialog.getByRole('button', { name: 'Korrektur speichern' }).click(); await dialog.getByText('Bitte einen Grund').waitFor();
-  await dialog.getByRole('button', { name: 'Schließen' }).click(); await page.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).click(); await page.getByRole('button', { name: 'Weiter bearbeiten' }).click();
   await dialog.getByLabel('Grund der Korrektur').fill('Betrag laut Beleg'); await dialog.getByRole('button', { name: 'Korrektur speichern' }).click(); await page.getByText('Korrektur gespeichert.').waitFor();
   entry = await find('Neue Leinwand'); assert.deepEqual([entry.amount, entry.version, entry.file_name], [1999, 2, 'leinwand.png']);
+
+  // In einem anderen Fenster geändert: Hier wird nichts unbemerkt überschrieben
+  const elsewhere = async amount => { const now = await find('Neue Leinwand'), form = new FormData(); for (const [key, value] of Object.entries({ id: now.id, version: now.version, type: now.type, date: now.date, description: now.description, amount, category: 'Sonstiges', classification: now.classification, turnover: 0, note: '', reason: 'am Handy' })) form.set(key, String(value)); await api('/api/entries', form); };
+  await page.locator('.entry-row', { hasText: 'Neue Leinwand' }).click(); await dialog.getByRole('button', { name: 'Bearbeiten' }).click(); await dialog.getByLabel('Notiz').fill('Mein Text'); await dialog.getByLabel('Grund der Korrektur').fill('Notiz');
+  await elsewhere('99.50'); await dialog.getByRole('button', { name: 'Korrektur speichern' }).click(); await dialog.getByText('inzwischen an anderer Stelle geändert').waitFor(); await dialog.getByText('99,50').waitFor(); await checkLayout(page);
+  assert.ok(await dialog.getByRole('button', { name: 'Korrektur speichern' }).isDisabled()); assert.equal((await find('Neue Leinwand')).amount, 9950);
+  await dialog.getByRole('button', { name: 'Neuen Stand laden' }).click(); await page.waitForFunction(() => document.querySelector('dialog[open] .ko-input--amount')?.value === '99,50'); await dialog.getByRole('button', { name: 'Abbrechen' }).click(); await dialog.waitFor({ state: 'detached' });
 
   // Stornieren mit Grund
   await page.locator('.entry-row', { hasText: 'Neue Leinwand' }).click(); await dialog.getByRole('button', { name: 'Stornieren' }).click();
@@ -68,4 +75,4 @@ await neuTest('Buchungen: Filter, anlegen, korrigieren, stornieren, Zahlung korr
   for (let i = 0; i < 55; i++) { const f = new FormData(); for (const [k, v] of Object.entries({ date: day, description: 'Reihe ' + i, type: 'expense', amount: '1', category: 'Sonstiges', classification: 'operating', turnover: '0' })) f.set(k, v); await api('/api/entries', f); }
   await page.goto(server.origin + '/neu/entries?q=Reihe&id=fehlt'); await page.getByText('Diese Buchung gibt es nicht mehr').waitFor(); assert.equal(await page.locator('.entry-row').count(), 50);
   await page.getByRole('button', { name: 'Mehr anzeigen' }).click(); assert.equal(await page.locator('.entry-row').count(), 55);
-});
+}, { allowed: [/status of 409/] });

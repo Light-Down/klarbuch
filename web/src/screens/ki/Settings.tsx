@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { date } from '../../lib/format';
-import { Button, Card, Loaded, Select, Status, TextField, Toggle } from '../../ui';
+import { Button, Card, Loaded, Select, Status, TextField, Toggle, useLeaveGuard } from '../../ui';
 import { count, percent, usd } from './numbers';
 import type { AiSettings, Notes, Stage, StageMode } from './types';
 
 function ClaudeForm({ data }: { data: AiSettings }) {
   const [key, setKey] = useState(''), [chosen, setModel] = useState<string | null>(null), model = chosen ?? data.model;
   const [missing, setMissing] = useState(false);
+  useLeaveGuard(!!key.trim() || model !== data.model);
   const save = useAction(() => api('local/receipt-ai/settings', { body: { model, ...(key.trim() && { apiKey: key.trim() }) } }), { success: 'KI-Einstellungen gespeichert.', onDone: () => { setKey(''); setModel(null); } });
   const submit = () => { const empty = !data.configured && !key.trim(); setMissing(empty); if (!empty) void save.run(); };
   return (
@@ -44,6 +45,7 @@ const states: Record<StageMode, string> = { aus: 'Aus', vergleich: 'Vergleich lÃ
 function StageForm({ data }: { data: Stage }) {
   const [mode, setMode] = useState(data.mode), [model, setModel] = useState(data.model), [key, setKey] = useState(''), [threshold, setThreshold] = useState(String(data.threshold));
   const limit = /^\d{2}$/.test(threshold.trim()) ? Number(threshold) : 0, valid = limit >= 50 && limit <= 99, stats = data.stats;
+  useLeaveGuard(!!key.trim() || mode !== data.mode || model.trim() !== data.model || threshold.trim() !== String(data.threshold));
   const save = useAction(() => api('local/ai/vorstufe', { body: { mode, model, threshold: limit, ...(key.trim() && { apiKey: key.trim() }) } }), { success: 'Vorstufe gespeichert.', onDone: () => { setKey(''); if (!model.trim()) setModel('typesafe/jev-1.14'); } });
   return (
     <Card title={'GÃ¼nstige Vorstufe (' + data.name + ')'} action={<Status tone={data.mode === 'aus' ? 'neutral' : 'ai'}>{states[data.mode]}</Status>}>

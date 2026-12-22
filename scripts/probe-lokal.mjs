@@ -1,7 +1,8 @@
 // Neue Oberfläche gefahrlos ausprobieren: eigener Port, eigener Datenordner, keine Verbindung zur Buchhaltung.
+// Echte Daten gibt es hier absichtlich nicht. Die übernimmt nur die feste Testumgebung (Port 8789) in den Einstellungen.
 //   npm run probe              Beispieldaten, öffnet http://127.0.0.1:8796/neu/
 //   npm run probe -- --handy   zusätzlich für die eigenen Geräte im Tailscale-Netz (https, Port 8446), endet mit diesem Fenster
-//   npm run probe -- --leer    ohne Beispieldaten (z. B. um danach in den Einstellungen echte Daten zu übernehmen)
+//   npm run probe -- --leer    ohne Beispieldaten, so wie bei einem frischen Klarbuch
 //   npm run probe -- --neu     vorher alle Probedaten löschen
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,7 +32,7 @@ if (want('handy')) {
   Object.assign(remote, { KLARBUCH_REMOTE_URLS: JSON.stringify({ test: phone }), KLARBUCH_REMOTE_LOGINS: login });
 }
 
-const env = { ...process.env, KLARBUCH_PROFILE: 'test', KLARBUCH_PORT: String(PORT), KLARBUCH_DATA_DIR: path.join(home, 'daten'), KLARBUCH_ARCHIVE_DIR: path.join(home, 'ablage'), KLARBUCH_DRIVE_DIR: '', KLARBUCH_BANK_MIRROR: '0', KLARBUCH_NODE: '' };
+const env = { ...process.env, KLARBUCH_PROFILE: 'test', KLARBUCH_PORT: String(PORT), KLARBUCH_PROBE: '1', KLARBUCH_DATA_DIR: path.join(home, 'daten'), KLARBUCH_ARCHIVE_DIR: path.join(home, 'ablage'), KLARBUCH_DRIVE_DIR: '', KLARBUCH_BANK_MIRROR: '0', KLARBUCH_NODE: '' };
 for (const key of ['KLARBUCH_REMOTE_URLS', 'KLARBUCH_REMOTE_LOGINS']) delete env[key];
 fs.mkdirSync(home, { recursive: true });
 const server = spawn(process.execPath, ['local-server.mjs'], { cwd: root, env: { ...env, ...remote }, stdio: ['ignore', 'ignore', 'inherit'] });

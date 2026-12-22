@@ -58,13 +58,14 @@ export function Confirm() {
   );
 }
 
+let unsaved = 0; // Auf einer Seite können mehrere Formulare offen sein.
 /** Für Bearbeiten-Seiten (nicht Dialoge): fragt vor dem Verlassen, solange etwas ungespeichert ist. */
 export function useLeaveGuard(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    setGuard(confirmDiscard); addEventListener('beforeunload', warn);
-    return () => { setGuard(null); removeEventListener('beforeunload', warn); };
+    unsaved++; setGuard(confirmDiscard); addEventListener('beforeunload', warn);
+    return () => { if (!--unsaved) setGuard(null); removeEventListener('beforeunload', warn); };
   }, [dirty]);
 }
 

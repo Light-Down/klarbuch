@@ -55,7 +55,15 @@ await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, p
   let ben = await project(seeded.ben.id); assert.equal(ben.stage, 'booked'); assert.equal(ben.nextStep, 'Preise schicken'); assert.ok(ben.nextDate);
   await page.getByLabel('Neue Notiz').fill('Hat zugesagt.'); await page.getByRole('button', { name: 'Notiz speichern' }).click(); await page.getByText('Notiz gespeichert.').waitFor();
   assert.equal(await page.getByLabel('Neue Notiz').inputValue(), '');
-  await page.getByRole('button', { name: 'Erledigt', exact: true }).click(); await page.getByText('Erledigt: Preise schicken').waitFor();
+  // Ein anderes Fenster setzt den Status: Nur das hier geänderte Feld wird gespeichert.
+  await api('/api/local/crm/project', { projectId: ben.id, stage: 'contacted', nextDate: ben.nextDate, nextStep: ben.nextStep });
+  await page.getByLabel('Nächster Schritt', { exact: true }).last().fill('Angebot schicken'); await page.getByRole('button', { name: 'Speichern', exact: true }).click(); await page.waitForFunction(() => document.querySelector('.ko-select, select')?.value === 'contacted' || [...document.querySelectorAll('select')].some(field => field.value === 'contacted'));
+  assert.deepEqual([(await project(ben.id)).stage, (await project(ben.id)).nextStep], ['contacted', 'Angebot schicken']);
+  await api('/api/local/crm/project', { projectId: ben.id, stage: 'booked', nextDate: ben.nextDate, nextStep: 'Preise schicken' }); await page.reload(); await page.getByText('Preise schicken').first().waitFor();
+  // Schlägt „Erledigt“ fehl, legt der zweite Versuch die Notiz nicht noch einmal an.
+  await page.route('**/crm/project', route => route.fulfill({ status: 503, json: { error: 'Gerade nicht möglich.' } }));
+  await page.getByRole('button', { name: 'Erledigt', exact: true }).click(); await page.getByText('Gerade nicht möglich.').waitFor(); await page.unroute('**/crm/project');
+  await page.getByRole('button', { name: 'Erledigt', exact: true }).click(); await page.getByText('Erledigt. Die Wiedervorlage ist weg.').waitFor(); await page.getByText('Erledigt: Preise schicken').waitFor(); assert.equal(await page.getByText('Erledigt: Preise schicken').count(), 1);
   ben = await project(seeded.ben.id); assert.equal(ben.nextStep, ''); assert.equal(ben.nextDate, ''); assert.equal(ben.stage, 'booked');
   await page.getByRole('button', { name: 'Anlegen' }).click(); await checkLayout(page); await page.getByRole('menuitem', { name: 'Anzahlung' }).click();
   await page.waitForURL(url => url.pathname === '/neu/invoices/new' && url.searchParams.get('customer') === seeded.ben.id && url.searchParams.get('kind') === 'advance');
@@ -114,4 +122,4 @@ await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, p
   await small.getByRole('button', { name: 'CRM' }).count(); await small.getByRole('link', { name: 'Alle Leads' }).tap(); await small.getByRole('link', { name: 'Kunden', exact: true }).tap(); await small.getByRole('link', { name: /Mara Mustermann/ }).waitFor(); await checkLayout(small);
   await small.getByRole('link', { name: 'Verträge', exact: true }).tap(); await small.getByRole('button', { name: /Ole Muster/ }).tap(); await small.getByRole('dialog').waitFor(); await checkLayout(small);
   await small.goto(server.origin + '/neu/crm/customers?id=gibt-es-nicht'); await small.getByText('Diese Akte gibt es nicht mehr.').waitFor();
-});
+}, { allowed: [/status of 503/] });

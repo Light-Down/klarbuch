@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, useAction, useRead } from '../../api/client';
 import type { Entry } from '../../api/types';
-import { today } from '../../lib/format';
+import { date, euro, today } from '../../lib/format';
 import { Button, Callout, Checkbox, DateField, Dialog, FileButton, MoneyField, Segment, Select, TextArea, TextField } from '../../ui';
 import { categoriesOf, countsAsTurnover, receiptProblem } from './list';
 
@@ -16,13 +16,18 @@ const existing = (entry: Entry): Fields => ({ type: entry.type, date: entry.date
 
 /** locked: Die Buchung gehört zu einer Rechnung. Datum, Betrag und Zuordnung bleiben dann, wie sie sind. */
 export function EntryForm({ entry, type = 'expense', locked = false, onClose, onSaved }: { entry?: Entry | undefined; type?: Entry['type']; locked?: boolean; onClose: () => void; onSaved: (entry: Entry) => void }) {
-  const [start] = useState(() => entry ? existing(entry) : fresh(type)), [fields, setFields] = useState(start);
+  const [start, setStart] = useState(() => entry ? existing(entry) : fresh(type)), [fields, setFields] = useState(start);
+  // Die Fassung vom Öffnen: Hat inzwischen ein anderes Fenster gespeichert, darf dieses hier nichts unbemerkt überschreiben.
+  const [version, setVersion] = useState(entry?.version);
   const [checked, setChecked] = useState(false), [fileError, setFileError] = useState<string | null>(null), [hint, setHint] = useState('');
   const chosen = useRef({ category: false, classification: false }), amount = useRef<number | null>(null);
   const entries = useRead('entries').data ?? [], known = categoriesOf(entries), categories = known.includes(fields.category) ? known : [...known, fields.category];
   const names = useRef(categories); names.current = categories; amount.current = fields.amount;
   const change = (next: Partial<Fields>) => setFields(old => ({ ...old, ...next }));
   const save = useAction((form: FormData) => api<Entry>('entries', { body: form }), { success: entry ? 'Korrektur gespeichert.' : 'Buchung gespeichert.', onDone: onSaved });
+
+  const newer = entry && entry.version !== version && !save.busy ? entry : null;
+  const takeOver = (next: Entry) => { const now = existing(next); setStart(now); setFields(now); setVersion(next.version); setChecked(false); save.reset(); };
 
   // Vorschlag für die Kategorie, nur bei neuen Buchungen und solange niemand selbst gewählt hat.
   const text = fields.description.trim();
@@ -57,10 +62,10 @@ export function EntryForm({ entry, type = 'expense', locked = false, onClose, on
   };
   const submit = () => {
     setChecked(true);
-    if (Object.values(problems).some(Boolean) || fields.amount === null) return;
+    if (newer || Object.values(problems).some(Boolean) || fields.amount === null) return;
     const form = new FormData();
     for (const [key, value] of Object.entries({ type: fields.type, date: fields.date, description: text, amount: (fields.amount / 100).toFixed(2), category: fields.category, classification: fields.classification, turnover: fields.turnover ? '1' : '0', note: fields.note, reason: fields.reason.trim() })) form.set(key, value);
-    if (entry) { form.set('id', entry.id); form.set('version', String(entry.version)); }
+    if (entry) { form.set('id', entry.id); form.set('version', String(version)); }
     if (fields.file) form.set('file', fields.file);
     void save.run(form);
   };
@@ -68,8 +73,11 @@ export function EntryForm({ entry, type = 'expense', locked = false, onClose, on
 
   return (
     <Dialog title={entry ? 'Buchung bearbeiten' : 'Neue Buchung'} onClose={onClose} onSubmit={submit} busy={save.busy} dirty={JSON.stringify({ ...fields, file: null }) !== JSON.stringify({ ...start, file: null }) || !!fields.file}
-      footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy}>{entry ? 'Korrektur speichern' : 'Buchung speichern'}</Button></>}>
-      {save.error && <Callout tone="bad"><p role="alert">{save.error.message}</p></Callout>}
+      footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy} disabled={!!newer}>{entry ? 'Korrektur speichern' : 'Buchung speichern'}</Button></>}>
+      {newer ? <div role="alert"><Callout tone="warn"><strong>Diese Buchung wurde inzwischen an anderer Stelle geändert.</strong>
+        <p>Dort steht jetzt: {newer.description}, {euro(newer.amount)}, {date(newer.date)}, {newer.category}. Es wurde noch nichts überschrieben.</p>
+        <div className="actions"><Button small onClick={() => takeOver(newer)}>Neuen Stand laden</Button><Button small kind="ghost" onClick={() => { setVersion(newer.version); save.reset(); }}>Meine Fassung behalten</Button></div></Callout></div>
+        : save.error && <Callout tone="bad"><p role="alert">{save.error.message}</p></Callout>}
       {locked && <Callout><p>Diese Buchung gehört zu einer Rechnung. Datum, Betrag und Zuordnung bleiben deshalb, wie sie sind.</p></Callout>}
       {!locked && <Segment label="Art" value={fields.type} onValue={setType} options={[['income', 'Einnahme'], ['expense', 'Ausgabe']]} />}
       <div className="form-grid">

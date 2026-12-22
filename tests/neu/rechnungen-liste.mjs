@@ -82,11 +82,11 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   const bookings = async number => (await api('/api/entries')).filter(entry => !entry.archived && entry.description.includes(number));
   assert.deepEqual((await bookings(jonas.number)).map(entry => entry.amount).sort(), [10010, 12000]);
 
-  // ---------- Antwort geht verloren: derselbe Druck noch einmal bucht nicht doppelt ----------
+  // ---------- Antwort geht verloren: der Dialog zeigt, dass die Zahlung da ist ----------
   row = page.locator('.inv-table tr', { hasText: 'Jonas Beispiel' }); await row.getByRole('button', { name: 'Zahlung erfassen' }).click();
-  let lost = 0; await page.route('**/pay', async route => { if (lost++) return route.continue(); await route.fetch(); await route.abort(); });
-  await dialog.getByRole('button', { name: 'Zahlung speichern' }).click(); await dialog.getByRole('alert').waitFor(); assert.match(await dialog.getByRole('alert').textContent(), /nicht erreichbar/);
-  await dialog.getByRole('button', { name: 'Zahlung speichern' }).click(); await dialog.waitFor({ state: 'detached' }); await page.unroute('**/pay');
+  let sent = 0; await page.route('**/pay', async route => { sent++; await route.fetch(); await route.abort(); });
+  await dialog.getByRole('button', { name: 'Zahlung speichern' }).click(); const there = page.getByRole('dialog', { name: 'Zahlung ist gespeichert' });
+  await there.getByText('Du musst nichts wiederholen.').waitFor(); await there.getByRole('button', { name: 'Fertig' }).click(); await there.waitFor({ state: 'detached' }); await page.unroute('**/pay'); assert.equal(sent, 1);
   [jonas] = await find('Jonas Beispiel'); assert.equal(jonas.payments.length, 3); assert.equal(jonas.status, 'paid'); assert.equal(jonas.remaining, 0);
 
   // ---------- Einzelansicht: falsche Zahlung stornieren, dann Rückzahlung ----------

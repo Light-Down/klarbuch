@@ -12,7 +12,7 @@ export function HomeOffice({ input, change }: { input: TaxInput; change: Change 
   const name = monthNames[month] + ' ' + input.year;
   return (
     <>
-      <p className="ko-muted">Tippe die Tage an, an denen du überwiegend zu Hause am Geschäft gearbeitet hast. Es zählen 6 € pro Tag, höchstens 210 Tage. Das Finanzamt kann die Daten verlangen.</p>
+      <p className="ko-muted">Tippe die Tage an, an denen du überwiegend zu Hause am Geschäft gearbeitet hast. Hast du fürs Geschäft keinen anderen Arbeitsplatz, zählt auch ein Tag, an dem du beim Hauptjob oder beim Kunden warst. Es zählen 6 € pro Tag, höchstens 210 Tage. Das Finanzamt kann die Daten verlangen.</p>
       <div className="tax-home">
         <div className="tax-home-head">
           <button type="button" className="ko-btn ko-btn--secondary ko-btn--icon" aria-label="Vorheriger Monat" disabled={month === 0} onClick={() => setMonth(month - 1)}>‹</button>

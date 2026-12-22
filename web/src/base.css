@@ -5,15 +5,22 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
 html[data-theme=light] { color-scheme: light; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+/* Leise Schrift etwas kräftiger als in den Tokens, damit sie auch in Dialogen und Feldern gut lesbar ist (mindestens 4,5:1). */
+html[data-theme=dark] { --text-subtle: #9a92b4; }
+html[data-theme=light] { --text-subtle: #665f7e; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
 h1, h2, p { margin: 0; }
+/* Auch ein sehr langes Wort, etwa ein Firmenname oder eine E-Mail-Adresse, bricht um, statt die Seite zu verbreitern. */
+h1, h2, h3, p, strong, dd, .ko-todo__text, .row-title { overflow-wrap: anywhere; }
+.ko-table__title { display: inline-block; min-width: 14ch; overflow-wrap: anywhere; }
 h3, ul, ol, dl, figure { margin: 0; }
 h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -.015em; }
 h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--primary); }
 .icon { width: 20px; height: 20px; flex: none; }
-:is(a, button, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+::placeholder { color: var(--text-subtle); opacity: 1; }
+:is(a, button, summary, [role=switch]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .card { padding: var(--space-5) var(--space-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .card p + .button, .card h1 + p { margin-top: var(--space-3); }

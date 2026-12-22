@@ -25,10 +25,11 @@ function State({ project, onDirty }: { project: Project; onDirty: OnDirty }) {
   const [draft, setDraft] = useState<Partial<Pick<Project, 'stage' | 'nextDate' | 'nextStep'>>>({}), save = useSaveProject('Vorgang gespeichert.');
   const now = { stage: project.stage, nextDate: project.nextDate ?? '', nextStep: project.nextStep ?? '' }, shown = { ...now, ...draft };
   const dirty = shown.stage !== now.stage || shown.nextDate !== now.nextDate || shown.nextStep !== now.nextStep, set = (changes: typeof draft) => setDraft(old => ({ ...old, ...changes }));
+  const changed = { ...(shown.stage !== now.stage && { stage: shown.stage }), ...(shown.nextDate !== now.nextDate && { nextDate: shown.nextDate }), ...(shown.nextStep !== now.nextStep && { nextStep: shown.nextStep }) };
   useReportDirty(project.id + '/state', dirty, onDirty);
   return (
     <Card title="Status und Wiedervorlage">
-      <form className="stack" onSubmit={async event => { event.preventDefault(); if (await save.run(project, shown)) setDraft({}); }}>
+      <form className="stack" onSubmit={async event => { event.preventDefault(); if (await save.run(project, changed)) setDraft({}); }}>
         <div className="form-grid">
           <Select label="Status" value={shown.stage} onValue={stage => set({ stage: stage as Stage })} options={stages.map(stage => [stage, stageNames[stage]] as const)} />
           <DateField label="Wiedervorlage" value={shown.nextDate} onValue={nextDate => set({ nextDate })} />

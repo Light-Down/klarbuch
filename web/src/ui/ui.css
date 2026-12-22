@@ -103,6 +103,8 @@ button.bar-group:hover, .bar-group[aria-pressed=true] { background: var(--surfac
 .dialog-foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); }
 
 .toasts { position: fixed; inset: auto 0 calc(24px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 32px)); margin: 0 auto; padding: 0; border: 0; background: transparent; overflow: visible; }
+/* Am Rechner reichen hohe Fenster bis unten: Dort steht die Meldung oben, damit sie „Speichern“ nicht verdeckt. */
+@media (min-width: 901px) { .dialog > .toasts { inset: 16px 0 auto; } }
 .toast { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--border); border-left: 4px solid var(--positive); border-radius: var(--radius-md); background: var(--surface-overlay); color: var(--text); box-shadow: var(--shadow-lg); }
 .toast-error { border-left-color: var(--negative); }
 .toast span { flex: 1; overflow-wrap: anywhere; }

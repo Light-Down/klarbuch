@@ -63,6 +63,9 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   await dialog.getByText(/^Gebucht werden/).waitFor(); await checkLayout(page);
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
   assert.match(await card(cards[3]).innerText(), /Fahrtkosten, 20 % geschäftlich.*Von dir geändert/s);
+  // Auch nach einem Blick auf die Belege.
+  await page.getByRole('link', { name: /^Belege/ }).first().tap(); await page.waitForURL(/receipts/); await page.goBack(); await card(cards[3]).waitFor();
+  assert.match(await card(cards[3]).innerText(), /Fahrtkosten, 20 % geschäftlich.*Von dir geändert/s);
   await card(cards[3]).getByRole('button', { name: 'Ändern' }).tap(); await dialog.getByRole('button', { name: 'Buchen', exact: true }).tap(); await dialog.waitFor({ state: 'detached' });
   const changed = await api('/api/local/bank/umsatz/' + cards[3].id);
   assert.equal(changed.entry.amount, businessPart(cards[3], 20)); assert.equal(changed.entry.category, 'Fahrtkosten'); assert.equal(changed.entry.description, 'Netzteil');

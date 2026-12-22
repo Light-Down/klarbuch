@@ -22,7 +22,7 @@ export default function LiveCopy() {
           <p className="ko-muted">Deine Buchhaltung bleibt unverändert. Die Testdaten werden vorher gesichert und dann ersetzt. Mit echten Daten verschickt die Testumgebung keine E-Mails und fragt die Bank nicht ab.</p>
           {status.available
             ? <><p>Stand der Buchhaltung jetzt: {dateTime(status.sourceAt!)}</p><div className="actions"><Button kind="primary" busy={copy.busy || status.running} onClick={() => void start()}>{copy.busy ? 'Wird übernommen …' : status.info ? 'Auf aktuellen Stand bringen' : 'Echte Daten übernehmen'}</Button></div></>
-            : <Callout tone="warn"><p>{status.reason ?? 'Auf diesem Rechner liegt keine Buchhaltung, aus der sich Daten übernehmen lassen.'}</p></Callout>}
+            : <Callout tone="warn"><p>{status.reason ?? 'Hier lassen sich keine echten Daten übernehmen. Das geht nur in der festen Testumgebung auf dem Rechner, auf dem auch deine Buchhaltung liegt.'}</p></Callout>}
         </div>
       </Card>
     )}</Loaded>

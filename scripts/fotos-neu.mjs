@@ -26,7 +26,7 @@ try {
       page.on('console', message => { if (message.type() === 'error') report(message.text()); });
       await page.goto(server.origin + '/neu/' + screen);
       await page.waitForTimeout(1200);
-      const width = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (width > 1) report(width + ' px zu breit');
+      const width = await page.evaluate(() => document.documentElement.scrollWidth - Math.min(innerWidth, screen.width)); if (width > 1) report(width + ' px zu breit');
       await page.screenshot({ path: path.join(dir, (screen || 'start').replace(/[/?&=]/g, '-') + '.png'), fullPage: true });
       await page.close();
     }

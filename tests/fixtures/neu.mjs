@@ -11,8 +11,9 @@ export const phoneSize = { viewport: { width: 390, height: 844 }, isMobile: true
 /** Nichts darf seitlich über den Rand ragen; Knöpfe und Felder am Handy mindestens 40 px hoch. */
 export async function checkLayout(page, { touch = true } = {}) {
   const problems = await page.evaluate(checkTouch => {
-    const out = [], root = document.documentElement;
-    if (root.scrollWidth > innerWidth + 1) out.push('Seite ist ' + root.scrollWidth + ' px breit, Platz sind ' + innerWidth);
+    // Am Handy wächst innerWidth mit zu breitem Inhalt mit, screen.width nicht.
+    const out = [], root = document.documentElement, room = Math.min(innerWidth, screen.width);
+    if (root.scrollWidth > room + 1) out.push('Seite ist ' + root.scrollWidth + ' px breit, Platz sind ' + room);
     if (checkTouch && innerWidth < 900) for (const el of document.querySelectorAll('main button, main select, main input:not([type=checkbox]):not([type=radio]):not([type=file]), main a.ko-btn, dialog[open] button, dialog[open] select')) {
       const box = el.getBoundingClientRect();
       if (box.width && box.height && box.height < 36) out.push('Zu klein zum Tippen (' + Math.round(box.height) + ' px): ' + (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40));
