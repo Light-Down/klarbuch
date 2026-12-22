@@ -51,8 +51,9 @@ await neuTest('Finanzen: Überblick, Abos, Planung und Umsätze', async ({ serve
   await checkLayout(page);
 
   // Umsätze: gleiche Kurzzeilen und Beträge wie in der alten Tabelle.
-  await old.goto(server.origin + '/#seite=finance/overview'); await old.reload(); await old.locator('#finance [data-fin-tab=tx]').first().click();
-  await old.locator('#finance .fin-tx tbody tr').first().waitFor();
+  await old.goto(server.origin + '/#seite=finance/overview'); await old.reload(); await old.locator('#finance .ko-budget__free').waitFor();
+  // Die alte Ansicht zeichnet sich beim Laden mehrmals neu, ein früher Klick geht dabei verloren.
+  for (let n = 0; n < 10 && !await old.locator('#finance .fin-tx tbody tr').count(); n++) { await old.locator('#finance [data-fin-tab=tx]').first().click(); await old.waitForTimeout(300); }
   const oldNames = await old.locator('#finance .fin-tx tbody tr').evaluateAll(rows => rows.map(row => [row.querySelector('strong').textContent, row.querySelector('small')?.textContent ?? '', row.querySelector('td:last-child').textContent]));
   assert.equal(oldNames.length, start.transactions.length);
   start.transactions.forEach((t, index) => { const [name, line, amount] = oldNames[index]; assert.equal(t.name, name); assert.equal(t.short || tidy(t), line); assert.equal(t.amount, cents(amount)); });

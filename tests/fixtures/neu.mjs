@@ -40,6 +40,11 @@ export async function neuTest(name, test, { profile = 'test', env = {}, sample =
       page.on('pageerror', error => note(error.message));
       page.on('console', message => { if (message.type() === 'error') note(message.text() + ' ' + (message.location().url || '')); });
       await page.goto(server.origin + '/neu/' + path);
+      // Ein eben geschlossener Dialog nimmt seinen Eintrag gerade noch aus dem Verlauf. Ein Mensch lädt nicht in derselben Millisekunde neu.
+      for (const name of ['goto', 'reload']) {
+        const load = page[name].bind(page);
+        page[name] = async (...args) => { await page.waitForFunction(() => document.querySelector('dialog[open]') || !history.state?.layer).catch(() => {}); return load(...args); };
+      }
       return page;
     };
     await test({ server, api: server.api, open, phone: (path, options) => open(path, { ...phoneSize, ...options }) });
