@@ -86,15 +86,8 @@ function grouped<T extends { amount: number }>(items: T[], key: (item: T) => str
   return [...groups].sort((a, b) => total(b[1]) - total(a[1]));
 }
 
-/** ELSTER-Felder, in denen Ausgaben einer Kategorie gelandet sind. Die Zuordnung selbst macht der Server. */
-export function fieldsOf(model: Elster, category: string) {
-  const id = (item: ElsterBooking) => [item.date, item.description, item.category, item.amount].join('|');
-  const wanted = new Set(model.expenses.filter(item => (item.category || 'Sonstiges') === category).map(id));
-  return [...new Set(model.groups.flatMap(group => group.items.filter(item => item.details?.some(detail => detail.kind === 'booking' && wanted.has(id(detail)))).map(item => item.field)))].join(' / ');
-}
-
 /** `year` und das übrige Modell kommen aus der Antwort des Servers (elster). */
-export function buildTaxWorkbook(model: Elster, fieldFor = (category: string) => fieldsOf(model, category)): Blob {
+export function buildTaxWorkbook(model: Elster): Blob {
   // Blatt 1: Felder, darunter je Anbieter mit Jahressumme, darunter die einzelnen Buchungen.
   const rows: Row[] = [{ cells: ['Formular', 'Feld / Posten', 'Datum', 'Gesamtbetrag', 'Geschäftlich', 'Angesetzt', 'Anteil am Feld', 'Hinweis'], style: S.head }];
   const note = (detail: ElsterDetail) => ({ v: detail.kind === 'calc' ? '' : [detail.category, detail.note].filter(Boolean).join(' · '), s: S.muted });
@@ -102,7 +95,7 @@ export function buildTaxWorkbook(model: Elster, fieldFor = (category: string) =>
     rows.push({ cells: [group.form, '', '', '', '', '', '', group.lead], style: S.section, level: 0 });
     for (const item of group.items) {
       const details = item.details ?? [], sum = total(details);
-      rows.push({ cells: ['', { v: item.field, s: item.sum ? S.bold : S.text }, '', '', '', { v: item.amount === null ? null : euros(item.amount), s: item.sum ? S.eurBold : S.eur }, '', { v: item.hint, s: S.muted }], level: 1, collapsed: details.length > 0 });
+      rows.push({ cells: ['', { v: (item.line ? `Zeile ${item.line}: ` : '') + item.field, s: item.sum ? S.bold : S.text }, '', '', '', { v: item.amount === null ? null : euros(item.amount), s: item.sum ? S.eurBold : S.eur }, '', { v: [item.amount === null ? item.entry : '', item.hint].filter(Boolean).join('. '), s: S.muted }], level: 1, collapsed: details.length > 0 });
       const line = (name: string, detail: ElsterDetail, level: number): Row => {
         const { gross, share } = partsOf(detail);
         return { cells: ['', name, day(detail.kind === 'calc' ? '' : detail.date), { v: euros(gross), s: S.eur }, { v: share / 100, s: S.pct }, { v: euros(detail.amount), s: S.eur }, { v: ratio(detail.amount, sum), s: S.pct }, note(detail)], level, hidden: true };
@@ -123,7 +116,7 @@ export function buildTaxWorkbook(model: Elster, fieldFor = (category: string) =>
   const { expenses } = model, all = total(expenses);
   const categories: Row[] = [{ cells: ['Kategorie', 'Anbieter / Posten', 'Buchungen', 'Summe im Jahr', 'Anteil an allen Ausgaben', 'ELSTER-Feld'], style: S.head }];
   for (const [name, list] of grouped(expenses, item => item.category || 'Sonstiges')) {
-    categories.push({ cells: [name, '', list.length, { v: euros(total(list)), s: S.eurSection }, { v: ratio(total(list), all), s: S.pctBold }, fieldFor(name)], style: S.section, collapsed: true });
+    categories.push({ cells: [name, '', list.length, { v: euros(total(list)), s: S.eurSection }, { v: ratio(total(list), all), s: S.pctBold }, [...new Set(list.map(item => item.field).filter(Boolean))].join(' / ')], style: S.section, collapsed: true });
     for (const [party, items] of grouped(list, item => vendor(item.description))) categories.push({ cells: ['', '   ' + party, items.length, { v: euros(total(items)), s: S.eur }, { v: ratio(total(items), all), s: S.pct }, ''], level: 1, hidden: true });
   }
   categories.push({ cells: ['Alle Ausgaben', '', expenses.length, { v: euros(all), s: S.eurBold }, { v: all ? 1 : null, s: S.pctBold }, ''], style: S.bold });

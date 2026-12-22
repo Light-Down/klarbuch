@@ -59,14 +59,18 @@ export type ElsterDetail =
   | { kind: 'booking'; date: string; description: string; category: string; amount: number; note: string }
   | { kind: 'calc'; label: string; calc: string; gross: number; share: number; amount: number };
 export type ElsterBooking = Extract<ElsterDetail, { kind: 'booking' }>;
+/** `entry` ist der Text für das Feld, auch „leer lassen“ oder „laut Bescheinigung“. Leer: gerechneter Wert oder selbst auszufüllen. */
 export interface ElsterItem { key: string; line: number | string | null; field: string; amount: number | null; entry: string | null; hint: string; sum?: boolean; details?: ElsterDetail[] }
 export interface Elster {
   year: number;
-  /** Jahr des Vordrucks, zu dem die Zeilennummern gehören. */
-  formYear: number;
+  /** Jahr des Vordrucks, zu dem die Zeilennummern gehören. null: für dieses Jahr sind noch keine Zeilen hinterlegt. */
+  formYear: number | null;
+  /** Das Jahr läuft noch. */
+  interim: boolean;
   groups: { id: string; form: string; lead: string; items: ElsterItem[] }[];
   checks: { level: 'todo' | 'info'; title: string; text: string }[];
-  expenses: ElsterBooking[];
+  /** Jede Ausgabe mit dem ELSTER-Feld, in dem sie gelandet ist. */
+  expenses: (ElsterBooking & { field: string })[];
   flat: { label: string; gross: number; share: number | null; amount: number; calc: string }[];
   footer: string;
 }
