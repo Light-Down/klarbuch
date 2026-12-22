@@ -15,6 +15,8 @@ node tests/neu/<name>.mjs    # Test eines Bildschirms
 node scripts/fotos-neu.mjs /tmp/fotos entries   # Fotos Handy/Rechner, hell/dunkel; ohne Namen alle Bildschirme
 ```
 
+Nur ausprobieren, getrennt von allen echten Daten: `npm run probe` startet auf Port 8796 mit eigenem Datenordner und Beispieldaten, `npm run probe -- --handy` gibt sie zusätzlich den eigenen Geräten über Tailscale frei.
+
 ## Aufbau
 
 | Ordner | Inhalt |
