@@ -26,7 +26,7 @@ try {
   assert.ok(isNeu('GET', '/neu') && isNeu('HEAD', '/neu/x') && !isNeu('POST', '/neu/') && !isNeu('GET', '/neues'));
 
   const owner = path.join(temp, 'owner.json'), ownText = `Mein "Büro" & 'Co' \${x} \\`;
-  fs.writeFileSync(owner, JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, 'owner.example.json'), 'utf8')), texts: [['Deine Daten', ownText]] }));
+  fs.writeFileSync(owner, JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, 'owner.example.json'), 'utf8')), texts: [['Letzte Buchungen', ownText]] }));
   const remoteHost = 'fuji.beispiel.ts.net:8443';
   const started = await Promise.allSettled([
     start({ port: ports.test }), start({ port: ports.main, profile: 'main' }),
@@ -69,8 +69,12 @@ try {
 
   // Daten aus der vorhandenen API, nur lesend und ohne Dateien der alten Seite.
   const [entries, invoices] = await Promise.all([test.api('/api/entries'), test.api('/api/invoices')]);
-  await tab.locator('dd', { hasText: /^\d+$/ }).nth(1).waitFor();
-  assert.deepEqual(await tab.locator('dd').allTextContents(), [String(entries.length), String(invoices.length)]);
+  const cent = text => Number(text.replace(/[^\d,-]/g, '').replace(',', '')), openCard = page => page.locator('.ov-kpi', { hasText: 'Offene Rechnungen' }).locator('.ko-kpi__value');
+  const year = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }).slice(0, 4), business = entries.filter(entry => entry.date.startsWith(year) && entry.classification !== 'private');
+  const openSum = invoices.filter(invoice => invoice.number && invoice.kind !== 'cancellation' && invoice.status !== 'cancelled').reduce((sum, invoice) => sum + invoice.remaining, 0);
+  await openCard(tab).filter({ hasText: '€' }).waitFor();
+  assert.equal(cent(await tab.locator('.ov-hero .ko-kpi__value').textContent()), business.reduce((sum, entry) => sum + (entry.type === 'income' ? entry.amount : -entry.amount), 0));
+  assert.equal(cent(await openCard(tab).textContent()), openSum);
   assert.equal(await tab.locator('.test-badge').textContent(), 'Testumgebung');
   assert.match(await tab.title(), /Klarbuch · Testumgebung$/);
   await tab.locator('.sidebar .badge').nth(2).waitFor();
@@ -101,13 +105,13 @@ try {
   await tab.goto(test.origin + '/#seite=entries'); await oldPage('entries'); assert.equal(await theme(tab), 'light');
   await tab.locator('aside').getByRole('link', { name: 'Neue Ansicht' }).click(); await tab.waitForURL(test.origin + '/neu/');
   await tab.goto(test.origin + '/#seite=crm/customers'); await oldPage('customers');
-  await tab.goto(test.origin + '/neu/gibt-es-nicht'); await tab.getByRole('heading', { name: 'Neue Ansicht' }).waitFor();
-  await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(test.origin + '/');
+  await tab.goto(test.origin + '/neu/gibt-es-nicht'); await tab.getByRole('heading', { name: 'Übersicht', exact: true }).waitFor();
+  await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(url => url.pathname === '/'); await oldPage('overview');
 
   // Gelöschte Entwürfe zählen nicht mit.
-  await tab.route('**/api/invoices', async route => { const response = await route.fetch(), rows = await response.json(); await route.fulfill({ response, json: [...rows, { ...rows[0], id: 'papierkorb', data: JSON.stringify({ ...JSON.parse(rows[0].data), draftDeletedAt: '2026-01-01' }) }] }); });
-  await tab.goto(test.origin + '/neu/'); await tab.locator('dd', { hasText: /^\d+$/ }).nth(1).waitFor();
-  assert.equal(await tab.locator('dd').nth(1).textContent(), String(invoices.length));
+  await tab.route('**/api/invoices', async route => { const response = await route.fetch(), rows = await response.json(); await route.fulfill({ response, json: [...rows, { ...rows.find(row => row.number && row.remaining > 0), id: 'papierkorb', data: JSON.stringify({ ...JSON.parse(rows.find(row => row.number && row.remaining > 0).data), draftDeletedAt: '2026-01-01' }) }] }); });
+  await tab.goto(test.origin + '/neu/'); await openCard(tab).filter({ hasText: '€' }).waitFor();
+  assert.equal(cent(await openCard(tab).textContent()), openSum);
 
   // Gesperrter Browser-Speicher: Umschalten wirkt trotzdem.
   const locked = await open(); await locked.addInitScript(() => { Storage.prototype.setItem = () => { throw Error('gesperrt'); }; });
@@ -126,12 +130,12 @@ try {
   // Gerät gedreht oder Fenster vergrößert: Das Blatt schließt sich, die Seite bleibt bedienbar.
   await phone.setViewportSize({ width: 1000, height: 700 }); await phone.locator('dialog[open]').waitFor({ state: 'detached' });
   await phone.setViewportSize({ width: 390, height: 844 }); await phone.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap();
-  await phone.locator('dialog[open]').getByRole('link', { name: 'Zurück zur alten Ansicht' }).tap(); await phone.waitForURL(test.origin + '/');
+  await phone.locator('dialog[open]').getByRole('link', { name: 'Zurück zur alten Ansicht' }).tap(); await phone.waitForURL(url => url.pathname === '/');
   await phone.locator('.kb-more').tap(); await phone.getByRole('link', { name: 'Neue Ansicht' }).tap(); await phone.waitForURL(test.origin + '/neu/');
 
   // Eigene Texte mit Sonderzeichen machen das gebaute Skript nicht kaputt.
-  const ownTab = await open(); await ownTab.goto(own.origin + '/neu/'); await ownTab.locator('#start-data').waitFor();
-  assert.equal(await ownTab.locator('#start-data').textContent(), ownText);
+  const ownTab = await open(); await ownTab.goto(own.origin + '/neu/'); await ownTab.locator('.ov-recent h2').waitFor();
+  assert.equal(await ownTab.locator('.ov-recent h2').textContent(), ownText);
   assert.deepEqual(problems, [], 'keine Fehler in der Browser-Konsole');
 
   // Fehler beim Laden: verständliche Meldung statt leerer Seite.

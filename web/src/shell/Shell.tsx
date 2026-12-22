@@ -5,14 +5,14 @@ import { dateTime } from '../lib/format';
 import { followLink, pathOf } from '../lib/router';
 import { AskButton, AskHost, Spark } from '../screens/ki/ask/AskButton';
 import { openAsk } from '../screens/ki/ask/store';
-import { allItems, areas, Icon, isScreen, mobileItems, oldView, settingsItem, type NavItem } from './areas';
+import { allItems, areas, Icon, mobileItems, oldView, settingsItem, type NavItem, type ScreenId } from './areas';
 import { useBadges } from './badges';
 import { EnvironmentPicker } from './EnvironmentPicker';
 import { Logo } from './Logo';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 
-const areaOf = (screen: string) => areas.find(area => area.groups.flat().some(item => item.id === screen)) ?? areas[0]!;
+const areaOf = (screen: ScreenId) => areas.find(area => area.groups.flat().some(item => item.id === screen)) ?? areas[0]!;
 
 function SaveState() {
   const { data, isError } = useRead('local/status');
@@ -22,10 +22,10 @@ function SaveState() {
   return data.lastBackup && <span className="save-state">Gesichert {dateTime(data.lastBackup.at)}</span>;
 }
 
-export function Shell({ screen, children }: { screen: string; children: ReactNode }) {
+export function Shell({ screen, children }: { screen: ScreenId; children: ReactNode }) {
   const [areaId, setAreaId] = useState(() => areaOf(screen).id), badges = useBadges(), sheet = useRef<HTMLDialogElement>(null);
-  const area = areas.find(item => item.id === areaId)!, name = allItems.find(item => item.id === screen)?.name ?? 'Neue Ansicht';
-  const old = <a className="button" href={oldView(isScreen(screen) ? screen : undefined)}>Zurück zur alten Ansicht</a>;
+  const area = areas.find(item => item.id === areaId)!, name = allItems.find(item => item.id === screen)!.name;
+  const old = <a className="button" href={oldView(screen)}>Zurück zur alten Ansicht</a>;
   const closeSheet = () => sheet.current?.close();
   const link = (item: NavItem, onFollow?: () => void) => <NavLink key={item.id} item={item} current={item.id === screen} badge={badges[item.id]} {...(onFollow && { onFollow })} />;
 

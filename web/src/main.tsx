@@ -8,7 +8,7 @@ import './ui/ui.css';
 import './shell/shell.css';
 import { createQueryClient } from './api/client';
 import { usePath } from './lib/router';
-import { screens, Start } from './screens';
+import { screens } from './screens';
 import { oldView, routeOf } from './shell/areas';
 import { ErrorBoundary } from './shell/ErrorBoundary';
 import { Shell } from './shell/Shell';
@@ -23,12 +23,13 @@ function OpenOldView({ to }: { to: string }) {
 }
 
 function App() {
-  const { path, query } = usePath(), { screen, rest } = routeOf(path), Screen = screen && screens[screen];
+  // /neu/ und unbekannte Adressen zeigen die Übersicht.
+  const { path, query } = usePath(), { screen: found, rest } = routeOf(path), screen = found ?? 'overview', Screen = screens[screen];
   return (
-    <Shell screen={screen ?? ''}>
-      <ErrorBoundary key={screen ?? ''}>
+    <Shell screen={screen}>
+      <ErrorBoundary key={screen}>
         <Suspense fallback={<Skeleton lines={6} />}>
-          {Screen ? <Screen rest={rest} query={query} /> : screen ? <OpenOldView to={oldView(screen)} /> : <Start />}
+          {Screen ? <Screen rest={rest} query={query} /> : <OpenOldView to={oldView(screen)} />}
         </Suspense>
       </ErrorBoundary>
     </Shell>

@@ -10,5 +10,3 @@ export interface ScreenProps { rest: string[]; query: URLSearchParams }
 
 const files = import.meta.glob<{ default: ComponentType<ScreenProps> }>('./**/screen.tsx');
 export const screens: Partial<Record<ScreenId, LazyExoticComponent<ComponentType<ScreenProps>>>> = Object.fromEntries(Object.entries(files).map(([file, load]) => [file.slice(2, -'/screen.tsx'.length), lazy(load)]));
-
-export const Start = lazy(() => import('./start/Start'));
