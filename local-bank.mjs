@@ -498,6 +498,18 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     return { id: r.id, date: r.date, amount: r.amount, party: r.party, iban: r.iban ? r.iban.slice(0, 4) + ' … ' + r.iban.slice(-4) : '', text: r.text, status: r.status, suggestion: s, decision: d, result: res, version: r.version, ...(look || {}) };
   }
 
+  // Erledigte Umsätze, neueste zuerst. q: alle Wörter müssen vorkommen (Name, Zweck, Beschreibung, Betrag „12,50“).
+  function doneList(params) {
+    const kind = params.get('art') || '', words = (params.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean), limit = Math.min(500, Math.max(1, Math.round(Number(params.get('limit')) || 50)));
+    const where = "status IN ('booked','ignored')" + ({ gebucht: " AND status='booked'", privat: " AND status='ignored' AND COALESCE(json_extract(decision,'$.kind'),'private')<>'skip'", erfasst: " AND status='ignored' AND json_extract(decision,'$.kind')='skip'" }[kind] || ''), order = ' ORDER BY date DESC, created DESC, id';
+    if (!words.length) return { total: db.prepare('SELECT COUNT(*) n FROM bank_transactions WHERE ' + where).get().n, transactions: db.prepare('SELECT * FROM bank_transactions WHERE ' + where + order + ' LIMIT ?').all(limit).map(view) };
+    const found = db.prepare('SELECT * FROM bank_transactions WHERE ' + where + order).all().map(view).filter(t => {
+      const hay = [t.title, t.what, t.party, t.text, t.decision?.description, t.decision?.category, t.result?.number, (Math.abs(t.amount) / 100).toFixed(2).replace('.', ','), de(t.date)].filter(Boolean).join(' ').toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    return { total: found.length, transactions: found.slice(0, limit) };
+  }
+
   async function book(id, decision) { const out = await bookNow(id, decision); closeNotes(id); return out; }
   async function bookNow(id, decision) {
     const r = db.prepare('SELECT * FROM bank_transactions WHERE id=?').get(id);
@@ -586,6 +598,14 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     if (p === '/api/local/bank/aspsps' && m === 'GET') {
       const out = await call('GET', '/aspsps?country=DE');
       return json((out.aspsps || []).map(a => ({ name: a.name, country: a.country, psuTypes: a.psu_types || [], maxDays: Math.floor((a.maximum_consent_validity || 0) / 86400) || null })).sort((a, b) => a.name.localeCompare(b.name, 'de')));
+    }
+    // Nur lesen: erledigte Umsätze durchsuchen und ein einzelner Umsatz mit seiner Buchung (neue Oberfläche).
+    if (p === '/api/local/bank/erledigt' && m === 'GET') return json(doneList(u.searchParams));
+    const single = p.match(/^\/api\/local\/bank\/umsatz\/([0-9a-f]{32})$/);
+    if (single && m === 'GET') {
+      const r = db.prepare('SELECT * FROM bank_transactions WHERE id=?').get(single[1]); if (!r) fail('Diesen Umsatz gibt es nicht mehr.', 404);
+      const transaction = view(r), entryId = transaction.result?.entryId || transaction.decision?.entryId || null;
+      return json({ transaction, entryId, entry: entryId ? db.prepare('SELECT * FROM entries WHERE id=? AND archived=0').get(entryId) || null : null });
     }
     if (m !== 'POST') fail('Methode nicht erlaubt.', 405);
     if (request.headers.get('Origin') !== u.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);
