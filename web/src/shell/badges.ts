@@ -1,4 +1,5 @@
 // Zahlen an der Navigation, nach denselben Regeln wie in der alten Ansicht (workspace-ui.js, bank.js).
+import { useMemo } from 'react';
 import { invoiceData, useRead } from '../api/client';
 import type { Entry, Invoice } from '../api/types';
 import { today } from '../lib/format';
@@ -28,9 +29,10 @@ export function receiptBadge(entries: Entry[], year = today().slice(0, 4)): Badg
 
 export function useBadges(): Partial<Record<ScreenId, Badge>> {
   const invoices = useRead('invoices').data, entries = useRead('entries').data, notes = useRead('local/bank/notes', { refetchInterval: 5 * 60_000 }).data;
+  const day = today(), bills = useMemo(() => invoices && invoiceBadge(invoices, day), [invoices, day]), receipts = useMemo(() => entries && receiptBadge(entries, day.slice(0, 4)), [entries, day]);
   return {
-    ...(invoices && { invoices: invoiceBadge(invoices) }),
-    ...(entries && { receipts: receiptBadge(entries) }),
+    ...(bills && { invoices: bills }),
+    ...(receipts && { receipts }),
     ...(notes && { bank: { count: notes.waiting, label: notes.waiting + ' Umsätze zu prüfen' }, ki: { count: notes.open, label: notes.open + ' offene Rückfragen' } })
   };
 }

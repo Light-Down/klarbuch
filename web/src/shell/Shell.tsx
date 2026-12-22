@@ -7,6 +7,7 @@ import { AskButton, AskHost, Spark } from '../screens/ki/ask/AskButton';
 import { openAsk } from '../screens/ki/ask/store';
 import { allItems, areas, Icon, mobileItems, oldView, settingsItem, type NavItem, type ScreenId } from './areas';
 import { useBadges } from './badges';
+import { ConnectionNote } from './Connection';
 import { EnvironmentPicker } from './EnvironmentPicker';
 import { Logo } from './Logo';
 import { NavLink } from './NavLink';
@@ -75,7 +76,7 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
         <EnvironmentPicker />
       </header>
 
-      <main>{children}</main>
+      <main><ConnectionNote />{children}</main>
 
       <nav className="bottom-bar" aria-label="Hauptbereiche">
         {mobileItems.slice(0, 2).map(item => link(item))}

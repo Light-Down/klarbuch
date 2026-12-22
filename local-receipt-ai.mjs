@@ -235,7 +235,8 @@ const friendlyError = e => {
 };
 
 export function createReceiptAi({ store, worker, origin, root, reconcile = async () => {}, vault = secretVault(store.dataRoot, 'receipt-ai'), extractorFactory = anthropicExtractor, meter = () => {}, today = berlinDate }) {
-  const db = store.sqlite, settings = settingsStore(store);
+  // Immer die gerade gültige Verbindung: Beim Lesen neben der Warteschlange ist das eine schreibgeschützte (local-lesen.mjs).
+  const db = { prepare: sql => store.sqlite.prepare(sql), exec: sql => store.sqlite.exec(sql) }, settings = settingsStore(store);
   db.exec(`CREATE TABLE IF NOT EXISTS receipt_drafts (
     id TEXT PRIMARY KEY, created TEXT NOT NULL, updated TEXT NOT NULL, status TEXT NOT NULL,
     file_name TEXT NOT NULL, content_type TEXT NOT NULL, file_hash TEXT NOT NULL, file BLOB,

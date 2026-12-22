@@ -13,6 +13,7 @@ npm run dev:web   # Entwicklungsserver mit sofortiger Aktualisierung; liest Date
 node tests/neu-browser.mjs   # Rahmen im Browser testen, braucht Chrome (sonst KLARBUCH_CHROME setzen)
 node tests/neu/<name>.mjs    # Test eines Bildschirms
 node scripts/fotos-neu.mjs /tmp/fotos entries   # Fotos Handy/Rechner, hell/dunkel; ohne Namen alle Bildschirme
+node scripts/messen-neu.mjs /tmp/tempo.json     # Tempo am gedrosselten Handy mit vielen erfundenen Daten
 ```
 
 ## Aufbau
@@ -27,6 +28,20 @@ node scripts/fotos-neu.mjs /tmp/fotos entries   # Fotos Handy/Rechner, hell/dunk
 
 Farben, Abstände und Schrift kommen beim Bauen aus dem Abschnitt „Tokens“ in `design2.css`, damit alte und neue
 Ansicht gleich aussehen.
+
+## Tempo
+
+- **Start:** `src/start/start.js` setzt Hell/Dunkel und fordert die ersten Daten an, bevor das Programm geladen ist.
+  `local-neu.mjs` trägt beim Ausliefern die Dateien des gewünschten Bildschirms zum Vorladen ein (`bildschirme.json` aus dem Build).
+  Die übrigen Bildschirme lädt die Oberfläche in Ruhe nach oder beim Antippen.
+- **Dateien** unter `/neu/assets/` haben einen Namen mit Prüfsumme und bleiben dauerhaft im Browser; `index.html` wird immer
+  geprüft. Alles liegt schon gepackt neben dem Original (`.br`, `.gz`). Es gibt bewusst keinen Service Worker.
+- **Daten:** `api()` schickt `X-Klarbuch-Ansicht: neu`. Damit packt der Server die Antworten, und reine Lesewege aus
+  `local-lesen.mjs` warten nicht in der Warteschlange. Dort steht auch, wann ein Weg in die Liste darf.
+- **Verbindung weg:** `src/lib/connection.ts` merkt es, `shell/Connection.tsx` zeigt es und lädt danach neu. Speichern und
+  Senden wird nie von selbst wiederholt.
+
+`tests/neu/tempo.mjs` hält die Grenzen fest: Größen, Zwischenspeicher, Zahl der Abrufe, Reaktion beim Antippen.
 
 ## Einen Bildschirm umziehen
 

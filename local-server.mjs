@@ -15,6 +15,8 @@ import { liveSource } from './local-live-copy.mjs';
 import { createHash } from 'node:crypto';
 import { owner, ownerText } from './local-owner.mjs';
 import { createNeu, isNeu } from './local-neu.mjs';
+import { fromNewView, isPureRead, readBeside } from './local-lesen.mjs';
+import { packJson } from './local-packen.mjs';
 const themeVersion=()=>{try{return createHash('sha256').update(fs.readFileSync(new URL('./atelier-theme.js',import.meta.url))).digest('hex').slice(0,12);}catch{return '0';}};
 process.umask(0o077);
 const root=path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +70,7 @@ const server=http.createServer(async(incoming,outgoing)=>{
     // Sie lesen nur Dateien. Am Handy lädt die Seite rund 50 davon, früher jede einzeln hinter der Schlange.
     // Die neue Oberfläche (/neu) besteht nur aus festen Dateien und geht denselben Weg.
     const neuView=isNeu(method,url.pathname);
-    const staticAsset=['GET','HEAD'].includes(method)&&/^\/(?!api\/)[\w./-]+\.(?:css|js|woff2?|ttf|otf|png|svg|ico|webp|jpe?g)$/.test(url.pathname);
+    const staticAsset=!neuView&&['GET','HEAD'].includes(method)&&/^\/(?!api\/)[\w./-]+\.(?:css|js|woff2?|ttf|otf|png|svg|ico|webp|jpe?g)$/.test(url.pathname);
     const handle=async()=>{
       // „Jetzt aktualisieren“: ruft die Oberfläche beim Öffnen auf. Mails und Bank starten im Hintergrund, die übrigen
       // Abgleiche (Verträge, Stripe, Ablage) laufen danach einmal, höchstens alle 5 Minuten.
@@ -79,10 +81,12 @@ const server=http.createServer(async(incoming,outgoing)=>{
       if(!['GET','HEAD'].includes(method)&&result.ok){scheduleBackup();try{await services.reconcile();await services.afterMutation();}catch(e){console.error('Archivierung:',e.message);}}
       return result;
     };
-    let response=neuView?neu(url.pathname,{rewrite:viaRemote?remote.rewrite:undefined,banner:ersatzBanner()}):staticAsset?await handle():await enqueue(handle);
+    let response=neuView?neu(url.pathname,{rewrite:viaRemote?remote.rewrite:undefined,banner:ersatzBanner(),headers:incoming.headers}):staticAsset?await handle():isPureRead(method,url.pathname,incoming.headers)?await readBeside({store,handle,enqueue}):await enqueue(handle);
     if(!neuView&&owner.texts.length&&response.body&&/text\/html|javascript/.test(response.headers.get('content-type')||'')){const headers=new Headers(response.headers);headers.delete('content-length');response=new Response(ownerText(await response.text()),{status:response.status,headers});}
     // Feste Dateien: Browser darf sie behalten und fragt nur kurz nach, ob sie sich geändert haben (ETag → 304, ohne Inhalt).
     if(staticAsset&&response.ok&&response.body){const bytes=Buffer.from(await response.arrayBuffer()),tag='"'+createHash('sha1').update(bytes).digest('base64url')+'"',headers=new Headers(response.headers);headers.set('ETag',tag);headers.set('Cache-Control','no-cache');headers.delete('content-length');response=incoming.headers['if-none-match']===tag?new Response(null,{status:304,headers}):new Response(bytes,{status:200,headers});}
+    // Daten für die neue Oberfläche gepackt, für die alte unverändert.
+    if(!neuView&&fromNewView(incoming.headers))response=await packJson(response,incoming.headers['accept-encoding']);
     outgoing.writeHead(response.status,{...Object.fromEntries(response.headers),'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'"});
     if(response.body&&method!=='HEAD')await pipeline(Readable.fromWeb(response.body),outgoing);else outgoing.end();
   }catch(e){console.error('Lokaler Server:',e.status?e.message:(e?.stack||String(e)));if(!outgoing.headersSent){outgoing.writeHead(e.status||500,{'Content-Type':'application/json','Cache-Control':'no-store'});outgoing.end(JSON.stringify({error:e.status?e.message:'Lokale Funktion fehlgeschlagen. Bitte die Verbindung und Einstellungen prüfen.'}));}else outgoing.destroy();}

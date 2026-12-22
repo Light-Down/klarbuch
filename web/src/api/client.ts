@@ -1,6 +1,7 @@
 // Zugriff auf die vorhandenen /api-Wege: Lesen (useApi), Ändern (api + useAction). Pfade immer ohne führendes „/api/“.
 import { QueryClient, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { connectionLost, connectionWorks } from '../lib/connection';
 import { toast } from '../ui/toast';
 import type { Invoice, InvoiceData, Reads } from './types';
 
@@ -9,22 +10,36 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly body: Record<string, unknown> = {}) { super(message); this.name = 'ApiError'; }
 }
 
+/** Antworten, die src/start/start.js schon beim Laden der Seite angefordert hat. Jede gilt einmal und nur kurz. */
+const early = (window as { klarbuchVorab?: { at: number; answers: Record<string, Promise<Response>> } }).klarbuchVorab;
+async function takeEarly(path: string) {
+  const answer = early?.answers[path]; if (!answer) return null;
+  delete early.answers[path];
+  try { return Date.now() - early.at < 15_000 ? (await answer).ok ? await answer : null : null; } catch { return null; }
+}
+
+const unreachable = 'Klarbuch ist gerade nicht erreichbar.';
 interface Options { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal }
 
 /** Fragt den Server. Objekte gehen als JSON, FormData als Formular. Fehlertexte des Servers sind schon für Menschen geschrieben. */
 export async function request(path: string, { method, body, headers = {}, signal }: Options = {}): Promise<Response> {
   const raw = body === undefined || body instanceof FormData || body instanceof Blob || typeof body === 'string';
+  const reading = body === undefined && (method ?? 'GET') === 'GET';
   let response: Response;
   try {
-    response = await fetch('/api/' + path, {
+    response = (reading && await takeEarly(path)) || await fetch('/api/' + path, {
       method: method ?? (body === undefined ? 'GET' : 'POST'), signal: signal ?? null,
-      headers: { Accept: 'application/json', ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      // Die Kennung erlaubt dem Server, Daten zu packen und reines Lesen an der Warteschlange vorbeizulassen.
+      headers: { Accept: 'application/json', 'X-Klarbuch-Ansicht': 'neu', ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
       ...(body === undefined ? {} : { body: raw ? body as BodyInit : JSON.stringify(body) })
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new ApiError('Klarbuch ist gerade nicht erreichbar.', 0);
+    connectionLost();
+    // Beim Ändern ist offen, ob der Server es noch bekommen hat. Deshalb nie von selbst wiederholen und es sagen.
+    throw new ApiError(reading ? unreachable : unreachable + ' Prüfe nachher kurz, ob es noch angekommen ist, bevor du es wiederholst.', 0);
   }
+  connectionWorks();
   if (response.ok) return response;
   const answer: unknown = await response.json().catch(() => null), fields = answer && typeof answer === 'object' ? answer as Record<string, unknown> : {};
   throw new ApiError(typeof fields.error === 'string' ? fields.error : 'Das hat nicht geklappt. Bitte erneut versuchen.', response.status, fields);
@@ -82,6 +97,10 @@ export const createQueryClient = () => new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      // Bekanntes eine Stunde behalten: Beim Zurückkehren steht es sofort da und wird im Hintergrund aufgefrischt.
+      gcTime: 60 * 60_000,
+      // Klarbuch läuft am Rechner auch ohne Internet. Ob es erreichbar ist, zeigt die Anfrage selbst (lib/connection.ts).
+      networkMode: 'always',
       // Ein zweiter Versuch hilft nur, wenn der Server nicht antwortet oder selbst einen Fehler meldet.
       retry: (count, error) => count < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500)
     }

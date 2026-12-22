@@ -1,6 +1,7 @@
 // „Beleg scannen“ von jedem Bildschirm aus. Mit Fingerbedienung geht sofort die Kamera auf, am Rechner die Auswahl.
 // Das Fenster selbst (screens/receipts/scan) lädt erst, wenn es gebraucht wird.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { setQuery } from '../lib/router';
 import type { ScanStart } from '../screens/receipts/scan/ScanDialog';
 
 const load = () => import('../screens/receipts/scan/ScanDialog'), ScanDialog = lazy(load);
@@ -16,6 +17,8 @@ export function ScanHost() {
     kept.current = comment;
     if (matchMedia('(pointer: coarse)').matches) { void load().catch(() => {}); camera.current?.click(); } else begin({ file: null, comment });
   }, [begin]);
+  // Aufruf vom Startbildschirm (klarbuch.webmanifest). Die Kamera braucht einen Tipp, deshalb erst das Fenster mit der Auswahl.
+  useEffect(() => { if (new URLSearchParams(location.search).get('scan') === '1') { setQuery({ scan: null }); begin({ file: null, comment: '' }); } }, [begin]);
   useEffect(() => { open = () => take(''); return () => { open = () => {}; }; }, [take]);
   useEffect(() => {
     // Kamera abgebrochen: statt nichts die Auswahl zeigen, damit auch ein vorhandenes Bild geht.

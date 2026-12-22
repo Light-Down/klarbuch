@@ -1,5 +1,5 @@
 import { followLink, pathOf } from '../lib/router';
-import { screens } from '../screens';
+import { loadScreen, screens } from '../screens';
 import { Icon, oldView, type NavItem } from './areas';
 import type { Badge } from './badges';
 
@@ -8,6 +8,7 @@ export function NavLink({ item, current, badge, onFollow }: { item: NavItem; cur
   const isNew = Boolean(screens[item.id]);
   return (
     <a className="nav-link" href={isNew ? pathOf(item.id) : oldView(item.id)} aria-current={current ? 'page' : undefined} title={isNew ? undefined : item.name + ' in der alten Ansicht öffnen'}
+      onPointerDown={() => { if (isNew) loadScreen(item.id).catch(() => {}); }}
       onClick={event => { followLink(event); onFollow?.(); }}>
       <Icon>{item.icon}</Icon>
       <span className="nav-name">{item.name}</span>
