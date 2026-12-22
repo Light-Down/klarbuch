@@ -1,0 +1,9 @@
+/* Fenster „Beleg scannen“. */
+.scan-picture { display: block; max-width: 100%; max-height: 38dvh; margin: 0 auto; border-radius: var(--radius-md); object-fit: contain; }
+.scan-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-5) 0; text-align: center; }
+.scan-state strong { font-size: 18px; line-height: 26px; }
+.scan-state .ko-spinner { width: 32px; height: 32px; color: var(--primary); }
+.scan-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-full); background: var(--positive-soft); color: var(--positive); }
+.scan-mark.look { background: var(--warning-soft); color: var(--warning); }
+.scan-mark svg { width: 28px; height: 28px; }
+.scan-file { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-raised); overflow-wrap: anywhere; }
