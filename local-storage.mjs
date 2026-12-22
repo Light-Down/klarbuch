@@ -53,6 +53,10 @@ export function validateDatabase(db, filesDir) {
   if(seq<maxNumber) throw Error('Der Rechnungsnummernzähler ist unvollständig.');
   return data;
 }
+// Für Module, die sich die Datenbank beim Start merken: immer die gerade gültige Verbindung. Nach dem Wiederherstellen einer
+// Sicherung ist das die neue, beim Lesen neben der Warteschlange (local-lesen.mjs) die schreibgeschützte.
+export const currentDb=store=>({prepare:sql=>store.sqlite.prepare(sql),exec:sql=>store.sqlite.exec(sql)});
+
 export function createStore(root, dataRoot) {
   fs.mkdirSync(dataRoot,{recursive:true,mode:0o700});
   const states=path.join(dataRoot,'states');fs.mkdirSync(states,{recursive:true,mode:0o700});

@@ -1,3 +1,4 @@
+import { currentDb } from './local-storage.mjs';
 import fs from 'node:fs';import path from 'node:path';
 import {json,fail} from './common.mjs';import {defaults,validateTaxInput,calculateTax,validTaxYear,FIRST_TAX_YEAR,MONTH_FIELDS} from './income-tax-2026.mjs';
 import {validatePayrollEvidence} from './payroll-evidence.mjs';import {owner} from './local-owner.mjs';import {foreignServices} from './foreign-services.mjs';
@@ -19,7 +20,7 @@ export function createIncomeTax({store,environment,root,worker,tempRoot,render=r
   const u=new URL(request.url),p=u.pathname;
   if(!['/income-tax.js','/income-tax.css','/tax-export.js','/api/local/income-tax','/api/local/income-tax/calculate','/api/local/income-tax/reserve','/api/local/income-tax/elster.pdf'].includes(p))return null;
   if(p==='/income-tax.js'||p==='/income-tax.css'||p==='/tax-export.js'){if(request.method!=='GET')fail('Methode nicht erlaubt.',405);return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});}
-  const db=store.sqlite;
+  const db=currentDb(store);
   const evidence=(y=year)=>{const r=db.prepare('SELECT value FROM settings WHERE key=?').get('payroll-evidence/'+y);return r?JSON.parse(r.value):null;};
   const stored=y=>{const row=db.prepare('SELECT value FROM settings WHERE key=?').get('income-tax/'+y);return row?JSON.parse(row.value):null;};
   // Rücklage: Jahr ergibt sich aus dem Monat (Standard: aktueller Monat in Berlin), ohne festes Jahr.

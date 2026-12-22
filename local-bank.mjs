@@ -10,7 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { json, fail } from './common.mjs';
 import { secretVault, settingsStore } from './local-secrets.mjs';
 import { runtimeState, splitSettings } from './local-runtime.mjs';
-import { berlinDate } from './local-storage.mjs';
+import { berlinDate, currentDb } from './local-storage.mjs';
 import { merchantOf, kindOf } from './local-finance.mjs';
 import { historySuggestion, dropDateRemark, grossOf, findBankForDraft, mixedSuggestion } from './local-match.mjs';
 
@@ -311,8 +311,7 @@ export function validateDecision(d, tx, invoices) {
 }
 
 export function createBank({ store, worker, origin, environment = { testing: false }, reconcile = async () => {}, backup = async () => {}, vault = secretVault(store.dataRoot, 'enable-banking'), aiVault = secretVault(store.dataRoot, 'receipt-ai'), fetchImpl = globalThis.fetch, source = 'bank', classifierFactory = anthropicClassifier, meter = () => {}, today = berlinDate, now = () => Date.now(), learnedRule = () => null, beforeSuggest = async () => {}, changed = () => {} }) {
-  // Immer die gerade gültige Verbindung: Beim Lesen neben der Warteschlange ist das eine schreibgeschützte (local-lesen.mjs).
-  const db = { prepare: sql => store.sqlite.prepare(sql), exec: sql => store.sqlite.exec(sql) }, settings = settingsStore(store), env = { DB: store.DB, BUCKET: store.BUCKET };
+  const db = currentDb(store), settings = settingsStore(store), env = { DB: store.DB, BUCKET: store.BUCKET };
   db.exec(`CREATE TABLE IF NOT EXISTS bank_transactions (
     id TEXT PRIMARY KEY, account TEXT NOT NULL, date TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL,
     party TEXT NOT NULL, iban TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL, suggestion TEXT, decision TEXT,

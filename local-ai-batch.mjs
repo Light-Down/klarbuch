@@ -1,6 +1,7 @@
 // Sammelaufträge (Message Batches) für alles, was nicht eilt: halber Preis, Antwort meist innerhalb einer Stunde, spätestens nach 24 Stunden.
 // Ablauf: enqueue() legt einen Auftrag in die Tabelle. tick() (alle 15 Minuten) schickt gesammelte Aufträge als einen Batch ab,
 // holt fertige Batches ab und übergibt jedes Ergebnis an den Handler seiner Art. Gespeichert wird nur, was zum Weiterverarbeiten nötig ist.
+import { currentDb } from './local-storage.mjs';
 import crypto from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -16,7 +17,7 @@ export function anthropicBatches({ apiKey, baseURL }) {
 }
 
 export function createAiBatch({ store, apiKey = async () => null, clientFactory = anthropicBatches, meter = () => {}, now = () => Date.now() }) {
-  const db = store.sqlite, handlers = new Map();
+  const db = currentDb(store), handlers = new Map();
   db.exec(`CREATE TABLE IF NOT EXISTS ai_batch_jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, feature TEXT NOT NULL, params TEXT, meta TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'queued', batch_id TEXT, tries INTEGER NOT NULL DEFAULT 0, error TEXT, created TEXT NOT NULL, updated TEXT NOT NULL)`);
   db.exec('CREATE INDEX IF NOT EXISTS ai_batch_jobs_status ON ai_batch_jobs (status, batch_id)');

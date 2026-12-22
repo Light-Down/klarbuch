@@ -1,7 +1,7 @@
 // Was die KI kostet: Aufrufe, Tokens (auch aus dem Zwischenspeicher) und Kosten in US-Dollar, je Tag, Funktion und Modell.
 // Jeder Claude-Aufruf in Klarbuch meldet hier seinen Verbrauch (response.usage). Gespeichert werden nur Zahlen, keine Inhalte.
 import { json } from './common.mjs';
-import { berlinDate } from './local-storage.mjs';
+import { berlinDate, currentDb } from './local-storage.mjs';
 
 // US-Dollar je 1 Mio. Tokens (Stand Dezember 2026). Schreiben in den Zwischenspeicher kostet 1,25 × Eingabe,
 // Lesen den Preis unter read. Sammelaufträge (Batch) kosten die Hälfte.
@@ -26,7 +26,7 @@ export function costOf(model, t, batch = false) {
 const fullCostOf = (model, t) => costOf(model, { input: t.input + t.cacheWrite + t.cacheRead, cacheWrite: 0, cacheRead: 0, output: t.output });
 
 export function createAiUsage({ store, today = berlinDate }) {
-  const db = store.sqlite;
+  const db = currentDb(store);
   db.exec(`CREATE TABLE IF NOT EXISTS ai_usage (day TEXT NOT NULL, feature TEXT NOT NULL, model TEXT NOT NULL, batch INTEGER NOT NULL DEFAULT 0,
     calls INTEGER NOT NULL DEFAULT 0, input INTEGER NOT NULL DEFAULT 0, cache_write INTEGER NOT NULL DEFAULT 0, cache_read INTEGER NOT NULL DEFAULT 0,
     output INTEGER NOT NULL DEFAULT 0, usd REAL NOT NULL DEFAULT 0, usd_full REAL NOT NULL DEFAULT 0, PRIMARY KEY (day, feature, model, batch))`);

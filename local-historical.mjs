@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {json,fail,today,validDate} from './common.mjs';
-import {sha} from './local-storage.mjs';
+import {sha, currentDb} from './local-storage.mjs';
 import {settingsStore} from './local-secrets.mjs';
 import {validateInvoice,invoiceHtml} from './invoice-server.mjs';
 import {decorateInvoice} from './invoices-v2.mjs';
@@ -14,7 +14,7 @@ export function createHistorical({store,environment,tempRoot,reconcile,render=re
  async function route(request){
   const u=new URL(request.url);if(u.pathname!=='/api/local/historical-invoices')return null;
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);
-  const db=store.sqlite;
+  const db=currentDb(store);
   const input=await request.json(),key=input.idempotencyKey;
   if(typeof key!=='string'||!/^[-a-zA-Z0-9]{10,80}$/.test(key))fail('Bitte das Formular neu öffnen.');
   const fingerprint=sha(JSON.stringify({...input,idempotencyKey:undefined,preview:undefined})),old=settings.get('historical/request/'+key);
