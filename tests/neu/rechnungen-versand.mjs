@@ -82,7 +82,8 @@ try {
     await page.unroute('**/delivery/send');
 
     // Abgelehnte Vorschau (die Marke wurde inzwischen geändert): nichts verschickt, neue Vorschau möglich
-    await openDialog(page, 'Mara Mustermann'); await toPreview(page);
+    const { id: fresh } = await api('/api/invoices', { data: { ...JSON.parse((await row('Thea Muster')).data), customer: 'Emil Neu', customerEmail: 'emil@example.com' }, kind: 'standard' });
+    await api('/api/invoices/' + fresh + '/issue', {}); await openDialog(page, 'Emil Neu'); await toPreview(page);
     const { profiles: [brand] } = await api('/api/local/invoice-profiles'); await api('/api/local/invoice-profiles', { ...brand, text: 'Anders', password: '' });
     await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Es wurde nichts verschickt'); await say(page, /Vorschau erneuern/); assert.equal(smtp.mails.length, 3);
     await button(page, 'Angaben ändern').click(); await toPreview(page);
@@ -90,7 +91,7 @@ try {
     // Zahlungslink: Anzeige und Hinweis, Stripe selbst wird hier nie angesprochen.
     await page.route('**/api/local/stripe/links/status', route => route.fulfill({ json: { configured: true, payments: [] } }));
     await page.route('**/delivery/preview', async route => { const answer = await route.fetch({ postData: JSON.stringify({ ...route.request().postDataJSON(), mode: 'pdf-email' }) }); assert.equal(route.request().postDataJSON().mode, 'stripe-email'); await route.fulfill({ json: { ...await answer.json(), linkUrl: 'https://pay.example.com/abc', automaticConfirmation: true } }); });
-    await openDialog(page, 'Thea Muster'); await page.getByRole('switch').click({ force: true }); await say(page, /schickt Klarbuch automatisch eine Bestätigung/); await toPreview(page);
+    await openDialog(page, 'Emil Neu'); await page.getByRole('switch').click({ force: true }); await say(page, /schickt Klarbuch automatisch eine Bestätigung/); await toPreview(page);
     assert.equal(await page.getByLabel('Stripe-Testzahlungslink').inputValue(), 'https://pay.example.com/abc'); await checkLayout(page);
     // Eingaben sind geschützt.
     await button(page, 'Zurück').click(); await page.getByLabel('Nachricht').fill('Eigener Text'); await button(page, 'Schließen').first().click();
