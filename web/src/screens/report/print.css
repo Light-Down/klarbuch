@@ -1,0 +1,12 @@
+@media print {
+  .sidebar, .topbar, .bottom-bar, .toasts, .page-actions, .no-print, main .ko-btn { display: none !important; }
+  body { background: #fff; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .shell { display: block; padding: 0; }
+  .two-columns { grid-template-columns: minmax(0, 1fr); }
+  main { padding: 0; }
+  .card-box, .ko-kpi, .ko-callout, .row, li { break-inside: avoid; }
+  .card-box { box-shadow: none; }
+  .card-box.print-break { break-inside: auto; }
+  *, *::before, *::after { animation: none !important; }
+}

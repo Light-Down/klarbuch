@@ -1,0 +1,7 @@
+.asset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); }
+.asset-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); overflow-wrap: anywhere; }
+.asset-cost { font-size: 16px; font-weight: 600; }
+.asset-meta { grid-column: 1 / -1; color: var(--text-subtle); font-size: 13px; overflow-wrap: anywhere; }
+.asset-actions { grid-column: 1 / -1; margin-top: var(--space-2); }
+.asset-total { display: flex; justify-content: space-between; padding: var(--space-4) var(--space-5); font-weight: 600; }
+@media (max-width: 640px) { .asset, .asset-total { padding-inline: var(--space-4); } }
