@@ -11,6 +11,7 @@ import { EnvironmentPicker } from './EnvironmentPicker';
 import { Logo } from './Logo';
 import { NavLink } from './NavLink';
 import { useRefreshOnOpen } from './refresh';
+import { openScan, ScanHost } from './Scan';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const areaOf = (screen: ScreenId) => areas.find(area => area.groups.flat().some(item => item.id === screen)) ?? areas[0]!;
@@ -31,6 +32,8 @@ function TestBadge() {
   const { data } = useApi<{ info: { sourceAt: string } | null }>('local/live-copy');
   return <a className="test-badge" href={pathOf('settings?bereich=daten')} onClick={followLink} title={data?.info ? 'Echte Daten vom ' + dateTime(data.info.sourceAt) : 'Echte Daten übernehmen'}>{environment.label}{data?.info && <span className="test-badge-real">mit echten Daten</span>}</a>;
 }
+
+const scanIcon = <Icon><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16" /></Icon>;
 
 export function Shell({ screen, children }: { screen: ScreenId; children: ReactNode }) {
   const [areaId, setAreaId] = useState(() => areaOf(screen).id), badges = useBadges(), sheet = useRef<HTMLDialogElement>(null);
@@ -66,6 +69,7 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
         <span className="topbar-name">{name}</span>
         <AskButton />
         <SaveState />
+        <button type="button" className="topbar-scan only-desktop" aria-label="Beleg scannen" title="Beleg scannen" onClick={openScan}>{scanIcon}<span>Scannen</span></button>
         <div className="only-desktop"><ThemeSwitch /></div>
         {environment.testing && <TestBadge />}
         <EnvironmentPicker />
@@ -74,7 +78,9 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
       <main>{children}</main>
 
       <nav className="bottom-bar" aria-label="Hauptbereiche">
-        {mobileItems.map(item => link(item))}
+        {mobileItems.slice(0, 2).map(item => link(item))}
+        <button type="button" className="scan-button" aria-label="Beleg scannen" onClick={openScan}>{scanIcon}</button>
+        {mobileItems.slice(2).map(item => link(item))}
         <button type="button" className="nav-link" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()}>
           <Icon><path d="M4 7h16M4 12h16M4 17h16" /></Icon><span className="nav-name">Mehr</span>
         </button>
@@ -89,6 +95,7 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
           <button type="button" className="button button-quiet" onClick={closeSheet}>Schließen</button>
         </div>
       </dialog>
+      <ScanHost />
       <AskHost area={areaId} />
     </div>
   );

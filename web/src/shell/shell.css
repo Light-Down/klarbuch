@@ -37,6 +37,13 @@ main { min-width: 0; padding: var(--space-8); }
 .environment nav a[aria-current=page] { background: var(--primary-soft); }
 .environment small { color: var(--text-muted); }
 
+.topbar-scan { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text); font-weight: 500; }
+.topbar-scan:hover { border-color: var(--border-strong); }
+.topbar-scan .icon { width: 18px; height: 18px; }
+/* Schmaler Rechner: Suchfeld und Scannen gehen vor, der Rest macht Platz. */
+.save-state { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1400px) { .topbar .save-state:not(.save-state-bad) { display: none; } }
+@media (max-width: 1150px) { .topbar-scan span, .topbar .environment-name { display: none; } }
 .bottom-bar, .sheet, .only-mobile { display: none; }
 
 @media (max-width: 900px) {
@@ -49,9 +56,10 @@ main { min-width: 0; padding: var(--space-8); }
   .test-badge-real::before { content: none; }
   .topbar { gap: var(--space-3); min-height: 64px; margin: 0 var(--space-4); }
   main { padding: var(--space-5) var(--space-4); }
-  .bottom-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; z-index: 5; inset: auto 0 0; padding: 0 var(--space-1) env(safe-area-inset-bottom); background: color-mix(in srgb, var(--surface) 94%, transparent); border-top: 1px solid var(--border); backdrop-filter: blur(14px); }
+  .bottom-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 52px repeat(3, minmax(0, 1fr)); position: fixed; z-index: 5; inset: auto 0 0; padding: 0 var(--space-1) env(safe-area-inset-bottom); background: color-mix(in srgb, var(--surface) 94%, transparent); border-top: 1px solid var(--border); backdrop-filter: blur(14px); }
   .bottom-bar .nav-link { position: relative; flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; padding: 0; font-size: 11px; }
   .bottom-bar .nav-link:is(:hover, [aria-current=page]) { background: transparent; }
+  .scan-button { align-self: center; justify-self: center; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: var(--radius-full); background: var(--primary); color: var(--on-primary); }
   .bottom-bar .badge { position: absolute; top: 6px; left: calc(50% + 8px); margin: 0; min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
   .sheet[open] { display: block; }
   .sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; padding: 0; border: 0; border-top: 1px solid var(--border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--surface-overlay); color: var(--text); }
@@ -62,3 +70,6 @@ main { min-width: 0; padding: var(--space-8); }
   .sheet .segment { display: flex; }
   .sheet .segment button { flex: 1; min-height: 40px; }
 }
+@media (max-width: 370px) { .bottom-bar .nav-link { font-size: 10px; } }
+/* Kleine Handys: Mit dem Testschild passt der Schriftzug nicht daneben, das Zeichen bleibt. */
+@media (max-width: 385px) { .topbar:has(.test-badge) .home { width: 38px; overflow: hidden; } }
