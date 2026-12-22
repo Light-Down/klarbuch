@@ -3,6 +3,7 @@
 // offline: alle Tests, die nur Wegwerf-Ordner (und lesend die lokale Klarbuch-Test-Kopie) brauchen.
 // online:  Tests gegen die Neon-Testdatenbank und den PHP-Vertragsserver (externe Dienste, siehe tests/online-prereq.mjs).
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +17,8 @@ const offline = [
   ['contract-sync'], ['contract-auto-send'], ['contract-stripe-deposit'], ['crm'],
   ['income-tax'], ['receipt-ai'], ['mail-receipts'], ['ask'], ['einvoice'], ['income-overview'], ['pdf-exit'], ['ersatz'], ['bank'], ['bank-readable'], ['quiet-refresh-mirror'], ['backup-retention'], ['idle-load'], ['ai-assist'], ['ai-cost'], ['mail-rules'], ['match'], ['scan'], ['finance'], ['live-copy'], ['remote-access'], ['neu-browser']
 ];
+// Je Bildschirm der neuen Oberfläche eine eigene Datei in tests/neu/.
+offline.push(...fs.readdirSync(path.join(root, 'tests', 'neu')).filter(name => name.endsWith('.mjs')).sort().map(name => ['neu/' + name.slice(0, -4)]));
 const online = [['online-sync'], ['online-delete'], ['online-concurrency']];
 const mode = process.argv[2] || 'offline';
 const list = mode === 'online' ? online : mode === 'alle' ? [...offline, ...online] : mode === 'offline' ? offline : null;

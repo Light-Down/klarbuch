@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 export type ScreenId =
   | 'overview' | 'invoices' | 'entries' | 'receipts' | 'report' | 'month' | 'taxes' | 'bank' | 'ki' | 'settings'
   | 'crm/leads' | 'crm/customers' | 'crm/contracts'
+  | 'history' | 'assets' | 'guide'
   | 'finance/overview' | 'finance/fixed' | 'finance/plan' | 'finance/tx';
 
 export interface NavItem { id: ScreenId; name: string; icon: ReactNode }
@@ -63,8 +64,24 @@ export const areas: Area[] = [
 ];
 export const settingsItem: NavItem = { id: 'settings', name: 'Einstellungen', icon: icons.settings };
 
-export const allItems = [...areas.flatMap(area => area.groups.flat()), settingsItem];
+/** Bildschirme ohne eigenen Platz in der Leiste. Sie sind über Berichte und Einstellungen verlinkt. */
+export const moreItems: NavItem[] = [
+  { id: 'history', name: 'Historie', icon: icons.month },
+  { id: 'assets', name: 'Anlagen', icon: icons.overview },
+  { id: 'guide', name: 'Anleitung', icon: icons.receipts }
+];
+
+export const allItems = [...areas.flatMap(area => area.groups.flat()), settingsItem, ...moreItems];
 export const isScreen = (id: string): id is ScreenId => allItems.some(item => item.id === id);
+/** Ordnet einen Pfad dem Bildschirm zu: 'invoices/123/edit' → invoices mit rest ['123', 'edit']. */
+export function routeOf(path: string): { screen: ScreenId | null; rest: string[] } {
+  const parts = path.split('/').filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+  for (let length = Math.min(2, parts.length); length > 0; length--) {
+    const id = parts.slice(0, length).join('/');
+    if (isScreen(id)) return { screen: id, rest: parts.slice(length) };
+  }
+  return { screen: null, rest: parts };
+}
 /** Feste Plätze in der unteren Leiste am Handy, wie in der alten Ansicht. */
 export const mobileItems = (['overview', 'bank', 'receipts', 'invoices'] as const).map(id => allItems.find(item => item.id === id)!);
 // Beim Entwickeln läuft die alte Ansicht auf dem Klarbuch-Server, sonst unter derselben Adresse (vite.config.ts).

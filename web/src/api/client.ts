@@ -1,27 +1,82 @@
-import { QueryClient, useQuery } from '@tanstack/react-query';
+// Zugriff auf die vorhandenen /api-Wege: Lesen (useApi), Ändern (api + useAction). Pfade immer ohne führendes „/api/“.
+import { QueryClient, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
+import { useCallback, useRef, useState } from 'react';
+import { toast } from '../ui/toast';
 import type { Invoice, InvoiceData, Reads } from './types';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); this.name = 'ApiError'; }
+  /** body: vollständige Antwort des Servers, z. B. { error, duplicate: true } bei 409. */
+  constructor(message: string, readonly status: number, readonly body: Record<string, unknown> = {}) { super(message); this.name = 'ApiError'; }
 }
 
-/** Liest einen bekannten Weg. Fehlertexte des Servers sind schon für Menschen geschrieben und werden übernommen. */
-export async function read<P extends keyof Reads>(path: P, signal?: AbortSignal): Promise<Reads[P]> {
+interface Options { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal }
+
+/** Fragt den Server. Objekte gehen als JSON, FormData als Formular. Fehlertexte des Servers sind schon für Menschen geschrieben. */
+export async function request(path: string, { method, body, headers = {}, signal }: Options = {}): Promise<Response> {
+  const raw = body === undefined || body instanceof FormData || body instanceof Blob || typeof body === 'string';
   let response: Response;
-  try { response = await fetch('/api/' + path, { signal: signal ?? null, headers: { Accept: 'application/json' } }); }
-  catch (error) {
+  try {
+    response = await fetch('/api/' + path, {
+      method: method ?? (body === undefined ? 'GET' : 'POST'), signal: signal ?? null,
+      headers: { Accept: 'application/json', ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      ...(body === undefined ? {} : { body: raw ? body as BodyInit : JSON.stringify(body) })
+    });
+  } catch (error) {
     if (signal?.aborted) throw error;
     throw new ApiError('Klarbuch ist gerade nicht erreichbar.', 0);
   }
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    const text = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : 'Die Daten konnten nicht geladen werden.';
-    throw new ApiError(text, response.status);
-  }
-  return await response.json() as Reads[P];
+  if (response.ok) return response;
+  const answer: unknown = await response.json().catch(() => null), fields = answer && typeof answer === 'object' ? answer as Record<string, unknown> : {};
+  throw new ApiError(typeof fields.error === 'string' ? fields.error : 'Das hat nicht geklappt. Bitte erneut versuchen.', response.status, fields);
 }
 
-export const useRead = <P extends keyof Reads>(path: P) => useQuery({ queryKey: [path], queryFn: ({ signal }) => read(path, signal) });
+export async function api<T = unknown>(path: string, options?: Options): Promise<T> {
+  const response = await request(path, options);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+type ReadOptions<T> = Omit<UseQueryOptions<T, Error>, 'queryKey' | 'queryFn'>;
+/** Liest einen beliebigen Weg: useApi<Lead[]>('local/crm/leads'). Gleicher Pfad heißt gleicher Zwischenspeicher. */
+export const useApi = <T>(path: string, options?: ReadOptions<T>) => useQuery<T, Error>({ queryKey: [path], queryFn: ({ signal }) => api<T>(path, { signal }), ...options });
+/** Wie useApi, für die Wege, die mehrere Bildschirme brauchen und in types.ts beschrieben sind. */
+export const useRead = <P extends keyof Reads>(path: P, options?: ReadOptions<Reads[P]>) => useApi<Reads[P]>(path, options);
+
+interface ActionOptions<R> {
+  /** Meldung nach Erfolg. */
+  success?: string | ((result: R) => string);
+  onDone?: (result: R) => void;
+  /** Eigene Fehlerbehandlung. Gibt sie true zurück, erscheint keine Fehlermeldung. */
+  onError?: (error: Error) => boolean | void;
+}
+/**
+ * Eine Änderung: const save = useAction((x: Entry) => api('entries', { body: x }), { success: 'Gespeichert' }).
+ * Ein zweiter Klick während des Laufs wird ignoriert. Danach laden alle sichtbaren Daten neu.
+ * run() liefert das Ergebnis oder undefined bei einem Fehler; der Fehlertext steht auch in `error`.
+ */
+export function useAction<A extends unknown[], R>(work: (...args: A) => Promise<R>, options: ActionOptions<R> = {}) {
+  const client = useQueryClient(), running = useRef(false), latest = useRef({ work, options });
+  const [busy, setBusy] = useState(false), [error, setError] = useState<Error | null>(null);
+  latest.current = { work, options };
+  const run = useCallback(async (...args: A): Promise<R | undefined> => {
+    if (running.current) return undefined;
+    running.current = true; setBusy(true); setError(null);
+    try {
+      const result = await latest.current.work(...args), { success, onDone } = latest.current.options;
+      void client.invalidateQueries();
+      if (success) toast(typeof success === 'function' ? success(result) : success);
+      onDone?.(result);
+      return result;
+    } catch (reason) {
+      const problem = reason instanceof Error ? reason : new Error(String(reason));
+      setError(problem);
+      // Auch nach einem Fehler neu laden: Der Server kann die Änderung schon angenommen haben.
+      void client.invalidateQueries();
+      if (!latest.current.options.onError?.(problem)) toast(problem.message, 'error');
+      return undefined;
+    } finally { running.current = false; setBusy(false); }
+  }, [client]);
+  return { run, busy, error, reset: () => setError(null) };
+}
 
 export const createQueryClient = () => new QueryClient({
   defaultOptions: {
@@ -33,4 +88,4 @@ export const createQueryClient = () => new QueryClient({
   }
 });
 
-export const invoiceData = (invoice: Invoice) => JSON.parse(invoice.data) as InvoiceData;
+export const invoiceData = (invoice: Pick<Invoice, 'data'>) => JSON.parse(invoice.data) as InvoiceData;

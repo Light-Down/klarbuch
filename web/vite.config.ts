@@ -42,8 +42,9 @@ export default defineConfig(({ command }) => ({
     port: 5173,
     proxy: Object.fromEntries(['/api', '/brand'].map(p => [p, {
       target: devServer,
-      // Lesen geht, Änderungen lehnt der Server ab: Er nimmt sie nur von seiner eigenen Adresse an.
-      changeOrigin: true
+      changeOrigin: true,
+      // Der Server nimmt Änderungen nur von seiner eigenen Adresse an.
+      headers: { Origin: devServer }
     }]))
   }
 }));

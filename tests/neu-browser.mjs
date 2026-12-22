@@ -96,15 +96,11 @@ try {
   await tab.emulateMedia({ colorScheme: 'dark' }); await tab.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 3000 });
   await tab.emulateMedia({ colorScheme: 'light' }); await tab.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 3000 });
 
-  // Bildschirm, den es neu noch nicht gibt: öffnet die passende Stelle der alten Ansicht (gleiche Darstellung) und zurück.
+  // Sprungziele der alten Ansicht (gleiche Darstellung) und der Weg zurück.
   const oldPage = name => tab.waitForFunction(id => document.getElementById(id)?.classList.contains('active') || document.querySelector(`[data-page="${id}"].active, [data-crm-tab="${id}"].active, [data-crm-tab="${id}"][aria-selected="true"], [data-crm-tab="${id}"][aria-pressed="true"]`), name, { timeout: 10000 });
-  await tab.locator('.sidebar').getByRole('link', { name: 'Buchungen' }).click();
-  await tab.waitForURL(test.origin + '/#seite=entries'); await oldPage('entries'); assert.equal(await theme(tab), 'light');
+  await tab.goto(test.origin + '/#seite=entries'); await oldPage('entries'); assert.equal(await theme(tab), 'light');
   await tab.locator('aside').getByRole('link', { name: 'Neue Ansicht' }).click(); await tab.waitForURL(test.origin + '/neu/');
-  await tab.locator('.sidebar').getByRole('button', { name: 'CRM' }).click(); await tab.locator('.sidebar').getByRole('link', { name: 'Kunden' }).click();
-  await tab.waitForURL(test.origin + '/#seite=crm/customers'); await oldPage('customers');
-  await tab.goto(test.origin + '/neu/report'); await tab.waitForURL(test.origin + '/#seite=report');
-  await tab.goto(test.origin + '/neu/month'); await tab.locator('#monthcontent .total').first().waitFor();
+  await tab.goto(test.origin + '/#seite=crm/customers'); await oldPage('customers');
   await tab.goto(test.origin + '/neu/gibt-es-nicht'); await tab.getByRole('heading', { name: 'Neue Ansicht' }).waitFor();
   await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(test.origin + '/');
 
