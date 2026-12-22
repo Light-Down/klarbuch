@@ -81,11 +81,29 @@ try {
     await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 3); assert.equal((await history(id)).length, 1);
     await page.unroute('**/delivery/send');
 
+    // Zahlungsbestätigung: erst für die vollständig bezahlte Schlussrechnung, allein oder zusammen mit der Rechnung
+    const base = JSON.parse((await row('Thea Muster')).data), make = async (kind, data) => { const { id } = await api('/api/invoices', { data: { ...base, ...data }, kind }); return api('/api/invoices/' + id + '/issue', {}); };
+    const pay = (invoice, amount) => api('/api/invoices/' + invoice.id + '/pay', { date: base.date, amount, idempotencyKey: crypto.randomUUID() });
+    const advance = await make('advance', { customer: 'Finn Schluss', customerEmail: 'finn@example.com', items: [{ description: 'Anzahlung', quantity: 1, unit: 'Pauschale', price: 10000 }] }); await pay(advance, 10000);
+    const final = await make('final', { customer: 'Greta Schluss', customerEmail: 'greta@example.com', advances: [advance.id] });
+    const documents = () => page.getByLabel('Dokument').locator('option').allInnerTexts();
+    await openDialog(page, 'Greta Schluss'); assert.deepEqual(await documents(), ['Schlussrechnung', 'Zahlungsübersicht']); await say(page, /Zahlungsbestätigung kannst du verschicken, sobald/);
+    await pay(final, final.remaining); await openDialog(page, 'Greta Schluss');
+    assert.deepEqual(await documents(), ['Schlussrechnung', 'Zahlungsübersicht', 'Zahlungsbestätigung', 'Rechnung und Zahlungsbestätigung']); assert.equal(await page.getByRole('switch').count(), 0, 'bezahlt: kein Zahlungslink');
+    await page.getByLabel('Dokument').selectOption('receipt'); assert.equal(await page.getByLabel('Betreff').inputValue(), 'Zahlungsbestätigung zu ' + final.number);
+    const file = page.locator('dialog.dialog').getByRole('link', { name: 'Zahlungsbestätigung als PDF' }), pdf = await page.request.get(new URL(await file.getAttribute('href'), page.url()).href);
+    assert.ok(pdf.ok() && (await pdf.body()).subarray(0, 5).toString() === '%PDF-');
+    const attached = () => (smtp.mails.at(-1).match(/Content-Type: application\/pdf/g) || []).length;
+    await toPreview(page); await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 4); assert.equal(attached(), 1);
+    // Ein anderes Dokument derselben Rechnung ist kein doppelter Versand.
+    await openDialog(page, 'Greta Schluss'); await page.getByLabel('Dokument').selectOption('invoice-receipt'); await toPreview(page);
+    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 5); assert.equal(attached(), 2);
+
     // Abgelehnte Vorschau (die Marke wurde inzwischen geändert): nichts verschickt, neue Vorschau möglich
     const { id: fresh } = await api('/api/invoices', { data: { ...JSON.parse((await row('Thea Muster')).data), customer: 'Emil Neu', customerEmail: 'emil@example.com' }, kind: 'standard' });
     await api('/api/invoices/' + fresh + '/issue', {}); await openDialog(page, 'Emil Neu'); await toPreview(page);
     const { profiles: [brand] } = await api('/api/local/invoice-profiles'); await api('/api/local/invoice-profiles', { ...brand, text: 'Anders', password: '' });
-    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Es wurde nichts verschickt'); await say(page, /Vorschau erneuern/); assert.equal(smtp.mails.length, 3);
+    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Es wurde nichts verschickt'); await say(page, /Vorschau erneuern/); assert.equal(smtp.mails.length, 5);
     await button(page, 'Angaben ändern').click(); await toPreview(page);
 
     // Zahlungslink: Anzeige und Hinweis, Stripe selbst wird hier nie angesprochen.
