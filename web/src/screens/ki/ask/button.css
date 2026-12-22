@@ -10,8 +10,7 @@
   .ask-button svg { width: 20px; height: 20px; }
   .ask-button :is(span, kbd) { display: none; }
 }
-/* Schmales Handy mit Warnung „Sicherung fehlgeschlagen“: Die Warnung braucht den Platz, Frag Klarbuch steht weiter unter „Mehr“. */
+/* Schmales Handy mit Warnung zur Sicherung: Vom Logo bleibt das Zeichen, damit alles in eine Zeile passt. */
 @media (max-width: 480px) {
-  .topbar:has(.save-state-bad) .ask-button { display: none; }
   .topbar:has(.save-state-bad) .home { width: 38px; overflow: hidden; }
 }

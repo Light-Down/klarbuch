@@ -112,7 +112,7 @@ await neuTest('Einstellungen: Sicherung, Wiederherstellen, echte Daten', async (
   const before = (await api('/api/entries')).length, form = new FormData(); for (const [key, value] of Object.entries({ date: new Date().toISOString().slice(0, 10), description: 'Nach der Sicherung', type: 'expense', amount: '5', category: 'Material', classification: 'operating', turnover: '0' })) form.set(key, value);
   await api('/api/entries', form); assert.equal((await api('/api/entries')).length, before + 1);
   const desk = await open('settings?bereich=sicherung'), input = desk.locator('input[type=file]');
-  await input.setInputFiles({ name: 'kaputt.zip', mimeType: 'application/zip', buffer: Buffer.from('kein zip') }); await desk.locator('.callout-bad', { hasText: 'kaputt.zip' }).waitFor();
+  await input.setInputFiles({ name: 'kaputt.zip', mimeType: 'application/zip', buffer: Buffer.from('kein zip') }); await desk.locator('.callout-bad', { hasText: 'kaputt.zip: Diese Datei ließ sich nicht' }).waitFor();
   await input.setInputFiles(file); await desk.getByText(new RegExp('^' + before + ' Buchungen')).waitFor(); assert.ok(await desk.getByRole('button', { name: 'Geprüften Stand übernehmen' }).isDisabled());
   await desk.getByText('Ich habe Datum und Zahlen geprüft').click(); await checkLayout(desk);
   await desk.getByRole('button', { name: 'Geprüften Stand übernehmen' }).click(); await desk.getByRole('button', { name: 'Stand übernehmen', exact: true }).click(); await toast(desk, 'Sicherung wiederhergestellt');
@@ -122,7 +122,7 @@ await neuTest('Einstellungen: Sicherung, Wiederherstellen, echte Daten', async (
   // Fehler von Sicherung und Ablage: im Rahmen und in der Übersicht, auch am Handy.
   const broken = await phone('settings'), status = await api('/api/local/status');
   await broken.route('**/api/local/status', route => route.fulfill(json({ ...status, backupError: 'Kein Speicherplatz frei.', archiveError: 'Ordner fehlt.', driveRoot: '/drive', driveArchive: { copied: 0, pending: 2 } })));
-  await broken.reload(); const link = broken.locator('.topbar').getByRole('link', { name: 'Sicherung fehlgeschlagen' }); await link.waitFor(); await checkLayout(broken); await link.click();
+  await broken.reload(); const link = broken.locator('.topbar').getByRole('link', { name: 'Sicherung fehlgeschlagen' }); await link.waitFor(); await broken.getByRole('button', { name: 'Frag Klarbuch' }).waitFor(); await checkLayout(broken); await link.click();
   await broken.getByText('Kein Speicherplatz frei.').waitFor(); await broken.getByText('Ordner fehlt.').waitFor(); await broken.getByRole('button', { name: 'Ablage erneut prüfen' }).waitFor(); await checkLayout(broken);
 
   // Echte Daten übernehmen: Rückfrage, dann genau ein Auftrag.

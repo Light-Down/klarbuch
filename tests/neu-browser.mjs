@@ -75,7 +75,7 @@ try {
   assert.match(await tab.title(), /Klarbuch · Testumgebung$/);
   await tab.locator('.sidebar .badge').nth(2).waitFor();
   const foreign = requests.filter(request => !/^GET \/(?:neu\/|api\/|brand\/)/.test(request) && !request.endsWith('favicon.ico'));
-  assert.deepEqual(foreign, [], 'nur /neu, /brand und lesende /api-Aufrufe');
+  assert.deepEqual(foreign, ['POST /api/local/refresh'], 'nur /neu, /brand und lesende /api-Aufrufe, dazu einmal Aktualisieren beim Öffnen');
 
   // Zahlen an der Navigation stimmen mit der alten Ansicht überein.
   const badge = (scope, name, selector) => scope.locator(`button:has-text("${name}") ${selector}, a:has-text("${name}") ${selector}`).first().textContent();

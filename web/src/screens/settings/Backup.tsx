@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, useAction, useApi } from '../../api/client';
+import { api, ApiError, useAction, useApi } from '../../api/client';
 import { dateTime, euro, plural } from '../../lib/format';
 import { Button, Callout, Card, Checkbox, confirm, FileButton, Loaded, toast } from '../../ui';
 import { backupProblems } from './logic';
@@ -65,7 +65,7 @@ const Download = () => (
 
 function Restore() {
   const [preview, setPreview] = useState<RestorePreview | null>(null), [name, setName] = useState(''), [agreed, setAgreed] = useState(false), client = useQueryClient();
-  const check = useAction((file: File) => { const form = new FormData(); form.set('file', file); return api<RestorePreview>('local/restore/preview', { body: form }); }, { onDone: setPreview });
+  const check = useAction((file: File) => { const form = new FormData(); form.set('file', file); return api<RestorePreview>('local/restore/preview', { body: form }); }, { onDone: setPreview, onError: () => true });
   const restore = useAction((token: string) => api('local/restore/confirm', { body: { token } }), { success: 'Sicherung wiederhergestellt.', onDone: () => { setPreview(null); void client.resetQueries(); } });
   const choose = (file: File) => { setPreview(null); setAgreed(false); setName(file.name); void check.run(file); };
   const start = async () => { if (preview && await confirm({ title: 'Diesen Stand übernehmen?', text: 'Er ersetzt deine aktuellen Daten. Der bisherige Stand wird vorher gesichert und bleibt erhalten.', action: 'Stand übernehmen', danger: true })) void restore.run(preview.token); };
@@ -74,7 +74,7 @@ function Restore() {
       <div className="stack">
         <p>Wähle eine vollständige Klarbuch-Sicherung als ZIP. Klarbuch prüft sie zuerst und zeigt dir, was darin steckt. Dabei ändert sich noch nichts.</p>
         <div className="actions"><FileButton accept=".zip,application/zip" busy={check.busy || restore.busy} onFiles={([file]) => file && choose(file)}>{check.busy ? 'Wird geprüft …' : 'ZIP-Sicherung auswählen'}</FileButton></div>
-        {check.error && <Callout tone="bad"><p>{name}: {check.error.message}</p></Callout>}
+        {check.error && <Callout tone="bad"><p>{name}: {check.error instanceof ApiError && check.error.status >= 500 ? 'Diese Datei ließ sich nicht als Klarbuch-Sicherung lesen. An deinen Daten wurde nichts geändert.' : check.error.message}</p></Callout>}
         {preview && <>
           <Callout>
             <p><strong>Sicherung vom {dateTime(preview.created)}</strong></p>
