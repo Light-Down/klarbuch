@@ -45,7 +45,7 @@
     const mark = () => more.classList.toggle('kb-current', rest().some(b => b.classList.contains('active')));
     more.addEventListener('click', () => {
       const items = rest();
-      sheet.innerHTML = '<div class="kb-grip ko-sheet__grab" aria-hidden="true"></div><ul class="ko-sheet__list">' + items.map((b, i) => `<li><button type="button" data-i="${i}"${b.classList.contains('active') ? ' aria-current="page"' : ''}>${b.querySelector('svg')?.outerHTML || ''}<span></span><em class="ko-nav-item__count" hidden></em></button></li>`).join('') + '</ul>';
+      sheet.innerHTML = '<div class="kb-grip ko-sheet__grab" aria-hidden="true"></div><ul class="ko-sheet__list">' + items.map((b, i) => `<li><button type="button" data-i="${i}"${b.classList.contains('active') ? ' aria-current="page"' : ''}>${b.querySelector('svg')?.outerHTML || ''}<span></span><em class="ko-nav-item__count" hidden></em></button></li>`).join('') + '</ul><a class="btn kb-new" href="/neu/">Neue Ansicht</a>';
       sheet.querySelectorAll('button[data-i]').forEach(btn => { const src = items[Number(btn.dataset.i)]; btn.querySelector('span').textContent = label(src); const n = src.querySelector('.ws-badge:not(.hide)')?.textContent.trim(); if (n) { const c = btn.querySelector('em'); c.textContent = n; c.hidden = false; } btn.addEventListener('click', () => { sheet.close(); src.click(); }); });
       sheet.showModal(); sheet.focus(); more.setAttribute('aria-expanded', 'true');
     });
