@@ -1,5 +1,5 @@
 import { useApi } from '../../api/client';
-import { setQuery } from '../../lib/router';
+import { navigate } from '../../lib/router';
 import { Button, PageHead, Segment } from '../../ui';
 import type { ScreenProps } from '../index';
 import { Spark } from './ask/AskButton';
@@ -24,7 +24,7 @@ export default function Ki({ query }: ScreenProps) {
         <Button kind="primary" onClick={openAsk}><span className="ki-spark"><Spark /></span>Frage stellen</Button>
       </PageHead>
       <div className="stack">
-        <Segment<Tab> label="Bereich" value={tab} onValue={value => setQuery({ tab: value === 'fragen' ? null : value, zeigen: null })}
+        <Segment<Tab> label="Bereich" value={tab} onValue={value => void navigate(value === 'fragen' ? 'ki' : 'ki?tab=' + value, { replace: true })}
           options={[['fragen', name('Rückfragen', open)], ['regeln', name('Regeln', suggestions)], ['verbrauch', 'Verbrauch'], ['einstellungen', 'Einstellungen']]} />
         <Content query={query} />
       </div>

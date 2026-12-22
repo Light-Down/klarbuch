@@ -76,6 +76,9 @@ await neuTest('KI: Rückfragen, Regeln, Verbrauch, Einstellungen, Frag Klarbuch'
   await stage.getByLabel('Sicher ab').fill('90'); await stage.getByLabel('Modus').selectOption('vergleich'); await stage.getByRole('button', { name: 'Speichern' }).click(); await stage.getByText('Vergleich läuft').waitFor();
   const saved = await api('/api/local/ai/vorstufe'); assert.deepEqual([saved.mode, saved.threshold, saved.hasKey], ['vergleich', 90, false]);
   for (const tab of ['regeln', 'verbrauch', 'einstellungen']) { await small.goto(server.origin + '/neu/ki?tab=' + tab); await small.locator('.ko-card').first().waitFor(); await checkLayout(small); }
+  // Ein getippter Schlüssel geht auch beim Wechsel des Reiters nicht ohne Rückfrage verloren
+  await small.getByLabel('API-Schlüssel', { exact: true }).fill('sk-ant-probe'); await small.getByRole('button', { name: /^Regeln/ }).tap(); await small.getByRole('button', { name: 'Weiter bearbeiten' }).tap(); assert.equal(await small.getByLabel('API-Schlüssel', { exact: true }).inputValue(), 'sk-ant-probe');
+  await small.getByRole('button', { name: /^Regeln/ }).tap(); await small.getByRole('button', { name: 'Verwerfen' }).tap(); await small.waitForURL('**/neu/ki?tab=regeln');
 
   assert.ok(await small.locator('.segment-scroll').first().evaluate(box => box.querySelector('[aria-pressed=true]').getBoundingClientRect().right <= box.getBoundingClientRect().right + 1), 'gewählter Reiter ist ganz zu sehen');
 
