@@ -4,11 +4,11 @@ import type { ScreenProps } from '../..';
 import { useAction } from '../../../api/client';
 import { date, dateShort, euro, plural } from '../../../lib/format';
 import { setQuery } from '../../../lib/router';
-import { Button, Card, Dialog, Empty, Link, Money, Row, SearchField, Segment, Select, Status } from '../../../ui';
+import { Button, Card, Dialog, Empty, Link, Money, Row, SearchField, Segment, Select, Status, useWide } from '../../../ui';
 import { setCategory } from '../actions';
 import { counts, filterTransactions, sumOf, tidy, type TxFilter } from '../calc';
 import { CategoryIcon } from '../CategoryIcon';
-import { FinancePage, initial, MonthNav, useWide } from '../parts';
+import { FinancePage, initial, MonthNav } from '../parts';
 import type { Finance, Transaction } from '../types';
 
 const page = 50;
@@ -64,8 +64,8 @@ function Transactions({ data, query }: { data: Finance; query: URLSearchParams }
     <>
       <MonthNav data={data} />
       <div className="fin-filters">
-        <SearchField label="Umsätze durchsuchen" placeholder="Händler oder Text suchen" value={q} onValue={setQ} />
         <Segment label="Art" value={kind} onValue={next => setQuery({ art: next === 'all' ? null : next, ...(next === 'in' && { kategorie: null }) })} options={[['all', 'Alle'], ['out', 'Ausgaben'], ['in', 'Eingänge']]} />
+        <SearchField label="Umsätze durchsuchen" placeholder="Händler oder Text suchen" value={q} onValue={setQ} />
         {kind !== 'in' && <select className="ko-input" aria-label="Kategorie" value={category} onChange={event => setQuery({ kategorie: event.target.value || null })}><option value="">Alle Kategorien</option>{data.categories.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</select>}
       </div>
       <Card flush title={plural(list.length, 'Umsatz', 'Umsätze')} action={<span className="fin-total">Summe <b className="num">{euro(sumOf(list))}</b></span>}>

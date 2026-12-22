@@ -91,7 +91,5 @@
   .step-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .current .step-name { position: static; width: auto; height: auto; clip-path: none; }
   .invoice-editor .ko-card { padding: var(--space-4); }
-  .invoice-editor .ko-segment { display: flex; }
-  .invoice-editor .ko-segment button { flex: 1; padding-inline: 10px; }
   .save-cancel { padding-inline: var(--space-3); }
 }

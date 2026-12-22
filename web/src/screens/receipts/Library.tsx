@@ -23,10 +23,10 @@ export default function Library({ query, year }: { query: URLSearchParams; year:
   const filter = (changes: Record<string, string | null>) => { setLimit(step); setQuery(changes); };
   return (
     <>
-      <div className="filters">
+      <div className="filter-bar">
+        <Segment label="Art" value={kind} onValue={art => filter({ art: art === 'all' ? null : art })} options={[['all', 'Alle'], ['expense', 'Ausgaben'], ['income', 'Einnahmen']]} />
         <SearchField label="Belege durchsuchen" placeholder="Name, Kunde, Kategorie" value={search} onValue={q => filter({ q })} />
         <YearSelect year={year} />
-        <Segment label="Art" value={kind} onValue={art => filter({ art: art === 'all' ? null : art })} options={[['all', 'Alle'], ['expense', 'Ausgaben'], ['income', 'Einnahmen']]} />
       </div>
       <Loaded query={library} lines={8}>{data => {
         const items = data.receipts.filter(item => (kind === 'all' || item.type === kind) && (!words || [item.title, item.party, item.kind, item.category, item.fileName].join(' ').toLowerCase().includes(words)));

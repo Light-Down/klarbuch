@@ -48,7 +48,7 @@ function Item({ item }: { item: ElsterItem }) {
   const { entry, details = [] } = item, text = entry || (item.amount === null ? item.line ? 'selbst ausfüllen' : '' : euro(item.amount));
   const value = entry && /^-?[\d.]+(,\d+)?$/.test(entry) ? entry : null; // nur Zahlen lassen sich übertragen, nicht „leer lassen“
   return (
-    <div className={item.sum ? 'tax-elster-item tax-elster-sum' : 'tax-elster-item'}>
+    <div className={['tax-elster-item', item.sum && 'tax-elster-sum', !value && !(item.amount !== null && !entry) && 'tax-elster-words'].filter(Boolean).join(' ')}>
       <div className="tax-elster-main">
         <span className="row-title">{item.field}</span>
         {item.line !== null && <span className="row-meta">Zeile {item.line}</span>}

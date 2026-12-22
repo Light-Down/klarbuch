@@ -3,10 +3,10 @@ import { useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../..';
 import { useAction } from '../../../api/client';
 import { euro, euroInput, euroWhole, month as monthName, plural } from '../../../lib/format';
-import { Button, Card, confirm, Dialog, Empty, MoneyField, Select, Status, TextField } from '../../../ui';
+import { Button, Card, confirm, Dialog, Empty, MoneyField, Select, Status, TextField, useWide } from '../../../ui';
 import { addPlan, changePlan } from '../actions';
 import { addMonths, planState, ratePreview } from '../calc';
-import { FinancePage, monthLong, monthShort, useWide } from '../parts';
+import { FinancePage, monthLong, monthShort } from '../parts';
 import type { Finance, OutlookRow, Plan } from '../types';
 
 function PlanDialog({ plan, today, onClose }: { plan: Plan | null; today: string; onClose: () => void }) {

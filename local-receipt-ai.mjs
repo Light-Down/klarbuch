@@ -224,11 +224,16 @@ export function anthropicExtractor({ apiKey, model, baseURL, meter = () => {} })
   };
 }
 
-const friendlyError = e => {
+/** Fehler der KI in einem Satz, den man ohne Technikwissen versteht. */
+export const friendlyError = e => {
   if (e instanceof Anthropic.AuthenticationError) return 'Der API-Schlüssel wurde abgelehnt. Bitte in den KI-Einstellungen prüfen.';
   if (e instanceof Anthropic.PermissionDeniedError) return 'Der API-Schlüssel darf dieses Modell nicht nutzen.';
   if (e instanceof Anthropic.RateLimitError) return 'Zu viele Anfragen auf einmal. Bitte gleich erneut versuchen.';
-  if (e instanceof Anthropic.BadRequestError) return 'Die KI konnte die Datei nicht verarbeiten: ' + String(e.message).slice(0, 160);
+  if (e instanceof Anthropic.PaymentRequiredError || e instanceof Anthropic.BadRequestError && /credit balance|billing/i.test(e.message)) return 'Das KI-Guthaben ist aufgebraucht. Bitte im Anthropic-Konto aufladen und danach erneut auslesen.';
+  if (e instanceof Anthropic.ContentTooLargeError || e instanceof Anthropic.BadRequestError && /too large|too long|exceeds?|maximum/i.test(e.message)) return 'Die Datei ist für die KI zu groß. Bitte kleiner speichern, aufteilen oder von Hand buchen.';
+  if (e instanceof Anthropic.BadRequestError && /password|encrypted/i.test(e.message)) return 'Die PDF-Datei ist mit einem Passwort geschützt. Bitte ohne Passwort speichern und neu hochladen.';
+  if (e instanceof Anthropic.BadRequestError || e instanceof Anthropic.UnprocessableEntityError) return 'Die KI konnte die Datei nicht lesen. Bitte ein klares Foto oder eine andere PDF-Datei nehmen oder von Hand buchen.';
+  if (e instanceof Anthropic.OverloadedError || e?.status === 529) return 'Die KI ist gerade überlastet. Bitte in ein paar Minuten erneut versuchen.';
   if (e instanceof Anthropic.APIConnectionError) return 'Die KI ist gerade nicht erreichbar. Bitte die Internetverbindung prüfen.';
   if (e instanceof Anthropic.APIError) return 'Die KI meldet einen Fehler (' + e.status + '). Bitte später erneut versuchen.';
   return e?.status ? e.message : 'Das Auslesen ist fehlgeschlagen.';

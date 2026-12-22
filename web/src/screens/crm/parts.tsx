@@ -2,8 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import { date, dateShort, dateTime, daysBetween, today } from '../../lib/format';
-import { navigate } from '../../lib/router';
-import { Button, Callout, Segment, Status, type Tone } from '../../ui';
+import { Button, Callout, Status, type Tone, ScreenTabs } from '../../ui';
 import { initials, isDue, overdueDays, replies, sourceNames, stageNames, type Channel, type CrmInvoice, type Project, type Source, type Stage, type Sync } from './crm';
 import { useAnswered } from './data';
 import './crm.css';
@@ -16,7 +15,7 @@ const paths = {
   manual: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   contract: <><path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6" /><path d="M8 17c1.5-2 2.5 1 4-1s2 1 3.5 0" /></>,
   accounting: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5V21h16" /></>,
-  back: <path d="M15 18l-6-6 6-6" />, next: <path d="m9 6 6 6-6 6" />, plus: <path d="M12 5v14M5 12h14" />
+  next: <path d="m9 6 6 6-6 6" />, plus: <path d="M12 5v14M5 12h14" />
 };
 export const CrmIcon = ({ name }: { name: keyof typeof paths }) => <svg className="crm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 
@@ -61,10 +60,8 @@ export function ReplyLinks({ person, project, compact }: { person: Person; proje
   ))}</>;
 }
 
-/** Wechsel zwischen den drei Bereichen. Nur am Handy, am Rechner steht das in der Seitenleiste. */
-export const CrmTabs = ({ current }: { current: 'leads' | 'customers' | 'contracts' }) => (
-  <div className="crm-tabs"><Segment label="CRM" value={current} onValue={tab => { void navigate('crm/' + tab); }} options={[['leads', 'Leads'], ['customers', 'Kunden'], ['contracts', 'Verträge']]} /></div>
-);
+/** Wechsel zwischen den drei Bereichen am Handy. */
+export const CrmTabs = ({ current }: { current: 'leads' | 'customers' | 'contracts' }) => <ScreenTabs label="CRM" current={current} tabs={([['leads', 'Leads'], ['customers', 'Kunden'], ['contracts', 'Verträge']] as const).map(([id, name]) => ({ id, name, to: 'crm/' + id }))} />;
 
 /** Stand des Abgleichs mit der Website. off: Hinweis, wenn er in dieser Umgebung nicht läuft. */
 export function SyncState({ sync, off }: { sync: Sync; off: string }) {

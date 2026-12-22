@@ -5,7 +5,7 @@ import type { ScreenProps } from '..';
 import { useApi } from '../../api/client';
 import { date, euro, plural } from '../../lib/format';
 import { setQuery } from '../../lib/router';
-import { Button, Card, Empty, Link, Loaded, PageHead, SearchField, Segment } from '../../ui';
+import { Button, Card, Empty, Loaded, PageHead, SearchField, Segment } from '../../ui';
 import { auditAction, auditEntity, auditGroups, auditMatches, auditSubject, auditTone, snapshotDiff, snapshotFile, snapshotItems, type AuditGroup, type AuditItem, type Snapshot, type SnapshotField } from './audit';
 import './history.css';
 
@@ -28,14 +28,11 @@ export default function History({ query }: ScreenProps) {
   }, [found, limit]);
   const change = (next: Record<string, string | null>) => { setLimit(step); setQuery(next); };
   return <>
-    <PageHead title="Historie" lead="Jede Änderung mit Zeit, Grund und vorherigem Stand. Änderungen vor Einführung der Historie lassen sich nicht nachträglich herstellen.">
-      <Link kind="ghost" to="report">Jahresübersicht</Link>
-      <Button busy={audit.isFetching} onClick={() => void audit.refetch()}>Aktualisieren</Button>
-    </PageHead>
+    <PageHead title="Historie" lead="Jede Änderung mit Zeit, Grund und vorherigem Stand." more={[{ name: 'Jahresübersicht', to: 'report', kind: 'ghost' }, { name: 'Aktualisieren', busy: audit.isFetching, onSelect: () => void audit.refetch() }]} />
     <div className="stack">
-      <div className="history-filter">
-        <SearchField label="Historie durchsuchen" placeholder="Name, Nummer oder Grund …" value={search} onValue={value => change({ q: value })} />
+      <div className="filter-bar">
         <Segment label="Art der Änderung" value={group} onValue={value => change({ art: value === 'alle' ? null : value })} options={[['alle', 'Alle'], ...Object.entries(auditGroups).map(([key, item]) => [key as AuditGroup, item.name] as const)]} />
+        <SearchField label="Historie durchsuchen" placeholder="Name, Nummer oder Grund …" value={search} onValue={value => change({ q: value })} />
       </div>
       <Loaded query={audit} lines={8}>{all => !all.length ? <Card><Empty title="Noch keine Änderungen"><p>Sobald du etwas erfasst oder korrigierst, steht es hier.</p></Empty></Card>
         : audit.isPlaceholderData ? <p className="ko-muted" role="status">Ältere Einträge werden geladen …</p>
@@ -43,6 +40,7 @@ export default function History({ query }: ScreenProps) {
         : <>
           {filtered && <p className="ko-muted" role="status">{plural(found.length, 'Eintrag', 'Einträge')} gefunden</p>}
           {days.map(({ day, items }) => <section key={day}><h2 className="history-day">{day}</h2><Card flush><ul className="history-list">{items.map(item => <Entry key={item.id} item={item} />)}</ul></Card></section>)}
+          {limit >= found.length && !filtered && <p className="ko-subtle">Änderungen vor Einführung der Historie lassen sich nicht nachträglich herstellen.</p>}
           {limit < found.length && <div className="history-more"><Button onClick={() => setLimit(limit + step)}>Mehr anzeigen</Button></div>}
         </>}</Loaded>
     </div>

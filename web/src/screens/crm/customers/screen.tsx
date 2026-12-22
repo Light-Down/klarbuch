@@ -30,9 +30,9 @@ function CustomerList({ crm, query }: { crm: Crm; query: URLSearchParams }) {
   const back = new URLSearchParams([...query].filter(([key]) => key !== 'id')).toString(), visible = all.filter(filters[filter][1]).filter(customer => customer.projects.some(project => matches(search, project.name, project.email, project.phone, project.package)));
   return (
     <>
-      <div className="crm-tools">
+      <div className="filter-bar">
+        <Segment label="Kunden filtern" value={filter} onValue={value => setQuery({ filter: value === 'all' ? null : value })} options={(Object.keys(filters) as Filter[]).map(value => [value, <>{filters[value][0]} <span className="ko-count">{all.filter(filters[value][1]).length}</span></>] as const)} />
         <SearchField label="Kunden suchen" placeholder="Name, E-Mail, Paket …" value={search} onValue={q => setQuery({ q })} />
-        <Segment label="Kunden filtern" value={filter} onValue={value => setQuery({ filter: value === 'all' ? null : value })} options={(Object.keys(filters) as Filter[]).map(value => [value, <>{filters[value][0]} <span className="crm-count">{all.filter(filters[value][1]).length}</span></>] as const)} />
       </div>
       {visible.length
         ? <Card flush className="crm-customers">

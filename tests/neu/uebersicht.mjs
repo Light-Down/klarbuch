@@ -1,6 +1,8 @@
 // Übersicht: gleiche Beträge wie in der alten Ansicht, Aufgaben, Jahresverlauf mit Monatsklick, Grenzen, Ausfall einer Quelle.
 import assert from 'node:assert/strict';
-import { bills, cashflow, focusMonth, invoiceTodos, limits, monthly, openBills, scale, yearFigures } from '../../web/src/screens/overview/figures.ts';
+import { bills, cashflow, focusMonth, invoiceTodos, monthly, openBills, receiptTodo, scale, yearFigures } from '../../web/src/screens/overview/figures.ts';
+import { filterOf, select } from '../../web/src/screens/entries/list.ts';
+import { limits, turnoverText } from '../../web/src/screens/limits/rules.ts';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
 
 const digits = text => { const raw = text.replace(/[−–]/g, '-').replace(/[^\d,-]/g, ''); return Number(raw.replace(',', '')); };
@@ -17,6 +19,10 @@ assert.deepEqual(cashflow(Array(12).fill(empty), 2026, '2026-01-05').shown, [0])
 for (const values of [[0], [5], [-89176, 0], [123456, -20], [0.5]]) { const { from, to, ticks } = scale(values); assert.ok(from <= Math.min(0, ...values) && to >= Math.max(0, ...values) && to > from && ticks.length <= 8, String(values)); }
 const tax = { year: 2026, current: 2_100_000, previousRecorded: 0, prior: 1_000_000, founding: false, status: 'ok', config: {} };
 assert.deepEqual(limits(tax).map(item => [item.limit, item.warn]), [[2_500_000, true], [10_000_000, false]]); assert.equal(limits({ ...tax, founding: true }).length, 1);
+assert.equal(turnoverText({ ...tax, limit: 10_000_000 }).replace(/\s/g, ' '), 'Umsatz 2026: 21.000 € von 100.000 €'); assert.equal(turnoverText({ ...tax, limit: 10_000_000, status: 'unconfigured' }).replace(/\s/g, ' '), 'Umsatz 2026: 21.000 €');
+// Fehlende Belege: dieselbe Zahl wie in der Liste, zu der der Knopf führt. Anschaffungen zählen mit, Privates und Rechnungszahlungen nicht.
+const cost = (id, extra = {}) => ({ id, date: '2026-05-01', type: 'expense', amount: 100, classification: 'operating', category: 'Technik', description: id, note: '', file_name: null, created: '2026-05-01', ...extra }), costs = [cost('a'), cost('b', { classification: 'asset' }), cost('c', { classification: 'private' }), cost('invpay:d'), cost('e', { file_name: 'x.pdf' }), cost('f', { date: '2025-05-01' })];
+const [gap] = receiptTodo(costs, 2026), listed = select(costs, filterOf(new URLSearchParams(gap.to.split('?')[1]), '2026-06-10')); assert.match(gap.text, /^Zu 2 Ausgaben/); assert.deepEqual(listed.rows.map(entry => entry.id).sort(), ['a', 'b']);
 const bill = (id, extra, data = {}) => ({ id, number: 'RE-' + id, kind: 'standard', status: 'open', total: 100, remaining: 100, created: '2026-06-01', payments: [], ...extra, data: JSON.stringify({ customer: 'Muster ' + id, dueDate: '2026-06-09', ...data }) });
 const list = bills([bill('1', {}), bill('2', { number: null }), bill('3', { kind: 'advance', status: 'paid', remaining: 0 }), bill('4', { kind: 'advance', status: 'paid', remaining: 0 }), bill('5', { number: null, kind: 'final' }, { sourceAdvanceId: '4' }), bill('6', { status: 'cancelled' }), bill('7', {}, { draftDeletedAt: '2026-06-01' })], '2026-06-10');
 assert.deepEqual(openBills(list), { count: 1, sum: 100, lateCount: 1, lateSum: 100 });

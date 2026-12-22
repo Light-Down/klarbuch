@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { api, useAction, useApi, useRead } from '../../api/client';
 import type { Payment } from '../../api/types';
 import { date, dateTime, euro, today } from '../../lib/format';
-import { Button, Callout, Card, Empty, Link, Loaded, Menu, PageHead, Status, type Tone } from '../../ui';
+import { BackLink, Button, Callout, Card, Empty, Link, Loaded, Menu, PageHead, Status, type Tone } from '../../ui';
 import { stepLabel, useInvoiceActions } from './actions';
 import { PaymentList, PaymentSums, VoidDialog } from './dialogs';
 import './invoices.css';
@@ -27,7 +27,7 @@ function Content({ rows, id }: { rows: Row[]; id: string }) {
   const items = useMemo(() => buildItems(rows, today()), [rows]), item = items.find(entry => entry.row.id === id), actions = useInvoiceActions();
   const mail = !!item && item.issued && item.row.kind !== 'cancellation' && !item.data.historical;
   const history = useApi<{ history: Delivery[] }>('local/invoices/' + encodeURIComponent(id) + '/delivery/history', { enabled: mail });
-  const [voiding, setVoiding] = useState<Payment | null>(null), back = <Link to="invoices" className="inv-back">Alle Rechnungen</Link>;
+  const [voiding, setVoiding] = useState<Payment | null>(null), back = <BackLink to="invoices">Alle Rechnungen</BackLink>;
   if (!item) return <>{back}<Empty title="Rechnung nicht gefunden"><p>Vielleicht gehört sie zu einer anderen Umgebung.</p></Empty></>;
   const { row, data } = item, allowed = can(item), document = '/invoice/' + encodeURIComponent(id), deleted = !!data.draftDeletedAt, busy = actions.busyId === id;
   const next = nextStep(item, history.data && history.data.history.some(entry => entry.mode !== 'payment-confirmation' && entry.state !== 'failed'));

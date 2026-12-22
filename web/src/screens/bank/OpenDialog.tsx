@@ -50,7 +50,7 @@ export function OpenDialog({ tx, d, state, step, onChange, onClose, onBooked }: 
   const booking = d.kind === 'income' || d.kind === 'expense', names = d.kind === 'income' ? state.categories.income : state.categories.expense;
   return (
     <Dialog title={nameOf(tx)} onClose={onClose} busy={book.busy} onSubmit={() => { if (!lacks) void book.run([{ tx, decision: d }]); }} footer={<>
-      {step && <Button disabled={book.busy} onClick={step.onLater}>Später</Button>}
+      {step ? <Button disabled={book.busy} onClick={step.onLater}>Später</Button> : <Button disabled={book.busy} onClick={onClose}>Abbrechen</Button>}
       <Button kind="primary" type="submit" className="bank-submit" busy={book.busy} disabled={!!lacks}>{actionName(d)}</Button>
     </>}>
       {step && <div className="bank-step"><span className="ko-muted">{step.position} von {step.count}</span>{step.note}</div>}

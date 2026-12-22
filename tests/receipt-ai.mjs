@@ -1,6 +1,6 @@
-import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import assert from 'node:assert/strict';import Anthropic from '@anthropic-ai/sdk';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import worker from '../dist/server/index.js';import {createStore,berlinDate} from '../local-storage.mjs';import {createServices} from '../local-services.mjs';
-import {normalizeExtraction,draftFrom,bookingFor,missingFor,validateDraft,detectType,EXTRACTION_SCHEMA,CATEGORIES} from '../local-receipt-ai.mjs';
+import {normalizeExtraction,draftFrom,bookingFor,missingFor,validateDraft,detectType,EXTRACTION_SCHEMA,CATEGORIES,friendlyError} from '../local-receipt-ai.mjs';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-receipt-ai-')),origin='http://127.0.0.1:8789',date=berlinDate(),store=createStore(root,path.join(temp,'data')),env={DB:store.DB,BUCKET:store.BUCKET};
 // Ohne echten Schlüssel und ohne Netz: ein Speicher im Arbeitsspeicher und eine nachgebaute KI-Antwort.
 const secrets=new Map(),vault={async get(id){return secrets.get(id)??null;},async set(id,v){secrets.set(id,v);}};
@@ -49,6 +49,18 @@ try{
  s=await settle();assert.equal(s.drafts.find(x=>x.id===third.id).status,'error');assert.match(s.drafts.find(x=>x.id===third.id).error,/kaputt/);
  answer={...hostinger,is_receipt:false,vendor:'Urlaubsfoto',gross_total:0,description:''};await local('/'+third.id+'/retry',{});s=await settle();d=s.drafts.find(x=>x.id===third.id);
  assert.equal(d.status,'ready');assert.match(d.error,/nicht wie ein Beleg/);assert.ok(d.missing.includes('Betrag in Euro'));
+ // Technische Meldungen der KI kommen nie auf Englisch an
+ for(const [status,type,message,expected] of [
+  [400,'invalid_request_error','messages.0.content.0.pdf.source.base64.data: The PDF specified was not valid.',/konnte die Datei nicht lesen/],[400,'invalid_request_error','The PDF specified is password protected.',/Passwort/],
+  [400,'invalid_request_error','image exceeds 5 MB maximum',/zu groß/],[400,'invalid_request_error','Your credit balance is too low to access the Anthropic API.',/Guthaben/],[413,'request_too_large','Request exceeds the maximum size',/zu groß/],
+  [401,'authentication_error','invalid x-api-key',/Schlüssel wurde abgelehnt/],[404,'not_found_error','model: claude-x',/Fehler \(404\)/],[429,'rate_limit_error','Number of requests',/Zu viele Anfragen/],[529,'overloaded_error','Overloaded',/überlastet/]
+ ]){
+  const text=friendlyError(Anthropic.APIError.generate(status,{type:'error',error:{type,message}},undefined,new Headers()));
+  assert.match(text,expected);assert.ok(!text.includes(type)&&!text.includes(message)&&!/request_id|\{/.test(text),text);
+ }
+ answer=Anthropic.APIError.generate(400,{type:'error',error:{type:'invalid_request_error',message:'Could not process image'}},undefined,new Headers());await local('/'+third.id+'/retry',{});s=await settle();
+ assert.equal(s.drafts.find(x=>x.id===third.id).error,'Die KI konnte die Datei nicht lesen. Bitte ein klares Foto oder eine andere PDF-Datei nehmen oder von Hand buchen.');
+ answer={...hostinger,is_receipt:false,vendor:'Urlaubsfoto',gross_total:0,description:''};await local('/'+third.id+'/retry',{});await settle();
  // Doppelter Upload wird erkannt
  answer=hostinger;const dup=await local('/upload',pdf('hostinger.pdf'));s=await settle();assert.match(s.drafts.find(x=>x.id===dup.id).duplicates.join(' '),/schon einmal hochgeladen/);
  // Bearbeiten mit Versionsschutz

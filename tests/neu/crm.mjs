@@ -68,7 +68,7 @@ await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, p
 
   // Überfälliger Kunde: Filter, Erinnerung öffnet den Versand.
   await page.goto(server.origin + '/neu/crm/customers'); await page.getByRole('button', { name: /^Überfällig/ }).click(); await checkLayout(page);
-  await page.getByRole('link', { name: /Mara Mustermann/ }).click(); await page.getByRole('button', { name: 'Erinnerung senden' }).click(); await page.getByRole('dialog').waitFor(); await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: /Mara Mustermann/ }).click(); await page.getByRole('button', { name: 'Erinnerung senden' }).click(); await page.getByRole('dialog').waitFor(); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.layer);
 
   // Bezahlte Anzahlung: Schlussrechnung entsteht genau einmal und öffnet sich im Editor.
   await page.goto(server.origin + '/neu/crm/customers?id=contract-' + contractId('a'));
@@ -111,7 +111,7 @@ await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, p
   assert.equal((await crm()).projects.find(item => item.name === 'Paula Beispiel').stage, 'contacted');
   await small.goto(server.origin + '/neu/crm/leads?id=' + seeded.lina.id); await small.getByText('2 Vorgänge').waitFor(); await checkLayout(small);
   assert.equal(await small.getByRole('link', { name: 'WhatsApp', exact: true }).getAttribute('href').then(value => value.startsWith('https://wa.me/491510000000?')), true);
-  await small.getByRole('button', { name: 'CRM' }).count(); await small.getByRole('link', { name: 'Alle Leads' }).tap(); await small.getByRole('button', { name: 'Kunden', exact: true }).tap(); await small.getByRole('link', { name: /Mara Mustermann/ }).waitFor(); await checkLayout(small);
-  await small.getByRole('button', { name: 'Verträge', exact: true }).tap(); await small.getByRole('button', { name: /Ole Muster/ }).tap(); await small.getByRole('dialog').waitFor(); await checkLayout(small);
+  await small.getByRole('button', { name: 'CRM' }).count(); await small.getByRole('link', { name: 'Alle Leads' }).tap(); await small.getByRole('link', { name: 'Kunden', exact: true }).tap(); await small.getByRole('link', { name: /Mara Mustermann/ }).waitFor(); await checkLayout(small);
+  await small.getByRole('link', { name: 'Verträge', exact: true }).tap(); await small.getByRole('button', { name: /Ole Muster/ }).tap(); await small.getByRole('dialog').waitFor(); await checkLayout(small);
   await small.goto(server.origin + '/neu/crm/customers?id=gibt-es-nicht'); await small.getByText('Diese Akte gibt es nicht mehr.').waitFor();
 });

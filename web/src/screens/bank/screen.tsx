@@ -93,8 +93,8 @@ function Screen({ state, query }: { state: BankState; query: URLSearchParams }) 
             ? <Card><Empty title="Nichts zu klären."><span>{!ready ? 'Sobald Umsätze da sind, erscheinen sie hier.' : state.mirrored ? 'Neue Umsätze kommen mit dem nächsten Abgleich aus der Buchhaltung.' : 'Die Bank wird mehrmals täglich abgerufen. Neues erscheint hier.'}</span></Empty></Card>
             : <>
               {(open.length > 5 || filtered) && <div className="bank-filter">
-                <SearchField label="Offene Umsätze durchsuchen" placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
                 <Segment label="Richtung" value={kind} options={filters} onValue={art => setQuery({ art: art === 'alle' ? null : art })} />
+                <SearchField label="Offene Umsätze durchsuchen" placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
               </div>}
               {!shown.length && <Card><Empty title="Nichts gefunden."><Button onClick={() => setQuery({ q: null, art: null })}>Filter zurücksetzen</Button></Empty></Card>}
               {check.length > 0 && <section className="bank-group" aria-labelledby="bank-check">

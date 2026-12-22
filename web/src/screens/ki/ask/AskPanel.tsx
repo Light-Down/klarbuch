@@ -1,7 +1,8 @@
 // Fenster „Frag Klarbuch“: am Rechner rechts, am Handy als Blatt von unten. Liest nur, ändert nichts.
-import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApi, useRead } from '../../../api/client';
 import { Button, Link } from '../../../ui';
+import { useModal } from '../../../ui/modal';
 import type { Notes } from '../types';
 import { Spark } from './AskButton';
 import './ask.css';
@@ -58,13 +59,10 @@ export default function AskPanel({ area }: { area: string }) {
   const notes = useApi<Notes>('local/bank/notes').data, invoices = useRead('invoices').data;
   const numbers = new Map(invoices?.flatMap(invoice => invoice.number ? [[invoice.number, invoice.id] as const] : []));
 
-  useEffect(() => {
-    const element = box.current!, before = document.activeElement;
-    if (!element.open) element.showModal();
-    // Am Handy nicht gleich die Tastatur öffnen, sie würde die Vorschläge verdecken.
-    if (small()) element.focus(); else input.current?.focus();
-    return () => { element.close(); if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true }); };
-  }, []);
+  // Am Handy nicht gleich die Tastatur öffnen, sie würde die Vorschläge verdecken. Am Rechner bleibt das Fenster beim
+  // Wechsel des Bildschirms offen, die Zurück-Taste gehört dort der Seite.
+  const [phone] = useState(small);
+  useModal(box, closeAsk, { back: phone, focus: () => { if (phone) box.current?.focus(); else input.current?.focus(); } });
   useEffect(() => {
     // iPhone: Die Tastatur verkleinert nur den sichtbaren Ausschnitt. Das Blatt muss darüber enden.
     const view = visualViewport, element = box.current; if (!view || !element) return;

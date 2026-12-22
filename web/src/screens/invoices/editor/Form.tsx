@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, invoiceData, useAction, useRead } from '../../../api/client';
 import type { Invoice } from '../../../api/types';
 import { addDays, daysBetween, euro } from '../../../lib/format';
 import { navigate, setQuery, usePath } from '../../../lib/router';
-import { Button, Callout, Card, Checkbox, confirm, DateField, Link, MoneyField, PageHead, Segment, TextArea, TextField, toast, Toggle, useLeaveGuard } from '../../../ui';
+import { Button, Callout, Card, Checkbox, confirm, DateField, Link, MoneyField, PageHead, Segment, TextArea, TextField, toast, Toggle, useLeaveGuard, useWide } from '../../../ui';
 import { useBrands, type InvoiceKind } from './brands';
 import { CustomerPicker } from './CustomerPicker';
 import { advanceChoices, changeDate, changeSetup, isBlank, maxLines, newLine, paymentTerms, problemsOf, sumsOf, toData, toDraft, type Draft, type StoredData } from './draft';
@@ -11,9 +11,6 @@ import { Lines } from './Lines';
 import { PackageDialog } from './PackageDialog';
 import { Preview } from './Preview';
 
-const wideQuery = matchMedia('(min-width: 1160px)');
-/** Ab dieser Breite stehen Formular und Vorschau nebeneinander, darunter sind es zwei Reiter. */
-const useWide = () => useSyncExternalStore(listener => { wideQuery.addEventListener('change', listener); return () => wideQuery.removeEventListener('change', listener); }, () => wideQuery.matches);
 
 /** Vergleichbarer Inhalt: Die Zeilenschlüssel sagen nichts über Änderungen aus. */
 const fingerprint = (draft: Draft) => JSON.stringify({ ...draft, lines: draft.lines.map(line => ({ ...line, key: '' })) });
@@ -23,7 +20,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
   // Fassung, auf der diese Eingaben aufbauen. Der Server lehnt das Speichern ab, wenn es inzwischen eine neuere gibt.
   const [version, setVersion] = useState(invoice?.version), [checked, setChecked] = useState(false), [packages, setPackages] = useState(false), [failure, setFailure] = useState<string | null>(null);
   const invoices = useRead('invoices'), brandList = useBrands(), brands = brandList.data?.profiles ?? [], brand = brands.find(item => item.id === draft.profileId);
-  const { query } = usePath(), wide = useWide(), showPreview = !wide && query.get('ansicht') === 'vorschau', form = useRef<HTMLDivElement>(null);
+  const { query } = usePath(), wide = useWide(1160), showPreview = !wide && query.get('ansicht') === 'vorschau', form = useRef<HTMLDivElement>(null);
   const dirty = fingerprint(draft) !== saved, rows = invoices.data ?? [];
   const sums = sumsOf(draft, rows), problems = problemsOf(draft, sums), shown = checked ? problems : {}, missing = Object.values(problems);
   const set = useCallback((part: Partial<Draft>) => setDraft(before => ({ ...before, ...part })), []);

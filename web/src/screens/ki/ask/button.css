@@ -4,7 +4,6 @@
 .ask-button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-button kbd { padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; font: 500 11px/17px var(--font-sans); }
 .topbar-name:has(+ .ask-button) { margin-right: 0; }
-.ask-entry svg { flex: none; width: 20px; height: 20px; color: var(--ai); }
 @media (max-width: 900px) {
   .ask-button { flex: none; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; }
   .ask-button svg { width: 20px; height: 20px; }

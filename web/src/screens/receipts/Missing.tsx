@@ -40,7 +40,7 @@ export default function Missing({ year }: { year: string }) {
   const entries = useRead('entries'), [open, setOpen] = useState(''), [limit, setLimit] = useState(step);
   return (
     <>
-      <div className="filters"><p className="ko-muted">Zu jeder geschäftlichen Buchung gehört fürs Finanzamt ein Beleg.</p><YearSelect year={year} /></div>
+      <div className="filter-bar"><p className="ko-muted">Zu jeder geschäftlichen Buchung gehört fürs Finanzamt ein Beleg.</p><YearSelect year={year} /></div>
       <Loaded query={entries} lines={6}>{all => {
         const items = all.filter(entry => (year === 'alle' || entry.date.startsWith(year)) && entry.classification !== 'private' && !entry.file_name).sort((a, b) => b.date.localeCompare(a.date)), chosen = items.find(entry => entry.id === open);
         if (!items.length) return <Card><Empty title="Alles da"><p>Zu jeder Buchung gibt es einen Beleg.</p></Empty></Card>;

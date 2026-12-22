@@ -51,7 +51,7 @@ function Form({ rows, onClose, profiles }: { rows: Row[]; onClose: () => void; p
   };
   return (
     <Dialog title="Bezahlte Rechnung nachtragen" wide onClose={onClose} busy={busy} dirty={Object.values(values).some(Boolean) || amount !== null} onSubmit={submit}
-      footer={<>{html && <Button onClick={() => setHtml(null)} disabled={busy}>Angaben ändern</Button>}<Button kind="primary" type="submit" busy={busy}>{save.busy ? 'Wird archiviert …' : html ? 'Nachtragung speichern' : 'PDF-Vorschau prüfen'}</Button></>}>
+      footer={<>{html ? <Button onClick={() => setHtml(null)} disabled={busy}>Angaben ändern</Button> : <Button onClick={onClose} disabled={busy}>Abbrechen</Button>}<Button kind="primary" type="submit" busy={busy}>{save.busy ? 'Wird archiviert …' : html ? 'Nachtragung speichern' : 'PDF-Vorschau prüfen'}</Button></>}>
       {html ? <>
         <p>Bitte prüfe die Rekonstruktion. Erst danach wird sie gespeichert.</p>
         <iframe ref={preview} className="inv-preview" title="Rekonstruktions-PDF Vorschau" sandbox="" srcDoc={html} />

@@ -15,9 +15,9 @@ function ContractList({ crm, query }: { crm: Crm; query: URLSearchParams }) {
   const visible = sorted.filter(contractFilters[filter].test).filter(contract => { const owner = project.get(contract.projectId); return matches(search, contract.reference, owner?.name, owner?.email, owner?.package); });
   return (
     <>
-      <div className="crm-tools">
+      <div className="filter-bar">
+        <Segment label="Verträge filtern" value={filter} onValue={value => setQuery({ filter: value === 'all' ? null : value })} options={(Object.keys(contractFilters) as ContractFilter[]).filter(value => value === 'all' || value === filter || count(value)).map(value => [value, <>{contractFilters[value].name} <span className="ko-count">{count(value)}</span></>] as const)} />
         <SearchField label="Verträge suchen" placeholder="Name, E-Mail, Vertragsnummer …" value={search} onValue={q => setQuery({ q })} />
-        <Segment label="Verträge filtern" value={filter} onValue={value => setQuery({ filter: value === 'all' ? null : value })} options={(Object.keys(contractFilters) as ContractFilter[]).filter(value => value === 'all' || value === filter || count(value)).map(value => [value, <>{contractFilters[value].name} <span className="crm-count">{count(value)}</span></>] as const)} />
       </div>
       <SyncState sync={crm.sync} off="Verträge von der Website kommen in dieser Umgebung nicht automatisch an." />
       {visible.length

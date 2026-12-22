@@ -26,7 +26,7 @@ function Fixed({ data, query }: { data: Finance; query: URLSearchParams }) {
   const count = (group: Group) => data.items.filter(item => groupOf(item) === group).length, wanted = query.get('zeige');
   const group: Group = wanted === 'active' || wanted === 'ask' || wanted === 'off' ? wanted : !count('active') && count('ask') ? 'ask' : 'active';
   const income = itemsOf(data.items, 'in', group), open = data.items.find(item => item.id === query.get('posten'));
-  const name = (id: Group, text: string) => [id, <>{text}{count(id) > 0 && <span className="fin-tabcount num">{count(id)}</span>}</>] as const;
+  const name = (id: Group, text: string) => [id, <>{text}{count(id) > 0 && <> <span className="ko-count">{count(id)}</span></>}</>] as const;
   return (
     <>
       <Questions data={data} />
@@ -45,7 +45,7 @@ function Fixed({ data, query }: { data: Finance; query: URLSearchParams }) {
 export default function Screen({ query }: ScreenProps) {
   const [adding, setAdding] = useState(false);
   return (
-    <FinancePage tab="fixed" query={query} action={<Button onClick={() => setAdding(true)}>Posten hinzufügen</Button>}>{data => <>
+    <FinancePage tab="fixed" query={query} action={<Button kind="primary" onClick={() => setAdding(true)}>Posten hinzufügen</Button>}>{data => <>
       <Fixed data={data} query={query} />
       {adding && <NewItemDialog data={data} onClose={() => setAdding(false)} />}
     </>}</FinancePage>

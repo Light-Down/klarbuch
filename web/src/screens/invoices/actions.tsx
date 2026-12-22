@@ -6,6 +6,7 @@ import { date, euro } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import { confirm, toast } from '../../ui';
 import { CancelDialog, PaymentDialog } from './dialogs';
+import { canConfirmPayment, type DocumentKind } from './send/mail';
 import { can, kindName, type Item, type Row, type Step } from './logic';
 
 const PayDialog = lazy(() => import('./PayDialog'));
@@ -13,7 +14,7 @@ const SendDialog = lazy(() => import('./send/SendDialog').then(module => ({ defa
 const invoicePath = (item: Item, action: string) => 'invoices/' + encodeURIComponent(item.row.id) + '/' + action;
 const open = (row: Row) => navigate('invoices/' + encodeURIComponent(row.id) + (row.number ? '' : '/edit'));
 
-type Shown = { type: 'pay' | 'refund' | 'cancel' | 'send' | 'link'; item: Item };
+type Shown = { type: 'pay' | 'refund' | 'cancel' | 'send' | 'link'; item: Item; document?: DocumentKind };
 
 export function useInvoiceActions() {
   const [shown, setShown] = useState<Shown | null>(null), [target, setTarget] = useState<string | null>(null), close = () => setShown(null);
@@ -49,6 +50,7 @@ export function useInvoiceActions() {
       allowed.draft && entry('issue', 'Ausstellen'),
       allowed.draft && { name: 'Bearbeiten', onSelect: () => void navigate(invoicePath(item, 'edit')) },
       allowed.send && entry('send', 'Senden: PDF, Link oder E-Mail'),
+      allowed.send && canConfirmPayment(row as Invoice) && { name: 'Zahlungsbestätigung senden', onSelect: () => setShown({ type: 'send', item, document: 'receipt' }) },
       allowed.pay && entry('pay', 'Zahlung erfassen'),
       allowed.pay && entry('link', 'Zahlungslink und QR-Code'),
       allowed.final && entry('final', !item.final ? 'Schlussrechnung vorbereiten' : item.final.number ? 'Schlussrechnung ansehen' : 'Schlussrechnung bearbeiten'),
@@ -64,7 +66,7 @@ export function useInvoiceActions() {
   const dialog: ReactNode = shown && (
     shown.type === 'pay' || shown.type === 'refund' ? <PaymentDialog item={shown.item} action={shown.type} onClose={close} />
       : shown.type === 'cancel' ? <CancelDialog item={shown.item} onClose={close} />
-        : <Suspense>{shown.type === 'link' ? <PayDialog item={shown.item} onClose={close} /> : <SendDialog invoice={shown.item.row as Invoice} onClose={close} />}</Suspense>
+        : <Suspense>{shown.type === 'link' ? <PayDialog item={shown.item} onClose={close} /> : <SendDialog invoice={shown.item.row as Invoice} {...(shown.document && { document: shown.document })} onClose={close} />}</Suspense>
   );
   return { run, menu, dialog, busyId: busy ? target : null };
 }

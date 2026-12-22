@@ -26,9 +26,9 @@ export default function Overview({ query }: ScreenProps) {
   return (
     <>
       <PageHead title="Übersicht">
-        <select className="ko-input ov-year" aria-label="Jahr" value={year} onChange={event => setQuery({ jahr: event.target.value === thisYear ? null : event.target.value })}>{years.map(item => <option key={item}>{item}</option>)}</select>
-        <Link kind="primary" to="entries?neu=expense">Neue Buchung</Link>
+        <select className="ko-input head-year" aria-label="Jahr" value={year} onChange={event => setQuery({ jahr: event.target.value === thisYear ? null : event.target.value })}>{years.map(item => <option key={item}>{item}</option>)}</select>
         <Link kind="secondary" to="invoices/new">Neue Rechnung</Link>
+        <Link kind="primary" to="entries?neu=expense">Neue Buchung</Link>
       </PageHead>
       {/* Am Rechner zwei Spalten, am Handy eine: Die Reihenfolge dort steht in overview.css. */}
       <div className="ov-grid">

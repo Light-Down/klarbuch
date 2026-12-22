@@ -1,10 +1,10 @@
 // Gemeinsames aller vier Finanzseiten: Daten laden, Kopf mit Reitern, Monatswechsel, Rückfragen.
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { date, month as monthName } from '../../lib/format';
 import { setQuery } from '../../lib/router';
-import { Button, Callout, Link, Loaded, PageHead } from '../../ui';
+import { Button, Callout, Link, Loaded, PageHead, ScreenTabs, useWide } from '../../ui';
 import { act, answer } from './actions';
 import type { Finance, Item, Question } from './types';
 import './finance.css';
@@ -12,10 +12,6 @@ import './finance.css';
 export const monthLong = (ym: string) => new Date(ym.slice(0, 7) + '-15T12:00:00').toLocaleDateString('de-DE', { month: 'long' });
 export const monthShort = (day: string) => new Date(day.slice(0, 7) + '-15T12:00:00').toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
 export const initial = (name: string) => name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?';
-
-const wide = matchMedia('(min-width: 901px)'), onWide = (listener: () => void) => { wide.addEventListener('change', listener); return () => wide.removeEventListener('change', listener); };
-/** Rechner (Tabellen) oder Handy (Listen). Gleiche Grenze wie im Rahmen. */
-export const useWide = () => useSyncExternalStore(onWide, () => wide.matches);
 
 // Lange Buchungstexte: Die KI schreibt im Hintergrund kurze Zeilen dazu, höchstens drei Runden je Seitenaufruf.
 let labelRounds = 0, labelBusy = false;
@@ -33,22 +29,19 @@ function useShortLabels(open: number) {
 }
 
 type Tab = 'overview' | 'fixed' | 'plan' | 'tx';
-const tabs: [Tab, string, string?][] = [['overview', 'Überblick'], ['fixed', 'Abos & feste Zahlungen', 'Abos'], ['plan', 'Planung'], ['tx', 'Umsätze']];
+/** name: Reiter und Titel am Handy, full: Titel am Rechner. */
+const tabs: { id: Tab; name: string; full?: string }[] = [{ id: 'overview', name: 'Überblick' }, { id: 'fixed', name: 'Abos', full: 'Abos & feste Zahlungen' }, { id: 'plan', name: 'Planung' }, { id: 'tx', name: 'Umsätze' }];
 
 /** Rahmen einer Finanzseite. Ein Monat in der Adresse (monat=JJJJ-MM) gilt nur für Überblick und Umsätze. */
 export function FinancePage({ tab, query, action, children }: { tab: Tab; query: URLSearchParams; action?: ReactNode; children: (data: Finance) => ReactNode }) {
   const month = query.get('monat'), monthly = tab === 'overview' || tab === 'tx';
   const finance = useApi<Finance>('local/finance' + (monthly && month ? '?month=' + encodeURIComponent(month) : ''), { placeholderData: before => before });
-  const data = finance.data, asks = data?.questions.length ?? 0;
+  const data = finance.data, asks = data?.questions.length ?? 0, wide = useWide(), here = tabs.find(item => item.id === tab)!;
   useShortLabels(data?.labelsOpen ?? 0);
   return (
     <div className="fin">
-      <PageHead title="Finanzen" lead={data?.hasBank ? 'Kontoumsätze vom ' + date(data.firstDate) + ' bis ' + date(data.lastDate) + (data.accounts > 1 ? ' · ' + data.accounts + ' Konten' : '') : undefined}>{action}</PageHead>
-      <nav className="fin-tabs" aria-label="Finanzen">{tabs.map(([id, name, short]) => (
-        <Link key={id} to={'finance/' + id + (month ? '?monat=' + month : '')} aria-current={id === tab ? 'page' : undefined} aria-label={name + (id === 'fixed' && asks ? ', ' + asks + ' offene Fragen' : '')}>
-          {short ? <><span className="fin-long">{name}</span><span className="fin-short">{short}</span></> : name}{id === 'fixed' && asks > 0 && <span className="ko-count">{asks}</span>}
-        </Link>
-      ))}</nav>
+      <PageHead title={wide && here.full ? here.full : here.name} lead={data?.hasBank ? 'Kontoumsätze vom ' + date(data.firstDate) + ' bis ' + date(data.lastDate) + (data.accounts > 1 ? ' · ' + data.accounts + ' Konten' : '') : undefined}>{action}</PageHead>
+      <ScreenTabs label="Finanzen" current={tab} tabs={tabs.map(({ id, name, full }) => ({ id, name, to: 'finance/' + id + (month ? '?monat=' + month : ''), ...(id === 'fixed' && asks > 0 ? { count: asks, full: full + ', ' + (asks === 1 ? 'eine offene Frage' : asks + ' offene Fragen') } : full && { full }) }))} />
       {finance.isRefetchError && data && <Callout tone="warn"><p>Aktualisieren hat nicht geklappt: {finance.error.message}</p><Button small busy={finance.isFetching} onClick={() => void finance.refetch()}>Erneut versuchen</Button></Callout>}
       {data && !data.hasBank && <Callout><p>Noch keine Kontoumsätze. Verbinde dein Konto, dann füllt sich diese Seite von selbst.</p><Link to="bank" kind="secondary" small>Zum Bankkonto</Link></Callout>}
       <Loaded query={finance} lines={8}>{loaded => <div className="fin-body" aria-busy={finance.isPlaceholderData || undefined}>{children(loaded)}</div>}</Loaded>

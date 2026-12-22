@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 import type { ScreenProps } from '..';
 import { setQuery } from '../../lib/router';
 import { Card, Empty, Link, Loaded, PageHead, SearchField } from '../../ui';
-import { PaneHead, Panes, useWide } from '../../ui/panes';
+import { PaneHead, Panes, useBoth } from '../../ui/panes';
 import { excerpt, parseGuide, type Block, type Chapter, type Guide as GuideData } from './guide';
 import './guide.css';
 
@@ -14,17 +14,18 @@ async function loadGuide(): Promise<GuideData> {
   return parseGuide(await response.text());
 }
 const address = (chapter: string | null, search: string) => { const query = new URLSearchParams({ ...(chapter && { kapitel: chapter }), ...(search && { q: search }) }).toString(); return 'guide' + (query ? '?' + query : ''); };
-const Downloads = () => <><a className="ko-btn ko-btn--secondary" href="/anleitung.pdf" download="Klarbuch-Anleitung.pdf">Als PDF</a><a className="ko-btn ko-btn--secondary" href="/anleitung.txt" download="Klarbuch-Anleitung.txt">Als Text</a></>;
+const downloads = [{ name: 'Als PDF', href: '/anleitung.pdf', download: 'Klarbuch-Anleitung.pdf' }, { name: 'Als Text', href: '/anleitung.txt', download: 'Klarbuch-Anleitung.txt' }];
+const Downloads = () => <>{downloads.map(({ name, ...link }) => <a key={name} className="ko-btn ko-btn--secondary" {...link}>{name}</a>)}</>;
 
 export default function Guide({ query }: ScreenProps) {
-  const guide = useQuery({ queryKey: ['anleitung'], queryFn: loadGuide, staleTime: Infinity }), wide = useWide(), asked = query.get('kapitel'), search = query.get('q')?.trim() ?? '';
+  const guide = useQuery({ queryKey: ['anleitung'], queryFn: loadGuide, staleTime: Infinity }), wide = useBoth(), asked = query.get('kapitel'), search = query.get('q')?.trim() ?? '';
   return (
     <Loaded query={guide} lines={8}>{data => {
       const found = data.chapters.map(chapter => ({ chapter, text: search ? excerpt(chapter, search) : '' })).filter(item => item.text !== null);
       const chapter = data.chapters.find(item => item.id === asked), list = <Chapters found={found} current={chapter?.id} search={query.get('q') ?? ''} />;
       if (!chapter) return (
         <>
-          <PageHead title="Anleitung" lead={data.lead.join(' · ')}><Downloads /></PageHead>
+          <PageHead title="Anleitung" lead={data.lead.join(' · ')} more={downloads} />
           <div className="guide-start"><div className="stack">{!search && <Text blocks={data.intro} search="" />}{list}</div></div>
         </>
       );

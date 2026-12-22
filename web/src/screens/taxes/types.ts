@@ -97,11 +97,3 @@ export interface TaxData {
 }
 export interface Reserve { month: string; rate: number; monthIncome: number; monthReserve: number; uncertain: boolean; payments: { id: string; date: string; description: string; amount: number; reserve: number }[] }
 
-export interface TurnoverLimit {
-  current: number;
-  previousRecorded: number;
-  limit: number;
-  founding: boolean;
-  status: 'unconfigured' | 'ineligible' | 'exceeded' | 'near' | 'ok';
-  config: { startYear?: number; priorTurnover?: number; estimatedTax?: number; paidAdvances?: number };
-}

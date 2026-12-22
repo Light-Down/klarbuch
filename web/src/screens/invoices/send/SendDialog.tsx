@@ -109,7 +109,7 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
   const title = preview ? outcome ? 'Versand' : mailName + ' prüfen' : 'Rechnung senden';
 
   let footer: ReactNode;
-  if (!preview) footer = <Button kind="primary" busy={prepare.busy} disabled={busy || (stripe && links.data?.configured === false)} onClick={() => void openPreview()}>{prepare.busy ? 'Wird vorbereitet …' : 'Vorschau öffnen'}</Button>;
+  if (!preview) footer = <><Button onClick={onClose} disabled={busy}>Abbrechen</Button><Button kind="primary" busy={prepare.busy} disabled={busy || (stripe && links.data?.configured === false)} onClick={() => void openPreview()}>{prepare.busy ? 'Wird vorbereitet …' : 'Vorschau öffnen'}</Button></>;
   else if (!outcome) footer = <>
     <Button disabled={busy} onClick={back}>Zurück</Button>
     <Button kind="primary" busy={send.busy} onClick={() => void send.run(preview.token, false)}>{send.busy ? 'Wird gesendet …' : mailName + ' jetzt senden'}</Button>

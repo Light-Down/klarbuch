@@ -1,9 +1,5 @@
 .plain-list { list-style: none; margin: 0; padding: 0; }
-.plain-list > li:not(:last-child) > .row { border-bottom: 1px solid var(--border); }
 .list-more { display: flex; justify-content: center; padding: var(--space-4); border-top: 1px solid var(--border); }
-.pick { width: 180px; }
-.year-pick { display: flex; align-items: flex-end; gap: var(--space-3); }
-.year-pick .status { margin-bottom: 9px; }
 .small-print { font-size: 13px; color: var(--text-muted); }
 
 .entry-line { display: grid; grid-template-columns: 88px minmax(0, 1fr) minmax(0, 190px) minmax(96px, auto) 120px; }
@@ -40,7 +36,6 @@
 .export-item p { color: var(--text-muted); font-size: 13px; }
 
 @media (max-width: 640px) {
-  .pick { flex: 1; }
   .entry-line { grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); }
   .entry-title { order: -4; }
   .entry-amount { order: -3; }

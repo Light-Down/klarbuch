@@ -77,7 +77,7 @@ await neuTest('Steuern: Zahlen, Angaben, Kalender, Lohn, Grenzen, ELSTER', async
   await page.getByRole('button', { name: 'Einrichten' }).click(); await checkLayout(page);
   await page.getByRole('button', { name: 'Speichern', exact: true }).click(); await page.getByText('Bitte ein Jahr bis').waitFor();
   await page.getByLabel('Gründungsjahr').fill(String(year)); await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await page.getByText('Grenze im Gründungsjahr').waitFor(); assert.equal((await api('/api/tax?year=' + year)).config.startYear, year);
+  await page.getByText('Gründungsjahr: Hier gilt').waitFor(); assert.equal((await api('/api/tax?year=' + year)).config.startYear, year);
 
   // Angaben am Handy: Vorschlag, sofortige Neuberechnung, Speichern, nichts doppelt.
   const small = await phone('taxes?tab=angaben'); await small.getByText('Deine Angaben').waitFor(); await checkLayout(small); await saved(small);

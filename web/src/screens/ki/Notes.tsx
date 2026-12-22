@@ -100,7 +100,7 @@ export function NotesTab({ query }: { query: URLSearchParams }) {
           <div className="stack">
             {!data.aiReady && <Callout tone="warn"><p>Ohne Claude-Schlüssel kann ich nur einfache Regeln anwenden.</p><Link kind="secondary" small to="ki?tab=einstellungen">Schlüssel eintragen</Link></Callout>}
             <Segment<Filter> label="Notizen anzeigen" value={filter} onValue={value => { setLimit(step); setQuery({ zeigen: value === 'offen' ? null : value }); }}
-              options={[['offen', 'Offen (' + data.open + ')'], ['gebucht', 'Automatisch gebucht'], ['plan', 'Abrufe'], ['alles', 'Alles']]} />
+              options={[['offen', <>Offen <span className="ko-count">{data.open}</span></>], ['gebucht', 'Automatisch gebucht'], ['plan', 'Abrufe'], ['alles', 'Alles']]} />
             {list.length > 0 ? (
               <Card flush><ul className="ki-notes">{list.slice(0, limit).map(note => <NoteItem key={note.id} note={note} onBook={() => setBooking(note.id)} />)}</ul></Card>
             ) : (

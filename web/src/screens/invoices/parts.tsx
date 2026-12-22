@@ -1,5 +1,5 @@
 // Kleine Bausteine, die Liste und Einzelansicht teilen.
-import { useSyncExternalStore, type AnchorHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes } from 'react';
 import type { Item, State } from './logic';
 import { stateName } from './logic';
 
@@ -26,6 +26,3 @@ export function StateBadge({ item }: { item: Item }) {
 /** Öffnet ein Dokument des Servers (PDF, Vorschau) in einem neuen Tab. */
 export const DocLink = ({ kind = 'secondary', className, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { kind?: 'secondary' | 'ghost' }) => <a target="_blank" rel="noopener" className={'ko-btn ko-btn--' + kind + (className ? ' ' + className : '')} {...rest} />;
 
-const wide = matchMedia('(min-width: 901px)');
-/** Tabelle am Rechner, Liste am Handy: Es wird immer nur eine von beiden aufgebaut. */
-export const useWide = () => useSyncExternalStore(listener => { wide.addEventListener('change', listener); return () => wide.removeEventListener('change', listener); }, () => wide.matches);

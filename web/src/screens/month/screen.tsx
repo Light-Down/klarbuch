@@ -24,10 +24,8 @@ export default function Month({ query }: ScreenProps) {
   const report = useApi<MonthReport>('month-report?month=' + month), printing = usePrinting(), [editing, setEditing] = useState(false), { onSaved, hints } = useSavedHints();
   const go = (next: string) => { if (years.includes(Number(next.slice(0, 4)))) setQuery({ monat: next === now.slice(0, 7) ? null : next }); };
   return <>
-    <PageHead title={'Monatsbericht ' + monthName(month)} lead={'Stand ' + date(now) + '. Der Überschuss ist weder der steuerliche Gewinn noch ein automatisch abzuführender Betrag.'}>
-      <Link kind="ghost" to={'report?jahr=' + year}>Jahr {year}</Link>
-      <Button disabled={!report.data} onClick={() => window.print()}>Drucken</Button>
-    </PageHead>
+    <PageHead title="Monatsbericht" detail={monthName(month)} lead={'Stand ' + date(now) + '. Der Überschuss ist weder der steuerliche Gewinn noch ein automatisch abzuführender Betrag.'}
+      more={[{ name: 'Jahresübersicht ' + year, to: 'report?jahr=' + year, kind: 'ghost' }, { name: 'Drucken', disabled: !report.data, onSelect: () => window.print() }]} />
     <div className="stack">
       <div className="month-pick no-print">
         <Button className="month-step" aria-label="Vorheriger Monat" disabled={!years.includes(Number(shiftMonth(month, -1).slice(0, 4)))} onClick={() => go(shiftMonth(month, -1))}>‹</Button>
@@ -74,7 +72,7 @@ function NoteDialog({ month, note, onClose }: { month: string; note: Note; onClo
   const save = useAction(() => api('month-note?month=' + month, { body: form }), { success: 'Hinweise gespeichert.', onDone: onClose });
   return (
     <Dialog title={'Absprachen ' + monthName(month)} onClose={onClose} busy={save.busy} dirty={JSON.stringify(form) !== JSON.stringify(first)} onSubmit={() => { if (valid) void save.run(); }}
-      footer={<Button kind="primary" type="submit" busy={save.busy} disabled={!valid}>Hinweise speichern</Button>}>
+      footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy} disabled={!valid}>Speichern</Button></>}>
       <div className="form-grid">
         <MoneyField label="Vereinbarter Betrag für den Monat" value={form.agreedAmount} onValue={agreedAmount => setForm({ ...form, agreedAmount })} />
         <MoneyField label="Tatsächlich abgeführt" value={form.transferredAmount} onValue={transferredAmount => setForm({ ...form, transferredAmount })} />
