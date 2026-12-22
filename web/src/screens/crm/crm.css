@@ -1,0 +1,95 @@
+/* CRM: Leads, Kunden, Verträge. Handy zuerst; ab 901px kommen Spalten dazu. */
+.crm .page-head { margin-bottom: 0; }
+.crm-icon { width: 18px; height: 18px; flex: none; }
+.crm-tools { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+.crm-tabs .ko-segment { display: flex; }
+.crm-tabs .ko-segment button { flex: 1; }
+.crm-count { color: var(--text-subtle); font-weight: 500; font-variant-numeric: tabular-nums; }
+.crm-sync { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); color: var(--text-muted); font-size: 13px; }
+.crm-sync .ko-btn { flex: none; }
+.crm-list { margin: 0; padding: 0; list-style: none; }
+.crm-list > li + li { border-top: 1px solid var(--border); }
+.crm-list .row { border-bottom: 0; }
+.crm-more { display: grid; place-items: center; padding: var(--space-3); border-top: 1px solid var(--border); }
+.crm-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); }
+.crm-facts { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); }
+.crm-source { display: inline-flex; align-items: center; gap: 5px; }
+.crm-source .crm-icon { width: 14px; height: 14px; }
+.crm-clip { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.crm-avatar-late { background: var(--negative-soft); color: var(--negative); }
+.crm-late { color: var(--negative); }
+.crm-open { color: var(--warning); }
+.crm-lines { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Zeile mit eigenem Knopf daneben: Zeile öffnet, Knopf handelt. */
+.crm-item { display: flex; align-items: center; }
+.crm-item > .row { flex: 1; min-width: 0; }
+.crm-item > .ko-btn { flex: none; margin-right: var(--space-4); }
+.crm-contract { display: flex; align-items: center; }
+.crm-contract > .ko-avatar { margin-left: var(--space-4); }
+.crm-contract > .row { flex: 1; min-width: 0; }
+
+.crm-customer .crm-cell-open { display: grid; justify-items: end; gap: 4px; }
+.crm-customer-head, .crm-wide { display: none; }
+
+.crm-back { padding-left: var(--space-2); }
+.crm-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.crm-head .ko-avatar { width: 56px; height: 56px; font-size: 18px; }
+.crm-head-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-3); }
+.crm-head-name h1 { font-size: 24px; line-height: 30px; overflow-wrap: anywhere; }
+.crm-contact-actions { display: flex; gap: var(--space-2); }
+.crm-file, .crm-file-next, .crm-file-side, .crm-file-main { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); align-content: start; }
+.crm-file-next:empty { display: none; }
+.crm-next-calm { border-color: var(--border); box-shadow: var(--shadow-sm); }
+.crm-next-calm .ko-next__when { color: var(--text-muted); }
+.crm-details { display: grid; gap: var(--space-2); }
+.crm-details > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); }
+.crm-details dt { flex: none; color: var(--text-muted); }
+.crm-details dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.crm-details + .ko-meter__track { margin-top: var(--space-4); }
+.crm-big { font-size: 22px; line-height: 28px; font-weight: 600; }
+.crm-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px var(--space-3); }
+.crm-appointment { display: flex; align-items: center; gap: var(--space-4); }
+.crm-appointment .ko-date { flex: none; }
+.crm-message-foot { margin-top: var(--space-2); }
+.crm-none { padding: var(--space-4) var(--space-5); }
+.crm-amount { font-weight: 500; }
+.crm-final { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); color: var(--text-muted); }
+.crm-note { display: grid; gap: var(--space-2); }
+.crm-note .ko-btn { justify-self: start; }
+.crm-assign { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--warning-soft); }
+.crm-mail-text { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-raised); white-space: pre-line; overflow-wrap: anywhere; }
+
+.crm-project { border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.crm-project > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--space-3); min-height: 60px; padding: var(--space-3) var(--space-4); list-style: none; cursor: pointer; }
+.crm-project > summary::-webkit-details-marker { display: none; }
+.crm-project > summary .crm-icon { grid-area: 1 / 2 / 3; transition: transform var(--duration-fast); }
+.crm-project[open] > summary .crm-icon { transform: rotate(90deg); }
+.crm-project > .stack { padding: 0 var(--space-3) var(--space-3); }
+
+@media (max-width: 900px) {
+  /* Am Handy: Beträge und Termin zuerst, dann der Vorgang, Kontaktdaten zuletzt. */
+  .crm-file-side { display: contents; }
+  .crm-file-main { order: 1; }
+  .crm-file-contact { order: 2; }
+  .crm-contact-actions { flex-basis: 100%; }
+  .crm-contact-actions .ko-btn { flex: 1; padding: 0 var(--space-2); }
+}
+@media (max-width: 640px) {
+  .crm-reply { width: 48px; padding: 0; }
+  .crm-reply span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .crm-customer .crm-cell-status { display: none; }
+  .crm-contract .row { flex-wrap: wrap; }
+  .crm-contract .row-main { flex-basis: 100%; }
+}
+@media (min-width: 901px) {
+  .crm-tabs, .crm-narrow { display: none; }
+  .crm-tools { grid-template-columns: minmax(220px, 420px) minmax(0, 1fr); align-items: center; }
+  .crm-wide { display: block; }
+  .crm-customer { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) minmax(110px, 1fr) 80px minmax(100px, 1fr) minmax(110px, 1fr) minmax(110px, 1fr); gap: var(--space-4); align-items: center; }
+  .crm-customer-head { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); background: var(--surface-raised); color: var(--text-muted); font-size: 13px; font-weight: 500; }
+  .crm-num { text-align: right; }
+  .crm-file { grid-template: "next side" auto "main side" 1fr / minmax(0, 1fr) 320px; }
+  .crm-file:has(> .crm-file-next:empty) { grid-template: "main side" 1fr / minmax(0, 1fr) 320px; }
+  .crm-file-next { grid-area: next; } .crm-file-main { grid-area: main; } .crm-file-side { grid-area: side; }
+}
