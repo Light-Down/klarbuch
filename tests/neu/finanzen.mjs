@@ -52,11 +52,13 @@ await neuTest('Finanzen: Überblick, Abos, Planung und Umsätze', async ({ serve
 
   // Umsätze: gleiche Kurzzeilen und Beträge wie in der alten Tabelle.
   await old.goto(server.origin + '/#seite=finance/overview'); await old.reload(); await old.locator('#finance [data-fin-tab=tx]').first().click();
+  await old.locator('#finance .fin-tx tbody tr').first().waitFor();
   const oldNames = await old.locator('#finance .fin-tx tbody tr').evaluateAll(rows => rows.map(row => [row.querySelector('strong').textContent, row.querySelector('small')?.textContent ?? '', row.querySelector('td:last-child').textContent]));
   assert.equal(oldNames.length, start.transactions.length);
   start.transactions.forEach((t, index) => { const [name, line, amount] = oldNames[index]; assert.equal(t.name, name); assert.equal(t.short || tidy(t), line); assert.equal(t.amount, cents(amount)); });
   await old.locator('#finance [data-fin-tab=plan]').first().click();
   const outlook = selector => target => target.locator(selector).evaluateAll(rows => rows.map(row => row.lastElementChild.firstChild.textContent));
+  await old.locator('#finance .fin-outlook tbody tr').first().waitFor();
   const oldOutlook = await outlook('#finance .fin-outlook tbody tr')(old);
   await page.goto(server.origin + '/neu/finance/plan'); await page.locator('table').waitFor();
   assert.deepEqual((await page.locator('table tbody tr td:last-child b').allInnerTexts()).map(cents), oldOutlook.map(cents));
