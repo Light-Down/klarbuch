@@ -132,9 +132,10 @@ await neuTest('Einstellungen: Sicherung, Wiederherstellen, echte Daten', async (
   await copy.reload(); await copy.getByRole('button', { name: 'Echte Daten übernehmen' }).click(); await copy.getByRole('button', { name: 'Daten übernehmen', exact: true }).click(); await toast(copy, 'Echte Daten übernommen'); await copy.getByText(/3 Rechnungen, 7 Buchungen und 9 Bankumsätze/).waitFor(); assert.equal(posts, 1); await checkLayout(copy);
 
   // Beim Öffnen einmal aktualisieren, danach die Daten neu laden.
-  const calls = [], fresh = await open(''); fresh.on('request', request => { if (request.isNavigationRequest()) calls.length = 0; calls.push(request.method() + ' ' + new URL(request.url()).pathname); }); // zählt ab dem Neuladen
+  const calls = [], fresh = await open(''), home = fresh.url(); await fresh.goto('about:blank'); // was das erste Öffnen noch holt, zählt nicht mit
+  fresh.on('request', request => calls.push(request.method() + ' ' + new URL(request.url()).pathname));
   await fresh.route('**/api/local/refresh', route => route.fulfill(json({ mail: 'gestartet', bank: 'frisch', abgleich: 'gestartet' })));
-  await fresh.reload(); await fresh.waitForTimeout(1500); const early = calls.filter(call => call === 'GET /api/local/status').length; await fresh.waitForTimeout(4000);
+  await fresh.goto(home); await fresh.waitForTimeout(1500); const early = calls.filter(call => call === 'GET /api/local/status').length; await fresh.waitForTimeout(4000);
   assert.equal(calls.filter(call => call === 'POST /api/local/refresh').length, 1); assert.ok(calls.filter(call => call === 'GET /api/local/status').length > early, 'danach neu geladen');
   assert.ok(server.origin);
 }, { allowed: [/status of (400|409|500)/] });
