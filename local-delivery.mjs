@@ -173,7 +173,13 @@ export function createDelivery({store,worker,environment,origin,archiveRoot,reco
       finally{t?.close?.();}
     }
   }
-  async function route(request){const u=new URL(request.url),p=u.pathname,m=request.method,match=p.match(/^\/api\/local\/invoices\/([^/]+)\/delivery\/(preview|send|history)$/);const finalMatch=p.match(/^\/api\/local\/invoices\/([^/]+)\/final-draft$/);if(!finalMatch&&p!=='/api/local/invoice-preview'&&p!=='/api/local/invoice-profiles'&&!/^\/api\/local\/invoice-profiles\/[^/]+\/verify$/.test(p)&&!match)return null;if(m==='POST'&&request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);
+  async function eInvoice(id){
+    const row=store.sqlite.prepare('SELECT * FROM invoices WHERE id=?').get(id);
+    if(!row?.number||row.kind==='cancellation'||row.status==='cancelled'||JSON.parse(row.data).historical)fail('Eine E-Rechnung gibt es nur für ausgestellte, nicht stornierte Rechnungen.');
+    await reconcile();let bytes;try{bytes=facturXFor(row,fs.readFileSync(pdfPath(row)));}catch(e){console.error('E-Rechnung nicht eingebettet',row.number,e.message);fail('Die E-Rechnung konnte nicht erstellt werden. Die normale PDF ist davon nicht betroffen.');}
+    return new Response(bytes,{headers:{'Content-Type':'application/pdf','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(row.number+'-E-Rechnung.pdf'),'Cache-Control':'no-store'}});
+  }
+  async function route(request){const u=new URL(request.url),p=u.pathname,m=request.method,match=p.match(/^\/api\/local\/invoices\/([^/]+)\/delivery\/(preview|send|history)$/);const eMatch=m==='GET'&&p.match(/^\/api\/local\/invoices\/([^/]+)\/e-invoice$/);if(eMatch)return eInvoice(decodeURIComponent(eMatch[1]));const finalMatch=p.match(/^\/api\/local\/invoices\/([^/]+)\/final-draft$/);if(!finalMatch&&p!=='/api/local/invoice-preview'&&p!=='/api/local/invoice-profiles'&&!/^\/api\/local\/invoice-profiles\/[^/]+\/verify$/.test(p)&&!match)return null;if(m==='POST'&&request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);
     if(finalMatch&&m==='POST'){
       const id=decodeURIComponent(finalMatch[1]),rows=await call('/api/invoices'),advance=rows.find(r=>r.id===id);
       if(!advance?.number||advance.kind!=='advance'||advance.status==='cancelled'||advance.direct_paid!==advance.total)fail('Bitte eine vollständig bezahlte und bestätigte Anzahlung wählen.');
