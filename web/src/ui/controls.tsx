@@ -1,5 +1,5 @@
 // Knöpfe und Eingaben. Klassen ko-… stammen aus dem Designsystem (ko.css).
-import { useEffect, useId, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { euroInput, parseEuro } from '../lib/format';
 import { followLink, pathOf } from '../lib/router';
 
@@ -66,7 +66,13 @@ export function Checkbox({ children, checked, onValue, disabled }: { children: R
 
 /** Umschalter zwischen wenigen Möglichkeiten (Reiter, Filter). Scrollt am Handy seitlich, statt über den Rand zu ragen. */
 export function Segment<T extends string>({ label, value, onValue, options }: { label: string; value: T; onValue: (value: T) => void; options: readonly (readonly [value: T, name: ReactNode])[] }) {
-  return <div className="segment-scroll"><div className="ko-segment" role="group" aria-label={label}>{options.map(([key, name]) => <button key={key} type="button" aria-pressed={key === value} onClick={() => onValue(key)}>{name}</button>)}</div></div>;
+  const box = useRef<HTMLDivElement>(null), names = options.map(([, name]) => typeof name === 'string' ? name : '').join('|');
+  // Am Handy ist die Leiste oft breiter als der Bildschirm: die gewählte Auswahl in die Mitte rücken.
+  useEffect(() => {
+    const scroll = box.current, chosen = scroll?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (scroll && chosen && scroll.scrollWidth > scroll.clientWidth) scroll.scrollLeft += chosen.getBoundingClientRect().left - scroll.getBoundingClientRect().left - (scroll.clientWidth - chosen.offsetWidth) / 2;
+  }, [value, names]); // names: Zahlen in den Beschriftungen kommen oft erst nach dem Laden dazu
+  return <div ref={box} className="segment-scroll"><div className="ko-segment" role="group" aria-label={label}>{options.map(([key, name]) => <button key={key} type="button" aria-pressed={key === value} onClick={() => onValue(key)}>{name}</button>)}</div></div>;
 }
 
 export function SearchField({ label, value, onValue, placeholder = 'Suchen …' }: { label: string; value: string; onValue: (value: string) => void; placeholder?: string }) {

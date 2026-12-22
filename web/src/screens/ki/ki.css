@@ -1,0 +1,39 @@
+.ki-spark svg { display: block; width: 16px; height: 16px; }
+.ki-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-5); align-items: start; }
+.ki-columns > .stack > .ko-btn { justify-self: center; }
+.ki-notes, .ki-features { list-style: none; margin: 0; padding: 0; }
+.ki-note, .ki-rule, .ki-features li { padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); }
+:is(.ki-note, .ki-rule, .ki-features li):last-child { border-bottom: 0; }
+.ki-note { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+.ki-note h3, .ki-rule h3 { font-size: 15px; line-height: 22px; font-weight: 600; }
+.ki-note p, .ki-rule p, .ki-facts, .ki-form p, .ki-intro, .ki-stage-stats { color: var(--text-muted); }
+.ki-note .actions { margin-top: var(--space-1); }
+.ki-note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ki-note-meta time, .ki-small { color: var(--text-muted); font-size: 13px; line-height: 18px; }
+.ki-facts, .ki-form, .ki-stage-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.ki-facts .ko-btn { justify-self: start; }
+.ki-stage-stats { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.ki-pairs { display: grid; gap: var(--space-2); }
+.ki-pairs div { display: flex; justify-content: space-between; gap: var(--space-4); }
+.ki-pairs dd { margin: 0; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.ki-intro { padding: var(--space-4) var(--space-5) 0; }
+.ki-rule { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
+.ki-rule > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ki-rule .actions { flex: none; }
+.ki-days { display: grid; gap: var(--space-2); }
+.ki-days figcaption { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px; }
+.ki-features li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-5); align-items: center; }
+.ki-features li > div { display: contents; }
+.ki-features li > div .num { text-align: right; font-weight: 600; }
+.ki-features p { color: var(--text-muted); font-size: 13px; }
+.ki-features dl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font-size: 13px; }
+.ki-features dl div { display: flex; gap: var(--space-2); }
+.ki-features dt { color: var(--text-muted); }
+.ki-features dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 1150px) { .ki-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .ki-note, .ki-rule, .ki-features li { padding: var(--space-4); }
+  .ki-intro { padding: var(--space-4) var(--space-4) 0; }
+  .ki-rule { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .ki-note .actions .ko-btn, .ki-rule .actions .ko-btn { flex: 1 1 auto; }
+}

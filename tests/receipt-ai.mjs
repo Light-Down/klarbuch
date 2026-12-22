@@ -33,6 +33,7 @@ try{
  await assert.rejects(()=>services.route(req('/api/local/receipt-ai/settings',{model:'claude-haiku-5-5'},null)),/akzeptiert/);
  await local('/settings',{apiKey:'sk-ant-api03-'+'x'.repeat(40),model:'claude-haiku-5-5'});
  s=await local('');assert.equal(s.configured,true);assert.equal(s.keySource,'gespeichert');assert.ok(!JSON.stringify(s).includes('xxxxxxxx'),'Schlüssel geht nie an den Browser');
+ const only=await local('/settings');assert.deepEqual(Object.keys(only),['configured','keySource','model','models']);assert.deepEqual([only.configured,only.keySource,only.model],[true,'gespeichert','claude-haiku-5-5']);assert.ok(!JSON.stringify(only).includes('xxxxxxxx'));
 
  // Hochladen, auslesen, prüfen, übernehmen
  await assert.rejects(()=>local('/upload',(()=>{const f=new FormData();f.set('file',new File(['nur text'],'a.pdf'));return f;})()),/PDF, JPG, PNG/);

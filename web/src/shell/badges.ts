@@ -27,7 +27,7 @@ export function receiptBadge(entries: Entry[], year = today().slice(0, 4)): Badg
 }
 
 export function useBadges(): Partial<Record<ScreenId, Badge>> {
-  const invoices = useRead('invoices').data, entries = useRead('entries').data, notes = useRead('local/bank/notes').data;
+  const invoices = useRead('invoices').data, entries = useRead('entries').data, notes = useRead('local/bank/notes', { refetchInterval: 5 * 60_000 }).data;
   return {
     ...(invoices && { invoices: invoiceBadge(invoices) }),
     ...(entries && { receipts: receiptBadge(entries) }),
