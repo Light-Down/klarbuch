@@ -265,14 +265,19 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     }
     try{await reconcile();}catch{}await backup('nach Wiederherstellung');return {ok:true,previousState:old,summary:prepared.summary};
   }
-  async function exportReport(kind,period) {
+  // Baut die Datei, ohne etwas abzulegen. Der Download der neuen Ansicht (report-file) und die Ablage (exportReport) nutzen dasselbe.
+  async function buildReport(kind,period) {
     if(!['month','annual','csv'].includes(kind))fail('Unbekannter Export.');
     if(kind==='month'&&!/^(20\d{2})-(0[1-9]|1[0-2])$/.test(period))fail('Ungültiger Berichtsmonat.');
     if(kind!=='month'&&(!/^20\d{2}$/.test(period)||Number(period)>Number(berlinDate().slice(0,4))+1||Number(period)<2020))fail('Ungültiges Berichtsjahr.');
-    const y=period.slice(0,4);structure(y);const rows=(await get('/api/entries')).sort((a,b)=>a.date.localeCompare(b.date));
+    const y=period.slice(0,4),rows=(await get('/api/entries')).sort((a,b)=>a.date.localeCompare(b.date));
     let bytes,extension,folder,label;
     if(kind==='csv'){bytes=Buffer.from(annualCsv(period,rows));extension='csv';folder='Jahresabschluss';label='Jahresbuchungen';}
     else {const html=kind==='month'?monthHtml(await get('/api/month-report?month='+period)):annualHtml(period,rows,await get('/api/annual-preparation?year='+period));bytes=await renderPdf(html,tempRoot);extension='pdf';folder=kind==='month'?'Berichte':'Jahresabschluss';label=kind==='month'?'Monatsbericht':'Jahresuebersicht';}
+    return {y,rows,bytes,extension,folder,label};
+  }
+  async function exportReport(kind,period) {
+    const {y,rows,bytes,extension,folder,label}=await buildReport(kind,period);structure(y);
     const missingEntries=rows.filter(x=>x.date.startsWith(period)&&x.classification!=='private'&&!x.file_name).map(x=>({id:x.id,date:x.date,description:x.description,amount:x.amount,type:x.type,category:x.category}));const file=path.join(archiveRoot,y,folder,period+'_'+label+'_'+stamp()+'.'+extension);writeNew(file,bytes);const reconstructions=(await get('/api/invoices')).filter(x=>JSON.parse(x.data).historical&&x.payments.some(p=>p.date.startsWith(period))).map(x=>({id:x.id,number:x.number,customer:JSON.parse(x.data).customer}));return {path:file,name:path.basename(file),missing:missingEntries.length,missingEntries,reconstructions};
   }
   const historical=createHistorical({store,environment,tempRoot,reconcile});
@@ -351,6 +356,8 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     if(p==='/api/local/health'&&m==='GET')return json({app:'klarbuch-local',version:3,environment:environment.id});
     if(p==='/api/local/status'&&m==='GET')return json({...status,environment,automations:{paymentConfirmations:settings.list('delivery/outbox/').filter(x=>x.mode==='payment-confirmation'),feeEvidence:settings.list(environment.testing?'stripe-sandbox/evidence/':'stripe-live/evidence/')},archiveRoot,dataRoot:store.dataRoot,driveRoot,backupPolicy:'Nach Änderungen, beim Start und täglich, solange Klarbuch läuft. Bei ausgeschaltetem Mac nach dem nächsten Start.',hasData:tables.slice(0,6).some(t=>store.sqlite.prepare('SELECT COUNT(*) n FROM '+t).get().n),pdfAvailable:fs.existsSync(process.env.KLARBUCH_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')});
     if(p==='/atelier-theme.js'&&m==='GET')return new Response(fs.readFileSync(path.join(root,'atelier-theme.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'public, max-age=31536000, immutable'}});
+    // Bericht als Datei für die neue Ansicht: funktioniert auch am Handy. Schreibt nichts in die Ablage (das macht /api/local/export).
+    if(p==='/api/local/report-file'&&m==='GET'){const kind=u.searchParams.get('kind')||'',period=u.searchParams.get('period')||'',{bytes,extension,label}=await buildReport(kind,period);return new Response(bytes,{headers:{'Content-Type':extension==='csv'?'text/csv; charset=utf-8':'application/pdf','Content-Disposition':`${u.searchParams.get('view')==='1'?'inline':'attachment'}; filename="${period}_${label}.${extension}"`,'Cache-Control':'no-store'}});}
     if(p==='/local.js'&&m==='GET')return new Response(fs.readFileSync(path.join(root,'local.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});
     if(p.startsWith('/api/local/')&&m==='POST') {
       if(request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);

@@ -1,0 +1,13 @@
+.month-pick { display: flex; align-items: flex-end; gap: var(--space-2); }
+.month-pick .ko-field { width: 150px; }
+.month-step { flex: none; width: 44px; height: 46px; padding: 0; font-size: 22px; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.check-list li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); align-items: start; overflow-wrap: anywhere; }
+.check-list .status { justify-content: center; }
+.check-list .actions { margin-top: var(--space-2); }
+@media (max-width: 640px) {
+  .month-pick .ko-field { flex: 1; width: auto; min-width: 0; }
+  .check-list li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .check-list .status { justify-self: start; }
+}
