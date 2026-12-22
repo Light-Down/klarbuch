@@ -192,6 +192,19 @@ try {
     assert.equal(list.notes.find(n => n.id === nPrivate).txStatus, 'ignored'); assert.equal(list.notes.find(n => n.id === nPrivate).status, 'done'); assert.equal(list.notes.find(n => n.id === nInternet).txStatus, 'booked');
     await assert.rejects(() => bank('/notes/' + nPrivate + '/decide', { decision: { kind: 'private' } }), /schon erledigt/);
   }
+  // Lesewege der neuen Oberfläche: erledigte Umsätze durchsuchen, einzelner Umsatz mit Buchung
+  {
+    const all = await bank('/erledigt'); assert.ok(all.transactions.every(t => ['booked', 'ignored'].includes(t.status))); assert.equal(all.total, all.transactions.length);
+    assert.deepEqual(all.transactions.map(t => t.date), all.transactions.map(t => t.date).sort().reverse(), 'neueste zuerst');
+    assert.equal((await bank('/erledigt?limit=1')).transactions.length, 1); assert.equal((await bank('/erledigt?limit=1')).total, all.total);
+    const sum = async kind => (await bank('/erledigt?art=' + kind)).total; assert.equal(await sum('gebucht') + await sum('privat') + await sum('erfasst'), all.total, 'jeder Umsatz hat genau eine Art');
+    const hit = await bank('/erledigt?q=' + encodeURIComponent('hostinger 14,27')); assert.deepEqual(hit.transactions.map(t => t.id), [hosting.id]);
+    assert.equal((await bank('/erledigt?q=gibtesnicht')).total, 0);
+    const one = await bank('/umsatz/' + hosting.id); assert.equal(one.transaction.id, hosting.id); assert.equal(one.entry.amount, 714); assert.equal(one.entryId, one.entry.id);
+    assert.equal((await bank('/umsatz/' + 'b'.repeat(32))).entry, null, 'privat: keine Buchung');
+    await assert.rejects(() => bank('/umsatz/' + '9'.repeat(32)), /gibt es nicht mehr/);
+    assert.ok(!JSON.stringify([all, one]).includes('DE02120300000000202051'), 'volle IBAN bleibt auf dem Server');
+  }
   // Klar private Umsätze und bekannte Geschäftsabos werden ohne Rückfrage sortiert
   {
     const db = store.sqlite, at = new Date().toISOString();
