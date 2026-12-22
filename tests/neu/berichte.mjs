@@ -99,6 +99,7 @@ await neuTest('Berichte', async ({ server, api, open, phone }) => {
     await page.locator('button.bar-group').nth(Number(month.slice(5)) - 1).click();
     await page.waitForURL('**/neu/month?monat=' + month);
     const report = await api('/api/month-report?month=' + month);
+    await page.getByRole('heading', { name: 'Monats-Check' }).waitFor(); // erst dann ist die Jahresübersicht weg
     await page.locator('.entry-line').first().waitFor();
     assert.equal(await page.locator('.entry-line').count(), report.rows.length);
     assert.ok((await text(page.locator('.kpi-row'))).includes(money(report.surplus).replace(/\s/g, ' ')));
