@@ -81,6 +81,7 @@ export function Menu({ label, children, items }: { label: string; children?: Rea
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    box.current?.querySelector('.menu-list')?.scrollIntoView({ block: 'nearest' }); // auch über der unteren Leiste am Handy ganz sichtbar
     const close = (event: Event) => { if (event instanceof KeyboardEvent ? event.key === 'Escape' : !box.current?.contains(event.target as Node)) { if (event instanceof KeyboardEvent) event.preventDefault(); setOpen(false); } };
     document.addEventListener('pointerdown', close); document.addEventListener('keydown', close);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
