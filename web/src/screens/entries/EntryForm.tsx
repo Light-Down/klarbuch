@@ -1,9 +1,9 @@
 // Neue Buchung oder Korrektur einer Buchung, mit Beleg und Vorschlag für die Kategorie.
 import { useEffect, useRef, useState } from 'react';
-import { api, useAction, useRead } from '../../api/client';
+import { api, ApiError, useAction, useRead } from '../../api/client';
 import type { Entry } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
-import { Button, Callout, Checkbox, DateField, Dialog, FileButton, MoneyField, Segment, Select, TextArea, TextField } from '../../ui';
+import { Button, Callout, Checkbox, DateField, Dialog, FileButton, MoneyField, Segment, Select, TextArea, TextField, toast } from '../../ui';
 import { categoriesOf, countsAsTurnover, receiptProblem } from './list';
 
 interface Suggestion { category: string; classification?: Entry['classification']; source: 'ki' | 'verlauf'; reason?: string }
@@ -24,9 +24,17 @@ export function EntryForm({ entry, type = 'expense', locked = false, onClose, on
   const entries = useRead('entries').data ?? [], known = categoriesOf(entries), categories = known.includes(fields.category) ? known : [...known, fields.category];
   const names = useRef(categories); names.current = categories; amount.current = fields.amount;
   const change = (next: Partial<Fields>) => setFields(old => ({ ...old, ...next }));
-  const save = useAction((form: FormData) => api<Entry>('entries', { body: form }), { success: entry ? 'Korrektur gespeichert.' : 'Buchung gespeichert.', onDone: onSaved });
+  const save = useAction((form: FormData) => api<Entry>('entries', { body: form }), { success: entry ? 'Korrektur gespeichert.' : 'Buchung gespeichert.', onDone: onSaved,
+    // Bei 409 erklärt der Hinweis im Dialog, was los ist. „Bitte neu laden“ würde die Eingaben kosten.
+    onError: error => error instanceof ApiError && error.status === 409 });
 
-  const newer = entry && entry.version !== version && !save.busy ? entry : null;
+  const changed = entry && entry.version !== version && !save.busy ? entry : null, lost = save.error instanceof ApiError && !save.error.status;
+  // Ging nur die Antwort verloren, ist die „andere“ Fassung die eigene.
+  const same = (one: Fields, two: Fields) => (['type', 'date', 'amount', 'category', 'classification', 'turnover', 'note'] as const).every(name => one[name] === two[name]) && one.description.trim() === two.description.trim();
+  const arrived = lost && changed && changed.version === version! + 1 && same(existing(changed), fields) && (!fields.file || changed.file_name === fields.file.name) ? changed : null, newer = arrived ? null : changed;
+  useEffect(() => { if (arrived) { toast('Korrektur ist trotz der Unterbrechung angekommen.'); onSaved(arrived); } }, [arrived]);
+  const notice = useRef<HTMLDivElement>(null), problem = !!newer || !!save.error;
+  useEffect(() => { if (problem) { notice.current?.scrollIntoView({ block: 'nearest' }); notice.current?.focus({ preventScroll: true }); } }, [problem, !!newer]);
   const takeOver = (next: Entry) => { const now = existing(next); setStart(now); setFields(now); setVersion(next.version); setChecked(false); save.reset(); };
 
   // Vorschlag für die Kategorie, nur bei neuen Buchungen und solange niemand selbst gewählt hat.
@@ -74,10 +82,10 @@ export function EntryForm({ entry, type = 'expense', locked = false, onClose, on
   return (
     <Dialog title={entry ? 'Buchung bearbeiten' : 'Neue Buchung'} onClose={onClose} onSubmit={submit} busy={save.busy} dirty={JSON.stringify({ ...fields, file: null }) !== JSON.stringify({ ...start, file: null }) || !!fields.file}
       footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy} disabled={!!newer}>{entry ? 'Korrektur speichern' : 'Buchung speichern'}</Button></>}>
-      {newer ? <div role="alert"><Callout tone="warn"><strong>Diese Buchung wurde inzwischen an anderer Stelle geändert.</strong>
+      {newer ? <div role="alert" ref={notice} tabIndex={-1}><Callout tone="warn"><strong>Diese Buchung wurde inzwischen an anderer Stelle geändert.</strong>
         <p>Dort steht jetzt: {newer.description}, {euro(newer.amount)}, {date(newer.date)}, {newer.category}. Es wurde noch nichts überschrieben.</p>
         <div className="actions"><Button small onClick={() => takeOver(newer)}>Neuen Stand laden</Button><Button small kind="ghost" onClick={() => { setVersion(newer.version); save.reset(); }}>Meine Fassung behalten</Button></div></Callout></div>
-        : save.error && <Callout tone="bad"><p role="alert">{save.error.message}</p></Callout>}
+        : save.error && <div role="alert" ref={notice} tabIndex={-1}><Callout tone="bad"><p>{save.error.message}</p></Callout></div>}
       {locked && <Callout><p>Diese Buchung gehört zu einer Rechnung. Datum, Betrag und Zuordnung bleiben deshalb, wie sie sind.</p></Callout>}
       {!locked && <Segment label="Art" value={fields.type} onValue={setType} options={[['income', 'Einnahme'], ['expense', 'Ausgabe']]} />}
       <div className="form-grid">
