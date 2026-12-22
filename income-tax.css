@@ -27,6 +27,7 @@
 #taxes .tax-figures{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 #taxes .tax-figures td,#taxes .tax-figures th{padding:9px 0;border-bottom:1px solid var(--line,#deddd3);text-align:left}
 #taxes .tax-figures :is(td,th):not(:first-child){text-align:right;white-space:nowrap;padding-left:14px}
+#taxes .tax-elster-form td:first-child{white-space:normal}
 #taxes .tax-figures th{font-size:12px;font-weight:600}
 #taxes .tax-steps tr.is-minus td{color:var(--muted,#68685e)}
 #taxes .tax-steps tr.is-sum td{font-weight:650;border-bottom-color:var(--ink,#292b25)}
@@ -93,12 +94,11 @@
 #taxes .tax-elster-form>p{margin:0 0 8px;color:var(--muted,#6b645a)}
 #taxes .tax-elster-form td small{display:block;color:var(--muted,#6b645a);font-size:.85em}
 #taxes .tax-more-lead{color:var(--muted,#6b645a)}
-@media print{
- body.tax-printing *{visibility:hidden}
- body.tax-printing #tax-elster,body.tax-printing #tax-elster *{visibility:visible}
- body.tax-printing #tax-elster{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}
- body.tax-printing #tax-elster .tax-actions{display:none}
-}
+#taxes .tax-line{display:inline-block;margin-right:4px;color:var(--muted,#6b645a);font-variant-numeric:tabular-nums}
+#taxes .tax-checks{list-style:none;margin:8px 0 0;padding:0}
+#taxes .tax-checks li{padding:10px 0;border-bottom:1px solid var(--line,#e5e0d6)}
+#taxes .tax-checks small{display:block;color:var(--muted,#6b645a);font-size:.85em}
+#taxes .tax-checks .is-todo strong{color:var(--planned,#8a4b00)}
 
 /* Steuerrücklage auf der Übersicht */
 #tax-reserve{margin:0 0 20px}
