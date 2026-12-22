@@ -26,7 +26,6 @@
 .crm-customer .crm-cell-open { display: grid; justify-items: end; gap: 4px; }
 .crm-customer-head, .crm-wide { display: none; }
 
-.crm-back { padding-left: var(--space-2); }
 .crm-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
 .crm-head .ko-avatar { width: 56px; height: 56px; font-size: 18px; }
 .crm-head-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-3); }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, useAction } from '../../api/client';
 import { addDays, date, dateShort, euro, today } from '../../lib/format';
 import { navigate } from '../../lib/router';
-import { Button, Callout, Card, confirm, DateField, Empty, Link, Loaded, MoneyField, Segment, Select, Status, TextField } from '../../ui';
+import { BackLink, Button, Callout, Card, confirm, DateField, Empty, Link, Loaded, MoneyField, Segment, Select, Status, TextField } from '../../ui';
 import { FilePreview } from './FilePreview';
 import { useBook, useDrafts } from './Inbox';
 import { groupDrafts, isForeign, money, statusOf, vendorOf } from './logic';
@@ -102,7 +102,7 @@ function Page({ id, state }: { id: string; state: ReceiptState }) {
   return (
     <>
       <header className="review-head">
-        <Link to={back} kind="ghost" small aria-label="Zurück zu den Belegen">Zurück</Link>
+        <BackLink to={back}>Alle Belege</BackLink>
         <div><h1>{vendorOf(shown)}</h1>{status && <Status tone={status.tone}>{status.text}</Status>}</div>
         {at >= 0 && open.length > 1 && next && <div className="review-next"><span className="ko-muted">{at + 1} von {open.length}</span><Button small kind="secondary" onClick={go}>Nächster</Button></div>}
       </header>

@@ -2,7 +2,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { date, daysBetween, euro, today } from '../../lib/format';
-import { Button, Card, Empty, Link, Loaded, Meter, Money, useLeaveGuard } from '../../ui';
+import { BackLink, Button, Card, Empty, Link, Loaded, Meter, Money, useLeaveGuard } from '../../ui';
 import { customers, findCustomer, isDue, kindNames, overdueDays, type Crm, type Customer } from './crm';
 import { useSaveProject } from './data';
 import { Avatar, CrmIcon, dayOf, followUpText, ReplyLinks, SourceTag, StageStatus } from './parts';
@@ -103,7 +103,7 @@ export function CustomerFile({ crm, id, back }: { crm: UseQueryResult<Crm, Error
   useEffect(() => { scrollTo(0, 0); }, [id]);
   return (
     <div className="stack crm">
-      <div><Link kind="ghost" className="crm-back" to={back.screen + (rest ? '?' + rest : '')}><CrmIcon name="back" />{back.name}</Link></div>
+      <div><BackLink to={back.screen + (rest ? '?' + rest : '')}>{back.name}</BackLink></div>
       <Loaded query={crm} lines={8}>{data => {
         const customer = findCustomer(customers(data, today()), id);
         return customer ? <FileContent key={customer.id} crm={data} customer={customer} id={id} /> : <Empty title="Diese Akte gibt es nicht mehr."><p>Der Vorgang wurde vielleicht einem anderen Kunden zugeordnet.</p></Empty>;

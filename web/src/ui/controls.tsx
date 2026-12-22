@@ -15,6 +15,11 @@ export function Link({ to, kind, small, className, onClick, ...rest }: Omit<Anch
   return <a href={pathOf(to)} className={kind ? buttonClass(kind, small, className) : className} onClick={event => { onClick?.(event); followLink(event); }} {...rest} />;
 }
 
+/** Weg zurück zur Liste über einer Einzelansicht, überall gleich. */
+export function BackLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  return <Link to={to} className={className ? 'back-link ' + className : 'back-link'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>{children}</Link>;
+}
+
 /** Beschriftung, Hinweis und Fehler um ein Eingabefeld. children bekommt die id für das Feld. */
 export function Field({ label, hint, error, children, className }: { label: ReactNode; hint?: ReactNode; error?: string | null | undefined; children: (id: string) => ReactNode; className?: string }) {
   const id = useId();

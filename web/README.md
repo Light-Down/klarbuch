@@ -43,5 +43,15 @@ Regeln: Datentypen und Hilfen eines Bildschirms liegen in seinem Ordner, nur meh
 Meldungen über `toast()`. Beträge sind ganze Cent, Eingaben über `MoneyField`. Rechnungen ohne React in eine eigene
 `.ts`-Datei, damit ein Node-Test sie direkt laden kann.
 
+Damit alles gleich aussieht und sich gleich bedient:
+
+- Seitenkopf: `PageHead`. Höchstens ein Hauptknopf, weitere Aktionen in `more` (am Handy immer im Menü „Weitere Aktionen“).
+  Reiter eines Bildschirms: `ScreenTabs`. Auswahl und Suche: erst `Segment`, dann `SearchField`, zusammen in `.filter-bar`.
+- Dialoge: `Dialog`, links „Abbrechen“, rechts die Aktion. Eigene Blätter nutzen `useModal`. Beide tragen sich in den
+  Verlauf ein, damit die Zurück-Taste zuerst das Blatt schließt.
+- Anderer Aufbau am Rechner: `useWide()` statt eigener Abfragen der Fensterbreite.
+- Kleinunternehmer-Grenzen und ihr Dialog: `src/screens/limits/`, überall dieselben Zahlen und Worte.
+- Ganzer Ablauf am Handy: `tests/neu/ablauf.mjs`. Zurück-Taste und kurze Wege: `tests/neu/zurueck.mjs`.
+
 Eigene Texte aus `owner.local.json` (`texts`) ersetzt der Server auch hier beim Ausliefern.
 Es gibt einen Code-Stand für alle Umgebungen: keine Funktionen nur für die Testumgebung.

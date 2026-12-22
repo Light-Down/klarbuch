@@ -1,6 +1,6 @@
 // Liste und Einzelansicht: am Rechner nebeneinander, am Handy je eine eigene Ansicht mit Rückweg.
 import type { ReactNode } from 'react';
-import { Link } from './controls';
+import { BackLink } from './controls';
 import { useWide } from './wide';
 import './panes.css';
 
@@ -16,7 +16,7 @@ export function Panes({ list, label, children }: { list: ReactNode; label: strin
 export function PaneHead({ title, lead, back, backName, children }: { title: ReactNode; lead?: ReactNode; back: string; backName: string; children?: ReactNode }) {
   return (
     <header className="pane-head">
-      <Link to={back} className="pane-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>{backName}</Link>
+      <BackLink to={back} className="pane-back">{backName}</BackLink>
       <div className="page-head"><div><h1>{title}</h1>{lead && <p className="ko-muted">{lead}</p>}</div>{children && <div className="page-actions">{children}</div>}</div>
     </header>
   );

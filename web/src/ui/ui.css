@@ -66,6 +66,8 @@ button.row, a .row, a.row { cursor: pointer; transition: background var(--durati
 button.row:hover, a:hover > .row, a.row:hover, .row[aria-pressed=true] { background: var(--surface-raised); }
 .row-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text-muted); }
 .row-icon svg { width: 18px; height: 18px; }
+.back-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding-right: var(--space-3); color: var(--primary); font-weight: 500; text-decoration: none; }
+.back-link svg { width: 22px; height: 22px; }
 .row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .row-title { font-weight: 500; overflow-wrap: anywhere; }
 .row-meta { color: var(--text-subtle); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
