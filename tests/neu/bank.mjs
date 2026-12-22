@@ -39,7 +39,7 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   await card(cards[0]).getByRole('button', { name: 'Buchen', exact: true }).tap();
   await page.getByRole('button', { name: 'Beleg anhängen' }).tap();
   await dialog.getByRole('link', { name: 'Buchung öffnen' }).waitFor(); await checkLayout(page);
-  await dialog.locator('input[type=file]').setInputFiles(pdf);
+  await dialog.locator('input[type=file]:not([hidden])').setInputFiles(pdf);
   await dialog.getByRole('link', { name: 'Beleg ansehen' }).waitFor();
   const booked = await api('/api/local/bank/umsatz/' + cards[0].id);
   assert.equal(booked.transaction.status, 'booked'); assert.equal(booked.entry.file_name, 'beleg.png'); assert.equal(booked.entry.amount, Math.abs(cards[0].amount)); assert.equal(booked.entry.category, 'Sonstiges');
@@ -133,9 +133,9 @@ await neuTest('Bankkonto: verbinden, abrufen, erneuern, trennen', async ({ api, 
   };
   const { page, calls, show } = await start(phone, { ...empty, lastError: 'Die Bank antwortet nicht.' });
   await page.getByText('Die Bank antwortet nicht.').waitFor(); await checkLayout(page);
-  await page.getByLabel('Application ID').fill('beispiel-app'); await page.locator('input[type=file]').setInputFiles({ name: 'zu-gross.pem', mimeType: 'text/plain', buffer: Buffer.alloc(20000) });
+  await page.getByLabel('Application ID').fill('beispiel-app'); await page.locator('input[type=file]:not([hidden])').setInputFiles({ name: 'zu-gross.pem', mimeType: 'text/plain', buffer: Buffer.alloc(20000) });
   await page.getByRole('button', { name: 'Speichern' }).tap(); await page.getByText('Das ist keine Schlüsseldatei.').waitFor(); assert.equal(calls.length, 0);
-  await page.locator('input[type=file]').setInputFiles({ name: 'schluessel.pem', mimeType: 'text/plain', buffer: Buffer.from('BEISPIEL') }); await page.getByRole('button', { name: 'Speichern' }).tap();
+  await page.locator('input[type=file]:not([hidden])').setInputFiles({ name: 'schluessel.pem', mimeType: 'text/plain', buffer: Buffer.from('BEISPIEL') }); await page.getByRole('button', { name: 'Speichern' }).tap();
   await page.getByRole('button', { name: 'Mit Bank verbinden' }).waitFor(); assert.deepEqual(calls.shift(), ['settings', { appId: 'beispiel-app', privateKey: 'BEISPIEL' }]);
   await page.getByLabel('Bank', { exact: true }).fill('Beispielbank'); await page.getByLabel('Zugang').selectOption('business'); await page.getByLabel('Umsätze ab').fill('2026-11-01'); await checkLayout(page);
   await page.getByRole('button', { name: 'Mit Bank verbinden' }).tap(); await page.waitForURL(/bank=weiter/);

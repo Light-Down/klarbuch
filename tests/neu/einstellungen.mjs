@@ -72,7 +72,7 @@ await neuTest('Einstellungen: Übersicht, Absender, Grenzen, Marken', async ({ a
   const desk = await open('settings?bereich=marken'); await desk.getByRole('link', { name: 'Marke anlegen' }).click(); await checkLayout(desk);
   assert.equal(await desk.locator('.setting').count(), 16, 'am Rechner bleibt die Liste daneben');
   await desk.getByLabel('Name der Marke').fill('Studio Beispiel');
-  await desk.locator('input[type=file]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png }); await desk.getByAltText('Logo Studio Beispiel').waitFor();
+  await desk.locator('input[type=file]:not([hidden])').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png }); await desk.getByAltText('Logo Studio Beispiel').waitFor();
   await desk.getByLabel('Design', { exact: true }).selectOption('matchmaker-v1'); await desk.getByLabel('Markenfarbe als Code').fill('#123abc');
   await desk.getByLabel('SMTP-Server').fill('smtp.example.com'); await desk.getByLabel('Passwort oder App-Passwort').fill('geheim-nur-im-test');
   await desk.getByText('Nachrichten an Kunden').click(); assert.match(await desk.getByLabel('Nachricht mit PDF', { exact: true }).inputValue(), /Studio Beispiel$/);
@@ -111,7 +111,7 @@ await neuTest('Einstellungen: Sicherung, Wiederherstellen, echte Daten', async (
   // Nach der Sicherung kommt ein Lead und eine Buchung dazu; der alte Stand holt die alten Zahlen zurück.
   const before = (await api('/api/entries')).length, form = new FormData(); for (const [key, value] of Object.entries({ date: new Date().toISOString().slice(0, 10), description: 'Nach der Sicherung', type: 'expense', amount: '5', category: 'Material', classification: 'operating', turnover: '0' })) form.set(key, value);
   await api('/api/entries', form); assert.equal((await api('/api/entries')).length, before + 1);
-  const desk = await open('settings?bereich=sicherung'), input = desk.locator('input[type=file]');
+  const desk = await open('settings?bereich=sicherung'), input = desk.locator('input[type=file]:not([hidden])');
   await input.setInputFiles({ name: 'kaputt.zip', mimeType: 'application/zip', buffer: Buffer.from('kein zip') }); await desk.locator('.callout-bad', { hasText: 'kaputt.zip: Diese Datei ließ sich nicht' }).waitFor();
   await input.setInputFiles(file); await desk.getByText(new RegExp('^' + before + ' Buchungen')).waitFor(); assert.ok(await desk.getByRole('button', { name: 'Geprüften Stand übernehmen' }).isDisabled());
   await desk.getByText('Ich habe Datum und Zahlen geprüft').click(); await checkLayout(desk);
