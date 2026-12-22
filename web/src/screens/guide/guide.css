@@ -1,0 +1,12 @@
+.guide-start { max-width: 860px; }
+.guide-row[aria-current=page] { background: var(--primary-soft); }
+.guide-number { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text-muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.guide-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: 70ch; line-height: 1.65; }
+.guide-text p { white-space: pre-line; }
+.guide-text ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); }
+.guide-text strong { font-weight: 600; }
+.guide-text .guide-links { padding: 0; list-style: none; }
+.guide-links a { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; color: var(--primary); }
+.guide-text mark, .guide-row mark { padding: 0 2px; border-radius: 3px; background: var(--warning-soft); color: var(--warning); }
+.guide-turn { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); }
+@media (max-width: 640px) { .guide-turn { flex-direction: column-reverse; } .guide-turn > span { display: none; } }

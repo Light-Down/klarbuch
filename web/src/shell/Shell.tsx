@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useRead } from '../api/client';
+import { useApi, useRead } from '../api/client';
 import { environment } from '../lib/environment';
 import { dateTime } from '../lib/format';
 import { followLink, pathOf } from '../lib/router';
@@ -8,16 +8,26 @@ import { useBadges } from './badges';
 import { EnvironmentPicker } from './EnvironmentPicker';
 import { Logo } from './Logo';
 import { NavLink } from './NavLink';
+import { useRefreshOnOpen } from './refresh';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const areaOf = (screen: string) => areas.find(area => area.groups.flat().some(item => item.id === screen)) ?? areas[0]!;
 
+const backupArea = 'settings?bereich=sicherung';
+/** Zustand der Sicherung. Fehler sind auch am Handy zu sehen und führen zu „Ablage & Sicherung“. */
 function SaveState() {
   const { data, isError } = useRead('local/status');
-  if (isError) return <span className="save-state save-state-bad">Nicht erreichbar</span>;
+  if (isError) return <span className="save-state save-state-bad" role="status">Nicht erreichbar</span>;
   if (!data) return null;
-  if (data.backupError) return <span className="save-state save-state-bad">Sicherung fehlgeschlagen</span>;
-  return data.lastBackup && <span className="save-state">Gesichert {dateTime(data.lastBackup.at)}</span>;
+  const problem = data.backupError ? 'Sicherung fehlgeschlagen' : data.archiveError ? 'Ablage prüfen' : (data as { driveRoot?: string | null }).driveRoot && data.driveError ? 'Drive-Kopie prüfen' : null;
+  if (problem) return <a className="save-state save-state-bad" href={pathOf(backupArea)} onClick={followLink} aria-label={problem}><span className="save-state-long">{problem}</span><span className="save-state-short">Prüfen</span></a>;
+  return data.lastBackup && <a className="save-state" href={pathOf(backupArea)} onClick={followLink}>Gesichert {dateTime(data.lastBackup.at)}</a>;
+}
+
+/** Schild der Testumgebung. Liegen echte Daten darin, steht das dabei. */
+function TestBadge() {
+  const { data } = useApi<{ info: { sourceAt: string } | null }>('local/live-copy');
+  return <a className="test-badge" href={pathOf('settings?bereich=daten')} onClick={followLink} title={data?.info ? 'Echte Daten vom ' + dateTime(data.info.sourceAt) : 'Echte Daten übernehmen'}>{environment.label}{data?.info && <span className="test-badge-real">mit echten Daten</span>}</a>;
 }
 
 export function Shell({ screen, children }: { screen: string; children: ReactNode }) {
@@ -27,6 +37,7 @@ export function Shell({ screen, children }: { screen: string; children: ReactNod
   const closeSheet = () => sheet.current?.close();
   const link = (item: NavItem, onFollow?: () => void) => <NavLink key={item.id} item={item} current={item.id === screen} badge={badges[item.id]} {...(onFollow && { onFollow })} />;
 
+  useRefreshOnOpen();
   useEffect(() => { document.title = [name, 'Klarbuch', ...(environment.testing ? [environment.label] : [])].join(' · '); }, [name]);
   useEffect(() => {
     // Das Blatt „Mehr“ gibt es nur am Handy (shell.css). Unsichtbar geöffnet würde es die Seite sperren.
@@ -53,7 +64,7 @@ export function Shell({ screen, children }: { screen: string; children: ReactNod
         <span className="topbar-name">{name}</span>
         <SaveState />
         <div className="only-desktop"><ThemeSwitch /></div>
-        {environment.testing && <span className="test-badge">{environment.label}</span>}
+        {environment.testing && <TestBadge />}
         <EnvironmentPicker />
       </header>
 
