@@ -3,6 +3,8 @@ import { useApi, useRead } from '../api/client';
 import { environment } from '../lib/environment';
 import { dateTime } from '../lib/format';
 import { followLink, pathOf } from '../lib/router';
+import { AskButton, AskHost, Spark } from '../screens/ki/ask/AskButton';
+import { openAsk } from '../screens/ki/ask/store';
 import { allItems, areas, Icon, isScreen, mobileItems, oldView, settingsItem, type NavItem } from './areas';
 import { useBadges } from './badges';
 import { EnvironmentPicker } from './EnvironmentPicker';
@@ -62,6 +64,7 @@ export function Shell({ screen, children }: { screen: string; children: ReactNod
       <header className="topbar">
         <a className="home only-mobile" href={pathOf('')} onClick={followLink}><Logo /></a>
         <span className="topbar-name">{name}</span>
+        <AskButton />
         <SaveState />
         <div className="only-desktop"><ThemeSwitch /></div>
         {environment.testing && <TestBadge />}
@@ -78,6 +81,7 @@ export function Shell({ screen, children }: { screen: string; children: ReactNod
       </nav>
       <dialog className="sheet" ref={sheet} aria-label="Weitere Bereiche" onClick={event => { if (event.target === sheet.current) closeSheet(); }}>
         <div className="sheet-body">
+          <button type="button" className="nav-link ask-entry" onClick={() => { closeSheet(); openAsk(); }}><Spark /><span className="nav-name">Frag Klarbuch</span></button>
           {areas.map(item => <section key={item.id}><h2>{item.name}</h2>{item.groups.flat().filter(entry => !(mobileItems as NavItem[]).includes(entry)).map(entry => link(entry, closeSheet))}</section>)}
           <section>{link(settingsItem, closeSheet)}</section>
           <ThemeSwitch />
@@ -85,6 +89,7 @@ export function Shell({ screen, children }: { screen: string; children: ReactNod
           <button type="button" className="button button-quiet" onClick={closeSheet}>Schließen</button>
         </div>
       </dialog>
+      <AskHost area={areaId} />
     </div>
   );
 }

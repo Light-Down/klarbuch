@@ -559,6 +559,11 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
       const filed = db.prepare("SELECT id,created,updated,status,file_name,content_type,file_hash,extraction,draft,error,model,usage,entry_id,version,origin FROM receipt_drafts WHERE status='private' ORDER BY updated DESC LIMIT 200").all();
       return json({ configured: !!(key || process.env.ANTHROPIC_API_KEY), keySource: key ? 'gespeichert' : process.env.ANTHROPIC_API_KEY ? 'Umgebung' : null, model: c.model, models: MODELS, categories: CATEGORIES, drafts: rows.map(view), private: filed.map(r => ({ id: r.id, fileName: r.file_name, origin: r.origin ? JSON.parse(r.origin) : null, reason: r.error, draft: r.draft ? JSON.parse(r.draft) : null, version: r.version, updated: r.updated })) });
     }
+    // Nur die Einstellungen, ohne alle Entwürfe zu laden. Der Schlüssel selbst geht nie hinaus.
+    if (p === '/api/local/receipt-ai/settings' && m === 'GET') {
+      const key = await vault.get('anthropic');
+      return json({ configured: !!(key || process.env.ANTHROPIC_API_KEY), keySource: key ? 'gespeichert' : process.env.ANTHROPIC_API_KEY ? 'Umgebung' : null, model: config().model, models: MODELS });
+    }
     if (m !== 'POST') fail('Methode nicht erlaubt.', 405);
     if (request.headers.get('Origin') !== u.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);
     if (p === '/api/local/receipt-ai/settings') {
