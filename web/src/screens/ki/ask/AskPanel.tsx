@@ -113,7 +113,7 @@ export default function AskPanel({ area }: { area: string }) {
           <textarea ref={input} rows={1} maxLength={1000} placeholder="Deine Frage …" aria-label="Deine Frage" enterKeyHint="send" value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={onKey} />
           <button type="button" className="ko-send" aria-label="Senden" disabled={busy || !draft.trim()} onClick={send}><Path d="M12 19V5M5 12l7-7 7 7" /></button>
         </div>
-        <p className="ko-composer__note">Claude bekommt dafür deine Buchungen, Rechnungen und Bankumsätze. Antworten können falsch sein, Steuerangaben sind Schätzungen.</p>
+        <p className="ko-composer__note">Claude bekommt dafür einen Überblick und nur die Buchungen, Rechnungen und Umsätze, die zur Frage gehören. Antworten können falsch sein, Steuerangaben sind Schätzungen.</p>
       </div>
     </dialog>
   );

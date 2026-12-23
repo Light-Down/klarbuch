@@ -238,9 +238,9 @@ try {
   assert.equal((await call('/api/local/receipt-ai')).drafts.find(x => x.id === bal).waiting, false, 'von Hand buchbar');
 
   // ---- Fragen an Klarbuch: voller Betrag, Anteil und Stand der Abbuchung stehen in den Daten ----
-  const context = await services.ask.context();
-  assert.match(context, /Anthropic Claude Abo \(PayPal-Lastschrift\) \| 70\.05 \| 80 % von 87\.56 \| Beleg da/);
-  assert.match(context, /BANKUMSÄTZE[\s\S]*\| -87\.56 \| Claude \(Anthropic\) über PayPal \| gebucht \| .*Anthropic Claude Abo \(PayPal-Lastschrift\) 70\.05/);
-  assert.match(context, /\| -14\.27 \| Hostinger \| schon gebucht \|/);
+  const lines = async (name, text) => (await services.ask.call(name, { text })).zeilen.join('\n');
+  assert.match(await lines('buchungen', 'Claude Abo PayPal'), /Anthropic Claude Abo \(PayPal-Lastschrift\) \| 70,05 € \| 80 % von 87,56 €(\n|$)/);
+  assert.match(await lines('bankumsaetze', 'Anthropic'), /Claude \(Anthropic\) über PayPal \|.* -87,56 € \|.*\| gebucht \| Buchung .*Anthropic Claude Abo \(PayPal-Lastschrift\) 70,05 €/);
+  assert.match(await lines('bankumsaetze', 'Hostinger'), /-14,27 € \|.*\| aussortiert \(schon gebucht\) \|/);
   console.log('Abgleich Beleg, Abbuchung, Buchung: alle Prüfungen bestanden');
 } finally { try { await services.stop?.(); } catch {} fs.rmSync(temp, { recursive: true, force: true }); }

@@ -15,6 +15,7 @@ import { liveSource } from './local-live-copy.mjs';
 import { createHash } from 'node:crypto';
 import { owner, ownerText } from './local-owner.mjs';
 import { createNeu, isNeu } from './local-neu.mjs';
+import { isAsk } from './local-ask.mjs';
 import { fromNewView, isPureRead, readBeside } from './local-lesen.mjs';
 import { packJson } from './local-packen.mjs';
 const themeVersion=()=>{try{return createHash('sha256').update(fs.readFileSync(new URL('./atelier-theme.js',import.meta.url))).digest('hex').slice(0,12);}catch{return '0';}};
@@ -77,7 +78,7 @@ const server=http.createServer(async(incoming,outgoing)=>{
       // „Jetzt aktualisieren“: ruft die Oberfläche beim Öffnen auf. Mails und Bank starten im Hintergrund, die übrigen
       // Abgleiche (Verträge, Stripe, Ablage) laufen danach einmal, höchstens alle 5 Minuten.
       if(url.pathname==='/api/local/refresh'&&method==='POST'){const out=services.refresh();if(Date.now()-lastRefresh>=5*60*1000){lastRefresh=Date.now();out.abgleich='gestartet';setTimeout(()=>enqueue(async()=>{try{await services.start();if(services.needsBackup())scheduleBackup();}catch(e){console.error('Klarbuch Hintergrundaufgabe fehlgeschlagen:',e?.stack||e)}}),0).unref();}else out.abgleich='frisch';return new Response(JSON.stringify(out),{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});}
-      const local=await services.route(request);if(local){if(method==='POST'&&local.ok&&url.pathname!=='/api/local/income-tax/calculate')scheduleBackup();return local;}
+      const local=await services.route(request);if(local){if(method==='POST'&&local.ok&&url.pathname!=='/api/local/income-tax/calculate'&&!isAsk(method,url.pathname))scheduleBackup();return local;}
       // Die alte Ansicht wohnt unter /alt, die Hauptadresse öffnet die neue.
       const oldPage=url.pathname==='/alt';
       let result=await worker.fetch(oldPage?new Request(new URL('/',url),{headers}):await services.prepareRequest(request),{DB:store.DB,BUCKET:store.BUCKET});
@@ -85,7 +86,8 @@ const server=http.createServer(async(incoming,outgoing)=>{
       if(!['GET','HEAD'].includes(method)&&result.ok){scheduleBackup();try{await services.reconcile();await services.afterMutation();}catch(e){console.error('Archivierung:',e.message);}}
       return result;
     };
-    let response=neuView?neu(url.pathname,{rewrite:viaRemote?remote.rewrite:undefined,banner:ersatzBanner(),headers:incoming.headers}):staticAsset?await handle():isPureRead(method,url.pathname,incoming.headers)?await readBeside({store,handle,enqueue}):await enqueue(handle);
+    // „Frag Klarbuch“ liest nur und wartet lange auf Claude: neben der Schlange, sonst stünde solange das Speichern still.
+    let response=neuView?neu(url.pathname,{rewrite:viaRemote?remote.rewrite:undefined,banner:ersatzBanner(),headers:incoming.headers}):staticAsset||isAsk(method,url.pathname)?await handle():isPureRead(method,url.pathname,incoming.headers)?await readBeside({store,handle,enqueue}):await enqueue(handle);
     if(!neuView&&owner.texts.length&&response.body&&/text\/html|javascript/.test(response.headers.get('content-type')||'')){const headers=new Headers(response.headers);headers.delete('content-length');response=new Response(ownerText(await response.text()),{status:response.status,headers});}
     // Feste Dateien: Browser darf sie behalten und fragt nur kurz nach, ob sie sich geändert haben (ETag → 304, ohne Inhalt).
     if(staticAsset&&response.ok&&response.body){const bytes=Buffer.from(await response.arrayBuffer()),tag='"'+createHash('sha1').update(bytes).digest('base64url')+'"',headers=new Headers(response.headers);headers.set('ETag',tag);headers.set('Cache-Control','no-cache');headers.delete('content-length');response=incoming.headers['if-none-match']===tag?new Response(null,{status:304,headers}):new Response(bytes,{status:200,headers});}

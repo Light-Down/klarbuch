@@ -70,14 +70,14 @@ try { await neuTest('Tempo: Ausliefern, Abrufe, Warteschlange, Verbindungsabbruc
   assert.equal(entries.headers['content-encoding'], undefined, 'die alte Ansicht bekommt dieselbe Antwort wie bisher'); assert.equal(entries.headers['cache-control'], small.headers['cache-control']);
   assert.equal(small.headers['content-encoding'], 'br'); assert.ok(small.body.length < entries.body.length / 4); assert.ok(zlib.brotliDecompressSync(small.body).equals(entries.body));
 
-  // Lesen neben der Warteschlange: Während eine Frage an Claude läuft, antworten die Lesewege sofort, mit demselben Inhalt.
+  // Lesen neben der Warteschlange: Während dort eine lange Aufgabe läuft (hier ein Kategorie-Vorschlag von Claude), antworten die Lesewege sofort, mit demselben Inhalt.
   const year = new Date().getFullYear(), month = new Date().toISOString().slice(0, 7), invoice = (await api('/api/invoices'))[0], audit = (await api('/api/audit?limit=1'))[0], tx = (await api('/api/local/bank')).transactions[0];
   const reads = ['entries', 'invoices', 'sender', 'assets', 'documents', 'audit?limit=5', 'audit/' + audit.id, 'tax?year=' + year, 'month-report?month=' + month, 'month-note?month=' + month, 'annual-preparation?year=' + year,
     'local/status', 'local/live-copy', 'local/crm', 'local/bank', 'local/bank/notes', 'local/bank/erledigt?limit=5', 'local/bank/umsatz/' + tx.id, 'local/income-tax?year=' + year, 'local/income-tax/reserve', 'local/stripe/links/status', 'local/finance', 'local/receipt-ai', 'local/receipt-ai/settings', 'local/invoices/' + invoice.id + '/delivery/history'];
   const same = body => body.toString().replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'Zeit'); // Berichte tragen den Zeitpunkt der Abfrage
   await api('/api/local/finance'); // merkt sich beim ersten Mal die erkannten Abos
   const { db } = openDatabase(server.dataDir), stand = () => db.prepare('PRAGMA data_version').get().data_version, before = Object.fromEntries(await Promise.all(reads.map(async item => [item, same((await raw(origin, '/api/' + item)).body)])));
-  asked = 0; const written = stand(), question = api('/api/local/ask', { question: 'Wie viele Rechnungen sind offen?', history: [] }); for (let i = 0; !asked && i < 250; i++) await new Promise(resolve => setTimeout(resolve, 20)); assert.ok(asked, 'die Frage an Claude läuft');
+  asked = 0; const written = stand(), question = api('/api/local/assist/category', { type: 'expense', description: 'Völlig Unbekanntes', amount: 5, categories: ['Material', 'Miete'] }); for (let i = 0; !asked && i < 250; i++) await new Promise(resolve => setTimeout(resolve, 20)); assert.ok(asked, 'die lange Aufgabe läuft');
   let oldDone = false; const old = raw(origin, '/api/entries').then(result => { oldDone = true; return result; });
   try { for (const item of reads) {
     const result = await Promise.race([raw(origin, '/api/' + item, neu), new Promise((_, reject) => setTimeout(reject, 3000, Error(item + ' wartet in der Schlange')))]);
@@ -87,6 +87,10 @@ try { await neuTest('Tempo: Ausliefern, Abrufe, Warteschlange, Verbindungsabbruc
   assert.equal(stand(), written, 'Lesen ändert nichts an der Datenbank'); assert.equal(oldDone, false, 'die alte Ansicht wartet wie bisher'); }
   finally { answer(); } // sonst käme der Server nach einem Fehler nie zur Ruhe
   await question; assert.equal((await old).status, 200); db.close();
+  // „Frag Klarbuch“ hält nichts auf: Während Claude antwortet, lässt sich speichern, auch aus der alten Ansicht.
+  asked = 0; free = false; const thinking = api('/api/local/ask', { question: 'Wie viele Rechnungen sind offen?', history: [] }); for (let i = 0; !asked && i < 250; i++) await new Promise(resolve => setTimeout(resolve, 20)); assert.ok(asked, 'die Frage an Claude läuft');
+  try { await Promise.race([api('/api/month-note?month=' + month, { note: 'Während der Frage gespeichert', agreedAmount: 0, transferredAmount: 0 }), new Promise((_, reject) => setTimeout(reject, 3000, Error('Speichern wartet auf Claude')))]); } finally { answer(); }
+  assert.equal((await thinking).answer, 'Fertig.'); assert.equal((await api('/api/month-note?month=' + month)).note, 'Während der Frage gespeichert');
   // Eigene Änderungen sind sofort zu sehen.
   const form = new FormData(); for (const [key, value] of Object.entries({ date: month + '-01', description: 'Eben gebucht', type: 'expense', amount: '12.5', category: 'Material', classification: 'operating', turnover: '0' })) form.set(key, value);
   await api('/api/entries', form); assert.ok(JSON.parse((await raw(origin, '/api/entries', neu)).body).some(entry => entry.description === 'Eben gebucht'));
@@ -102,7 +106,7 @@ try { await neuTest('Tempo: Ausliefern, Abrufe, Warteschlange, Verbindungsabbruc
   // Bildschirmwechsel: sofort sichtbar, auch wenn der Server trödelt; Bekanntes steht beim Zurückkehren gleich da
   await small390.route('**/api/local/bank', async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue().catch(() => {}); });
   const tap = name => small390.evaluate(async label => { const link = [...document.querySelectorAll('.bottom-bar a')].find(item => item.textContent.includes(label)), begin = performance.now(); link.click(); while (link.getAttribute('aria-current') !== 'page' && performance.now() - begin < 5000) await new Promise(requestAnimationFrame); return performance.now() - begin; }, name);
-  assert.ok(await tap('Belege') < 100, 'Antippen zeigt in unter 100 ms etwas'); await small390.locator('main .skeleton').first().waitFor(); await small390.locator('main .skeleton').waitFor({ state: 'detached' });
+  assert.ok(await tap('Belege') < 100, 'Antippen zeigt in unter 100 ms etwas'); await small390.locator('main .skeleton').first().waitFor(); await small390.waitForFunction(() => !document.querySelector('main .skeleton'));
   await tap('Rechnungen'); await small390.locator('.inv-list').waitFor(); await small390.waitForTimeout(100); await tap('Belege');
   await small390.locator('main h1', { hasText: 'Belege' }).waitFor({ timeout: 1000 }); assert.equal(await small390.locator('main .skeleton').count(), 0, 'Bekanntes steht sofort da');
   await small390.unroute('**/api/local/bank');

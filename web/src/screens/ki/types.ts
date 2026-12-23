@@ -74,5 +74,5 @@ export interface Stage {
   model: string;
   threshold: number;
   hasKey: boolean;
-  stats: { calls: number; sure: number; compared: number; agreed: number; errors: number; usd: number; rules: number; rulesAgreed: number; since: string | null };
+  stats: { calls: number; sure: number; compared: number; agreed: number; errors: number; usd: number; sureCompared: number; sureAgreed: number; sureMissed: number; rules: number; rulesAgreed: number; since: string | null };
 }

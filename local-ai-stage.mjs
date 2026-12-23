@@ -20,7 +20,7 @@ import { ART_CRITERIA, learnedMailRows, examplesFrom } from './local-mail-rules.
 const KEY = 'ai/vorstufe', MODES = ['aus', 'vergleich', 'an'];
 export const OPENROUTER_DECISIONS = 'https://openrouter.ai/api/alpha/decisions', JEV_MODEL = 'typesafe/jev-1.14';
 export const CRITERIA = { true: 'Die Mail ist selbst ein Beleg mit Betrag (Rechnung, Quittung, Zahlungs-/Kaufbestätigung, Abo-Abrechnung).', false: 'Kein Beleg: Newsletter, Werbung, Versandinfo ohne Betrag, Termin, Sicherheitsmail, persönliche Nachricht.' };
-const EMPTY_STATS = () => ({ calls: 0, sure: 0, compared: 0, agreed: 0, errors: 0, usd: 0, rules: 0, rulesAgreed: 0, since: null });
+const EMPTY_STATS = () => ({ calls: 0, sure: 0, compared: 0, agreed: 0, errors: 0, usd: 0, sureCompared: 0, sureAgreed: 0, sureMissed: 0, rules: 0, rulesAgreed: 0, since: null });
 const TASK = 'Ist diese E-Mail selbst ein Beleg (Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung)? Kein Beleg: Newsletter, Werbung, Versandinfo ohne Betrag, Terminbestätigung, Sicherheitsmail, persönliche Nachricht.';
 
 // Marks Regeln, gekürzt auf das, was für „Beleg?“ und „geschäftlich oder privat?“ zählt (ohne Kategorien und Buchungsdetails).
@@ -61,13 +61,19 @@ export function createStage({ store, vault = secretVault(store.dataRoot, 'vorstu
       const r = await fetchImpl(c.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'X-Title': 'Klarbuch' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw Error('HTTP ' + r.status);
       const { p, art: kind, artConfidence, usd } = readAnswers(await r.json());
-      const conf = Math.max(p, 1 - p), sure = c.mode === 'an' && conf * 100 >= c.threshold;
+      const conf = Math.max(p, 1 - p), certain = conf * 100 >= c.threshold, sure = c.mode === 'an' && certain;
       bump({ calls: 1, sure: sure ? 1 : 0, usd });
-      return { sure, is_receipt: p >= 0.5, reason: c.name + ': ' + Math.round(p * 100) + ' % Beleg', confidence: conf, via: c.name, ...(kind ? { art: kind, artConfidence } : {}) };
+      return { sure, certain, is_receipt: p >= 0.5, reason: c.name + ': ' + Math.round(p * 100) + ' % Beleg', confidence: conf, via: c.name, ...(kind ? { art: kind, artConfidence } : {}) };
     } catch (e) { bump({ errors: 1 }); console.error('Vorstufe:', e?.message || e); return null; }
   }
   // Nach der Haiku-Antwort: lagen beide gleich? (Grundlage für den 14-Tage-Vergleich)
-  function learn(pre, finalIsReceipt) { if (pre && !pre.sure && typeof finalIsReceipt === 'boolean') bump({ compared: 1, agreed: pre.is_receipt === finalIsReceipt ? 1 : 0 }); }
+  // Für das Einschalten zählen nur die Fälle über der Schwelle: Dort würde Jev allein entscheiden. sureMissed sind Belege,
+  // die Jev dabei aussortiert hätte.
+  function learn(pre, finalIsReceipt) {
+    if (!pre || pre.sure || typeof finalIsReceipt !== 'boolean') return;
+    const same = pre.is_receipt === finalIsReceipt ? 1 : 0;
+    bump({ compared: 1, agreed: same, ...(pre.certain && { sureCompared: 1, sureAgreed: same, sureMissed: finalIsReceipt && !pre.is_receipt ? 1 : 0 }) });
+  }
   // Bekannter Absender im Vergleich: die Regel sagt „Beleg“; lag Haiku gleich?
   function learnRule(finalIsReceipt) { if (typeof finalIsReceipt === 'boolean') bump({ rules: 1, rulesAgreed: finalIsReceipt ? 1 : 0 }); }
 
@@ -81,7 +87,9 @@ export function createStage({ store, vault = secretVault(store.dataRoot, 'vorstu
     if (b.mode !== undefined) { if (!MODES.includes(b.mode)) fail('Unbekannter Modus.'); patch.mode = b.mode; }
     if (b.url !== undefined) { const url = String(b.url).trim(); if (url && !/^https:\/\/[^\s]+$/.test(url)) fail('Bitte eine https-Adresse eintragen.'); patch.url = url; }
     if (b.model !== undefined) patch.model = String(b.model).trim().slice(0, 80) || JEV_MODEL;
-    if (b.threshold !== undefined) { const t = Math.round(Number(b.threshold)); if (!(t >= 50 && t <= 99)) fail('Die Schwelle muss zwischen 50 und 99 % liegen.'); patch.threshold = t; }
+    if (b.threshold !== undefined) { const t = Math.round(Number(b.threshold)); if (!(t >= 50 && t <= 99)) fail('Die Schwelle muss zwischen 50 und 99 % liegen.'); patch.threshold = t;
+      // Neue Schwelle: Der Vergleich „über der Schwelle“ beginnt von vorn, sonst mischt er zwei Maßstäbe.
+      const c = config(); if (t !== c.threshold) patch.stats = { ...c.stats, sureCompared: 0, sureAgreed: 0, sureMissed: 0 }; }
     if (b.name !== undefined) patch.name = String(b.name).trim().slice(0, 30) || 'Jev';
     if (b.resetStats) patch.stats = EMPTY_STATS();
     if (b.apiKey !== undefined) { const k = String(b.apiKey).trim(); await vault.set('api-key', k); }

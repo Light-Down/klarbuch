@@ -63,6 +63,15 @@ assert.equal(handled.length, 1); assert.deepEqual(handled[0].meta, { n: 1 });
 assert.equal(metered[0][0], 'finanzen-abo'); assert.equal(metered[0][3].batch, true);
 assert.deepEqual(batch.status(), { done: 1 });
 
+// Abgeschnittene Antwort: noch einmal im nächsten Sammelauftrag, mit mehr Platz
+{
+  const sent = []; let reply = { stop_reason: 'max_tokens', content: [] }, clock = Date.now();
+  const again = createAiBatch({ store, apiKey: async () => 'k', now: () => clock, clientFactory: () => ({ create: async requests => { sent.push(requests); return { id: 'cut' + sent.length }; }, retrieve: async () => ({ processing_status: 'ended' }), results: async () => sent.at(-1).map(r => ({ custom_id: r.custom_id, result: { type: 'succeeded', message: { model: 'claude-haiku-5-5', usage: {}, ...reply } } })) }) });
+  const got = []; again.on('knapp', data => { got.push(data); }); again.enqueue('knapp', 'a', { feature: 'finanzen-abo', params: { max_tokens: 2500 } }); clock += 11 * 60 * 1000;
+  await again.tick(); await again.tick(); reply = { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":1}' }] }; await again.tick();
+  assert.deepEqual(sent.map(list => list[0].params.max_tokens), [2500, 10000]); assert.deepEqual(got, [{ ok: 1 }]);
+}
+
 // ---- Finanzen: Abo-Hinweise aus Mails gehen als Sammelauftrag, das Ergebnis wird später angewendet ----
 const fstore = createStore(root, path.join(temp, 'data2'));
 const fin = createFinance({ store: fstore, apiKey: async () => 'k', today: () => '2026-12-11', clientFactory: () => async () => { throw Error('kein Direktaufruf erwartet'); }, batch: (() => {
@@ -110,6 +119,9 @@ sqlite.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('
 v = await assist2.mailPrefilter(known);
 assert.equal(v.receipt, true); assert.notEqual(v.via, 'Regel'); assert.equal(haiku, 1, 'vergleich: Haiku entscheidet');
 assert.equal(stage.config().stats.rules, 1); assert.equal(stage.config().stats.rulesAgreed, 1);
+// Vergleich: Fälle über der Schwelle zählen eigens, denn nur dort würde Jev allein entscheiden
+answer = jev(0.04); await assist2.mailPrefilter(htmlMail); answer = jev(0.6); await assist2.mailPrefilter(htmlMail);
+{ const s = stage.config().stats; assert.equal(s.sureCompared, 2, 'der bekannte Absender (90 %) und die Werbung (4 %)'); assert.equal(s.sureAgreed, 1); assert.equal(s.sureMissed, 1); }
 // Fehler der Vorstufe dürfen den Abruf nie aufhalten
 const broken = createStage({ store, vault: { get: async () => 'k' }, fetchImpl: async () => { throw Error('weg'); } });
 assert.equal(await broken.ask({}), null);

@@ -293,9 +293,10 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
   const matcher=createMatcher({store,receiptAi,reconcile,...(matchOptions||{})});
   receiptAi.setHooks({unmatched:()=>matcher.run(),changed:()=>matcher.schedule()});
   const bank=createBank({store,worker,origin,environment,reconcile,backup,source:bankSource,learnedRule:t=>assist.learnedRule(t),beforeSuggest:()=>matcher.run(),changed:()=>matcher.schedule(),meter,...(bankOptions||{})});
-  const ask=createAsk({store,worker,origin,receiptAi,meter,...(askOptions||{})});
   // Finanzen (dritter Arbeitsbereich): liest die Kontoumsätze nur. Jede abgerufene Mail wird nebenbei auf Abo-Hinweise geprüft.
   const finance=createFinance({store,apiKey:()=>receiptAi.apiKey(),invoices:()=>bank.openInvoices(),meter,batch:aiBatch,...(financeOptions||{})});
+  // Fragen an Klarbuch: dieselben Umsätze und dieselbe Steuerrechnung, die auch die Bildschirme zeigen.
+  const ask=createAsk({store,worker,origin,receiptAi,meter,transactions:()=>finance.transactions(),incomeTax:request=>incomeTax.route(request),...(askOptions||{})});
   const liveCopy=createLiveCopy({store,environment,source:liveSource,archiveRoot,driveRoot,backup,reconcile,workDir:tempRoot,...(liveCopyOptions||{})});
   const mailReceipts=createMailReceipts({store,receiptAi,renderPdf,workDir:tempRoot,environment,prefilter:mail=>assist.mailPrefilter(mail),observe:mail=>finance.mailSignal(mail),...(mailOptions||{})});
   const incomeOverview=createIncomeOverview({root,environment,store,archiveRoot,tempRoot,exportReport});

@@ -402,7 +402,7 @@ export function createFinance({ store, apiKey = async () => null, clientFactory 
   // ---- Kurze Zeilen für Umsätze: „wofür“ aus der Bestell- oder Rechnungsmail, sonst fasst Haiku den Buchungstext zusammen ----
   async function purchase({ id, from, subject, body, date }) {
     if (usage.day === today() && usage.calls >= FINANCE_AI_DAILY - 15) return null; // Rest des Tageskontingents bleibt für Umsätze und Abo-Hinweise
-    const req = { feature: 'finanzen-kauf', system: 'Du liest eine E-Mail an Mark und sagst, ob sie einen bezahlten Kauf, eine Bestellung oder eine Rechnung bestätigt, und was gekauft wurde. Werbung, Versandinfos ohne Betrag und Newsletter sind kein Kauf.' + GUARD, payload: { von: from, betreff: subject, datum: clip(date, 40), text: body.slice(0, 2000) }, schema: PURCHASE_SCHEMA, maxTokens: 300 };
+    const req = { feature: 'finanzen-kauf', system: 'Du liest eine E-Mail an Mark und sagst, ob sie einen bezahlten Kauf, eine Bestellung oder eine Rechnung bestätigt, und was gekauft wurde. Werbung, Versandinfos ohne Betrag und Newsletter sind kein Kauf.' + GUARD, payload: { von: from, betreff: subject, datum: clip(date, 40), text: body.slice(0, 2000) }, schema: PURCHASE_SCHEMA };
     // Nicht eilig: als Sammelauftrag (halber Preis), das Ergebnis kommt meist innerhalb einer Stunde.
     if (batch) { batch.enqueue('finanzen-kauf', id, { feature: req.feature, params: jsonParams({ ...req, ttl: '1h' }), meta: { id, subject } }); return null; }
     return applyPurchase(await ai(req), { id, subject });
@@ -435,7 +435,7 @@ export function createFinance({ store, apiKey = async () => null, clientFactory 
       const txs = load(); let have = labels(); const mailed = matchPurchases(txs, have); if (mailed) have = labels();
       const open = pendingLabels(txs, have).reverse(); if (!open.length) return { labelled: mailed, open: 0 };
       const batch = open.slice(0, 30), byId = new Map(batch.map(t => [t.id, t]));
-      const out = await ai({ feature: 'finanzen-text', system: 'Du bekommst Umsätze aus Marks Girokonto mit rohem Buchungstext. Schreibe je Umsatz in höchstens 6 Wörtern auf Deutsch, wofür die Zahlung war (z. B. „Monatsbeitrag Dezember“, „Bestellung Onlineshop“, „Tanken“). Keine Nummern, keine IBAN, kein Datum, den Händlernamen nicht wiederholen. Erfinde nichts: Wenn der Text nur Nummern oder Bankkürzel enthält, gib ein leeres label zurück. Gib jede id unverändert zurück.' + GUARD, payload: { umsaetze: batch.map(t => ({ id: t.id, haendler: t.name, zahlweg: t.via || 'Konto/Karte', betrag_euro: t.amount / 100, text: clip(t.text, 300) })) }, schema: LABEL_SCHEMA, maxTokens: 2500 });
+      const out = await ai({ feature: 'finanzen-text', system: 'Du bekommst Umsätze aus Marks Girokonto mit rohem Buchungstext. Schreibe je Umsatz in höchstens 6 Wörtern auf Deutsch, wofür die Zahlung war (z. B. „Monatsbeitrag Dezember“, „Bestellung Onlineshop“, „Tanken“). Keine Nummern, keine IBAN, kein Datum, den Händlernamen nicht wiederholen. Erfinde nichts: Wenn der Text nur Nummern oder Bankkürzel enthält, gib ein leeres label zurück. Gib jede id unverändert zurück.' + GUARD, payload: { umsaetze: batch.map(t => ({ id: t.id, haendler: t.name, zahlweg: t.via || 'Konto/Karte', betrag_euro: t.amount / 100, text: clip(t.text, 300) })) }, schema: LABEL_SCHEMA, maxTokens: 5000 });
       if (!out) return { labelled: mailed, open: open.length, unavailable: true };
       let n = 0; const answered = new Set();
       for (const l of out.labels || []) { const t = byId.get(l.id); if (!t || answered.has(l.id)) continue; answered.add(l.id); let label = cleanLabel(l.label); if (squash(label) === squash(t.name)) label = ''; putLabel(t.id, label, 'ki'); if (label) n++; }
@@ -455,7 +455,7 @@ export function createFinance({ store, apiKey = async () => null, clientFactory 
     body = body.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2500);
     if (!bought && ORDER_WORDS.test(subject + ' ' + body.slice(0, 600))) { try { await purchase({ id, from, subject, body, date: mail.date }); } catch {} }
     if (seen || !MAIL_WORDS.test(subject + ' ' + body.slice(0, 1200))) return null;
-    const req = { feature: 'finanzen-abo', system: 'Du liest eine E-Mail an Mark und sagst, ob sie ein Abo, einen Vertrag oder eine Mitgliedschaft betrifft: neu abgeschlossen, gekündigt, verlängert oder Preisänderung. Einzelkäufe, Versandinfos und Werbung sind „nichts“. Sei streng: nur „neu“ oder „gekuendigt“, wenn die Mail das eindeutig bestätigt.' + GUARD, payload: { von: from, betreff: subject, datum: clip(mail.date, 60), text: body }, schema: SIGNAL_SCHEMA, maxTokens: 400 };
+    const req = { feature: 'finanzen-abo', system: 'Du liest eine E-Mail an Mark und sagst, ob sie ein Abo, einen Vertrag oder eine Mitgliedschaft betrifft: neu abgeschlossen, gekündigt, verlängert oder Preisänderung. Einzelkäufe, Versandinfos und Werbung sind „nichts“. Sei streng: nur „neu“ oder „gekuendigt“, wenn die Mail das eindeutig bestätigt.' + GUARD, payload: { von: from, betreff: subject, datum: clip(mail.date, 60), text: body }, schema: SIGNAL_SCHEMA };
     if (batch) { batch.enqueue('finanzen-abo', id, { feature: req.feature, params: jsonParams({ ...req, ttl: '1h' }), meta: { id, from, subject } }); return { queued: true }; }
     return applySignal(await ai(req), { id, from, subject });
   }
@@ -486,7 +486,7 @@ export function createFinance({ store, apiKey = async () => null, clientFactory 
     for (const t of txs) if (t.kind === 'aus' && t.category === 'sonstiges' && !overrides().has(t.key) && !unknown.has(t.key)) unknown.set(t.key, { key: t.key, haendler: t.name, beispiel: clip(t.text, 120), betrag_euro: -t.amount / 100, zahlweg: t.via || 'Konto/Karte' });
     if (!unknown.size) return { sorted: 0, unknown: 0 };
     const batch = [...unknown.values()].slice(0, 40);
-    const out = await ai({ feature: 'finanzen-haendler', system: 'Du ordnest Händler aus Marks privatem Girokonto (Frankfurt am Main) je einer Kategorie zu. Kategorien: ' + Object.entries(CATEGORIES).filter(([k]) => !INCOME_CATS.includes(k)).map(([k, v]) => k + ' = ' + v).join('; ') + '. Wenn du den Händler nicht kennst und der Text nichts hergibt, nimm „sonstiges“. Gib jeden key unverändert zurück.' + GUARD, payload: { haendler: batch }, schema: SORT_SCHEMA, maxTokens: 3000 });
+    const out = await ai({ feature: 'finanzen-haendler', system: 'Du ordnest Händler aus Marks privatem Girokonto (Frankfurt am Main) je einer Kategorie zu. Kategorien: ' + Object.entries(CATEGORIES).filter(([k]) => !INCOME_CATS.includes(k)).map(([k, v]) => k + ' = ' + v).join('; ') + '. Wenn du den Händler nicht kennst und der Text nichts hergibt, nimm „sonstiges“. Gib jeden key unverändert zurück.' + GUARD, payload: { haendler: batch }, schema: SORT_SCHEMA, maxTokens: 5000 });
     if (!out) return { sorted: 0, unknown: unknown.size, unavailable: true };
     let sorted = 0;
     for (const m of out.merchants || []) {
@@ -616,5 +616,5 @@ export function createFinance({ store, apiKey = async () => null, clientFactory 
     fail('Unbekannte Funktion.', 404);
   }
   if (batch) { batch.on('finanzen-kauf', applyPurchase); batch.on('finanzen-abo', applySignal); }
-  return { route, view, sync, mailSignal, aiSort, aiLabels, usage };
+  return { route, view, sync, transactions: load, mailSignal, aiSort, aiLabels, usage };
 }
