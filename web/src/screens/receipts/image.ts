@@ -1,11 +1,14 @@
-// Fotos und Scans vor dem Hochladen verkleinern. Handyfotos (auch HEIC) werden zu JPEG in gut lesbarer Größe.
+// Vorhandene Bilder vor dem Hochladen in gut lesbare JPEG umwandeln, wenn der Server sie sonst nicht nimmt.
+// Neue Fotos eines Belegs werden zugeschnitten und als PDF abgelegt: scan/photo.ts.
 const maxSide = 2400;
 
 /** PDF und XML bleiben, wie sie sind. */
 const keeps = (file: File) => /^(application|text)\//.test(file.type) || /\.(pdf|xml)$/i.test(file.name);
 
-export async function prepareScan(file: File): Promise<File> {
-  if (keeps(file)) return file;
+/** Zeitpunkt für Dateinamen, z. B. 2026-12-23_15-04-05. */
+export const stamp = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(/:/g, '-').replace(' ', '_');
+
+async function toJpeg(file: File): Promise<File> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image(); image.src = url; await image.decode();
@@ -13,16 +16,14 @@ export async function prepareScan(file: File): Promise<File> {
     canvas.width = Math.round(image.naturalWidth * scale); canvas.height = Math.round(image.naturalHeight * scale);
     const paint = canvas.getContext('2d')!; paint.fillStyle = '#fff'; paint.fillRect(0, 0, canvas.width, canvas.height); paint.drawImage(image, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', .88)); if (!blob) throw new Error();
-    const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(/:/g, '-').replace(' ', '_');
-    return new File([blob], 'Scan_' + stamp + '.jpg', { type: 'image/jpeg' });
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
   } catch { throw new Error('Dieses Bild kann der Browser nicht öffnen. Bitte noch einmal fotografieren.'); } finally { URL.revokeObjectURL(url); }
 }
 
 /** Vorhandene Dateien bleiben im Original. Umgewandelt wird nur, was der Server nicht nimmt: HEIC, WebP, über 10 MB. */
 export async function prepareFile(file: File): Promise<File> {
   if (keeps(file) || (/^image\/(jpeg|png)$/.test(file.type) && file.size <= 10_000_000)) return file;
-  const ready = await prepareScan(file);
-  return new File([ready], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: ready.type });
+  return toJpeg(file);
 }
 
 export const receiptTypes = 'image/*,application/pdf,.pdf,.xml';

@@ -68,6 +68,9 @@ Damit alles gleich aussieht und sich gleich bedient:
 - Kleinunternehmer-Grenzen und ihr Dialog: `src/screens/limits/`, überall dieselben Zahlen und Worte.
 - Dateien (Belege, Rechnungen, Verträge) als `<a target="_blank">` verlinken oder mit `openFile` aus `lib/files.ts` öffnen. Am
   Handy erscheinen sie über der Seite mit „Zurück“ (`shell/FileViewer.tsx`): Als App vom Startbildschirm gäbe es sonst keinen Weg zurück.
+- Fotos von Belegen gehen durch `screens/receipts/scan/Cropper.tsx`: Ecken im Browser erkennen (`detect.ts`, kleines Netz aus `scanic`,
+  braucht `'wasm-unsafe-eval'` in den Sicherheitsregeln für `/neu`), gerade ziehen, als PDF mit einem JPEG ablegen. Der Server gibt der KI
+  das Bild daraus (`scannedImage` in `local-receipt-ai.mjs`). `scanic` und `scanic-ml` nur zusammen aktualisieren. Test: `tests/neu/zuschnitt.mjs`.
 - Untere Leiste, Breite und Dateien am Handy, neue und alte Ansicht: `tests/neu/handy-app.mjs`.
 - Ganzer Ablauf am Handy: `tests/neu/ablauf.mjs`. Zurück-Taste und kurze Wege: `tests/neu/zurueck.mjs`.
 

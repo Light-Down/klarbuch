@@ -87,6 +87,14 @@ export function detectType(name, bytes) {
   return null;
 }
 
+/** Eigene Scans sind PDF mit genau einem JPEG (web/src/screens/receipts/scan/pdf.ts). Die KI liest das Bild in voller Größe besser und billiger als eine PDF-Seite. */
+export function scannedImage(bytes) {
+  const file = Buffer.from(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.length), head = file.subarray(0, 600).toString('latin1');
+  const found = /^%PDF-1\.4\n%Klarbuch-Scan\n1 0 obj\n<<[^>]* \/Filter \/DCTDecode \/Length (\d+) >>\nstream\n/.exec(head); if (!found) return null;
+  const from = found[0].length, image = file.subarray(from, from + Number(found[1]));
+  return image.length === Number(found[1]) && image[0] === 255 && image[1] === 216 ? image : null;
+}
+
 // Prüft die Antwort der KI, bevor daraus ein Entwurf wird. Nichts davon wird ungeprüft gebucht.
 export function normalizeExtraction(x) {
   if (!x || typeof x !== 'object') fail('Die KI-Antwort war unvollständig.');
@@ -199,6 +207,8 @@ export function missingFor(d) {
 export function anthropicExtractor({ apiKey, model, baseURL, meter = () => {} }) {
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000, ...(baseURL ? { baseURL } : {}) });
   return async ({ bytes, contentType, fileName, today, scan = null }) => {
+    const photo = contentType === 'application/pdf' ? scannedImage(bytes) : null;
+    if (photo) { bytes = photo; contentType = 'image/jpeg'; }
     const data = Buffer.from(bytes).toString('base64');
     const source = contentType === 'application/pdf'
       ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } }
