@@ -78,8 +78,8 @@ try {
     // Handy: fehlenden Beleg nachreichen. Betrag und Angaben der Buchung bleiben.
     const small = await phone('receipts?tab=missing'), row = small.locator('main .row', { hasText: 'Studiomiete' }), alt = await find('Studiomiete Beispielstudio');
     await row.click(); await checkLayout(small); const [chooser] = await Promise.all([small.waitForEvent('filechooser'), small.getByText('Foto aufnehmen').click()]);
-    await chooser.setFiles({ name: 'miete.png', mimeType: 'image/png', buffer: await drawReceipt(page, 'Studio', '120,00', { type: 'png', width: 2600 }) }); await small.getByText('Beleg angehängt').waitFor(); await row.waitFor({ state: 'detached' });
-    const after = await find('Studiomiete Beispielstudio'); assert.match(after.file_name, /^Scan_.*\.jpg$/); for (const key of ['amount', 'date', 'category', 'classification', 'turnover', 'type']) assert.equal(after[key], alt[key], key);
+    await chooser.setFiles({ name: 'miete.png', mimeType: 'image/png', buffer: await drawReceipt(page, 'Studio', '120,00', { type: 'png', width: 2600 }) }); await small.getByRole('button', { name: 'Beleg anhängen' }).click(); await small.getByText('Beleg angehängt').waitFor(); await row.waitFor({ state: 'detached' });
+    const after = await find('Studiomiete Beispielstudio'); assert.match(after.file_name, /^Scan_.*\.pdf$/); for (const key of ['amount', 'date', 'category', 'classification', 'turnover', 'type']) assert.equal(after[key], alt[key], key);
 
     // Dokument mit Art hochladen.
     await small.getByRole('button', { name: 'Dokumente' }).click(); await small.getByRole('button', { name: 'Dokument hochladen' }).click(); await small.getByLabel('Art').selectOption('Kontoauszug'); await small.locator('dialog input[type=file]').setInputFiles({ name: 'auszug.pdf', mimeType: 'application/pdf', buffer: makePdf('Auszug') }); await checkLayout(small);
@@ -93,7 +93,7 @@ try {
     await (await camera('Beleg scannen')).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: await drawReceipt(page, 'Druckerei', '75,00', { type: 'png', width: 2600 }) });
     await small.getByLabel('Kommentar').fill('Abzüge für eine Kundin'); await checkLayout(small);
     ai.slow(400); ai.answers.push(read('Druckerei Beispiel', 75, { description: 'Fotoabzüge' })); await small.getByRole('button', { name: 'Eintragen lassen' }).click(); await small.getByText('Beleg wird gelesen').waitFor(); await small.getByText('Vorgemerkt').waitFor(); await checkLayout(small);
-    const scanned = (await state()).drafts.find(item => item.origin?.comment === 'Abzüge für eine Kundin'); assert.ok(scanned.waiting); assert.match(scanned.fileName, /^Scan_.*\.jpg$/);
+    const scanned = (await state()).drafts.find(item => item.origin?.comment === 'Abzüge für eine Kundin'); assert.ok(scanned.waiting); assert.match(scanned.fileName, /^Scan_.*\.pdf$/);
     await (await camera('Nächsten scannen')).setFiles({ name: 'zwei.jpg', mimeType: 'image/jpeg', buffer: await shot('Kiosk', '4,00') }); ai.answers.push(read('Kiosk Muster', 4, { confidence: 'niedrig', hints: 'Betrag schlecht lesbar.' }));
     await small.getByRole('button', { name: 'Eintragen lassen' }).click(); await small.getByText('Beleg wird gelesen').waitFor(); await small.locator('.dialog-foot').getByRole('button', { name: 'Schließen' }).click(); await small.getByText(/Bitte kurz ansehen: Kiosk Muster/).waitFor();
     // Hochladen scheitert: Bild und Kommentar bleiben, der zweite Versuch klappt und führt zum Beleg.

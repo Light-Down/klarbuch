@@ -34,6 +34,20 @@ export async function drawReceipt(browserPage, vendor, amount, { type = 'jpeg', 
   return Buffer.from(data, 'base64');
 }
 
+/** Foto eines Bons, der leicht schräg auf einem dunklen Tisch liegt. corners: seine Ecken im Foto. empty: nur der Tisch. */
+export async function photographReceipt(browserPage, { width = 3024, height = 4032, turn = 7, empty = false } = {}) {
+  const { data, corners } = await browserPage.evaluate(([w, h, degrees, bare]) => {
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; const g = canvas.getContext('2d'), rad = degrees * Math.PI / 180, pw = w * .5, ph = h * .7, u = pw / 30;
+    g.fillStyle = '#5b3a24'; g.fillRect(0, 0, w, h); g.strokeStyle = '#4c301d'; g.lineWidth = u / 3; for (let y = 0; y < h; y += u * 5) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w / 3, y + u, w / 2, y - u, w, y + u / 2); g.stroke(); }
+    if (bare) return { data: canvas.toDataURL('image/jpeg', .9).split(',')[1] };
+    g.translate(w / 2, h / 2); g.rotate(rad); g.shadowColor = '#000'; g.shadowBlur = u; g.fillStyle = '#f6f4ee'; g.fillRect(-pw / 2, -ph / 2, pw, ph); g.shadowBlur = 0; g.fillStyle = '#222'; g.textAlign = 'center'; g.font = 'bold ' + u * 2.4 + 'px monospace'; g.fillText('Papierladen', 0, -ph / 2 + u * 5);
+    g.font = u * 1.3 + 'px monospace'; for (let i = 0; i < 12; i++) g.fillText('Artikel ' + (i + 1) + ' ............ 1,00', 0, -ph / 2 + u * (10 + i * 2.6)); g.font = 'bold ' + u * 2 + 'px monospace'; g.fillText('SUMME 12,00 EUR', 0, -ph / 2 + u * 45);
+    const at = (x, y) => ({ x: w / 2 + x * Math.cos(rad) - y * Math.sin(rad), y: h / 2 + x * Math.sin(rad) + y * Math.cos(rad) });
+    return { data: canvas.toDataURL('image/jpeg', .9).split(',')[1], corners: [at(-pw / 2, -ph / 2), at(pw / 2, -ph / 2), at(pw / 2, ph / 2), at(-pw / 2, ph / 2)] };
+  }, [width, height, turn, empty]);
+  return { bytes: Buffer.from(data, 'base64'), corners };
+}
+
 /** Kleines gültiges PDF mit einer Zeile Text. */
 export function makePdf(text) {
   const stream = 'BT /F1 22 Tf 60 740 Td (' + text + ') Tj ET', parts = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];

@@ -7,3 +7,21 @@
 .scan-mark.look { background: var(--warning-soft); color: var(--warning); }
 .scan-mark svg { width: 28px; height: 28px; }
 .scan-file { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-raised); overflow-wrap: anywhere; }
+.scan-cut { display: grid; gap: var(--space-3); }
+.scan-cut .actions { justify-content: center; }
+/* Ecken zum Ziehen: Rand für halbe Griffe, damit sie auch ganz außen zu fassen sind. */
+.crop { padding: 22px; }
+/* Folgt dem Finger ohne Verzug, auch bei „Bewegung reduzieren“ (ko.css gibt dann allem eine kurze Übergangszeit). */
+.crop, .crop * { transition-property: none; }
+.crop-stage { position: relative; width: min(100%, calc(44dvh * var(--ratio))); margin: 0 auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.crop-stage > img, .crop-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crop-stage > img { pointer-events: none; }
+.crop-shade { fill: var(--surface-overlay); opacity: .62; }
+.crop-line { fill: none; stroke: var(--primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.crop-corner { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+.crop-corner::after { content: ''; position: absolute; inset: 11px; border: 3px solid var(--primary); border-radius: var(--radius-full); background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.crop-corner:active { cursor: grabbing; }
+.crop-corner:active::after { background: none; }
+.crop-lens { position: absolute; top: 4px; left: 4px; border: 3px solid var(--surface); border-radius: var(--radius-full); background-color: var(--surface); background-origin: border-box; background-repeat: no-repeat; box-shadow: var(--shadow-lg); pointer-events: none; }
+.crop-lens.right { left: auto; right: 4px; }
+.crop-lens::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 9px; height: 9px; margin: -4.5px; border: 2px solid var(--primary); border-radius: var(--radius-full); }

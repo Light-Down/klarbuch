@@ -1,22 +1,25 @@
-// Fenster „Beleg scannen“: Bild prüfen, Kommentar, eintragen lassen, Ergebnis. Den Rest macht die KI auf dem Server.
+// Fenster „Beleg scannen“: Foto zuschneiden, Kommentar, eintragen lassen, Ergebnis. Den Rest macht die KI auf dem Server.
 // Wird das Fenster geschlossen oder der nächste Beleg begonnen, läuft der Vorgang weiter und meldet sich als Hinweis.
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../api/client';
 import { navigate } from '../../../lib/router';
 import { Button, Callout, Dialog, FileButton, TextArea, toast } from '../../../ui';
-import { prepareScan } from '../image';
 import { DropZone, ScanIcon } from '../parts';
 import type { ScanAnswer } from '../types';
+import { Cropper } from './Cropper';
 import { describe, type Outcome } from './describe';
+import { warmUp } from './detect';
+import { cutOut, isPicture, type Cut } from './photo';
 import './scan.css';
 
 /** Am Rechner öffnet „Foto aufnehmen“ keine Kamera, dort gibt es nur die Dateiauswahl. */
 const camera = matchMedia('(pointer: coarse)').matches;
 const patience = 90_000, every = 1200;
-export interface ScanStart { file: File | null; comment: string; error?: string }
+/** cut: schon gewählter Zuschnitt, wenn das Hochladen eines Fotos gescheitert ist. */
+export interface ScanStart { file: File | null; comment: string; error?: string; cut?: Cut | null }
 interface Props { start: ScanStart; onCamera: (comment: string) => void; onStart: (next: ScanStart) => void; onClose: () => void }
-type Step = { name: 'choose' | 'prepare' | 'work' } | { name: 'check'; file: File } | { name: 'done'; id: string; outcome: Outcome };
+type Step = { name: 'choose' | 'check' | 'work' } | { name: 'done'; id: string; outcome: Outcome };
 
 async function follow(id: string): Promise<ScanAnswer | null> {
   let answer: ScanAnswer | null = null;
@@ -30,25 +33,22 @@ async function follow(id: string): Promise<ScanAnswer | null> {
 }
 
 export default function ScanDialog({ start, onCamera, onStart, onClose }: Props) {
-  const client = useQueryClient(), shown = useRef(false), [step, setStep] = useState<Step>({ name: start.file ? 'prepare' : 'choose' });
-  const [comment, setComment] = useState(start.comment), [error, setError] = useState(start.error ?? ''), [picture, setPicture] = useState('');
+  const client = useQueryClient(), shown = useRef(false), { file } = start, photo = !!file && isPicture(file), [step, setStep] = useState<Step>({ name: start.file ? 'check' : 'choose' });
+  const [comment, setComment] = useState(start.comment), [error, setError] = useState(start.error ?? ''), [cut, setCut] = useState<Cut | null>(start.cut ?? null);
   useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
-  useEffect(() => {
-    const file = start.file; if (!file) return;
-    let current = true;
-    prepareScan(file).then(ready => { if (current) setStep({ name: 'check', file: ready }); }, (reason: Error) => { if (current) { setError(reason.message); setStep({ name: 'choose' }); } });
-    return () => { current = false; };
-  }, [start.file]);
-  const checked = step.name === 'check' ? step.file : null, isPdf = checked?.type === 'application/pdf';
-  useEffect(() => { if (!checked || isPdf) return; const url = URL.createObjectURL(checked); setPicture(url); return () => { URL.revokeObjectURL(url); setPicture(''); }; }, [checked, isPdf]);
+  useEffect(warmUp, []);
+  const ready = step.name === 'check' && (!photo || !!cut), failed = useCallback((message: string) => { setError(message); setStep({ name: 'choose' }); }, []);
 
-  const send = async (file: File) => {
-    const text = comment.trim(), form = new FormData(); form.set('file', file); form.set('scan', '1'); form.set('comment', text);
+  const send = async () => {
+    const text = comment.trim(), form = new FormData();
     setError(''); setStep({ name: 'work' });
     let id: string;
-    try { ({ id } = await api<{ id: string }>('local/receipt-ai/upload', { body: form })); } catch (reason) {
+    try {
+      form.set('file', cut ? (await cutOut(cut)).file : file!); form.set('scan', '1'); form.set('comment', text);
+      ({ id } = await api<{ id: string }>('local/receipt-ai/upload', { body: form }));
+    } catch (reason) {
       const message = (reason as Error).message + ' Der Beleg ist noch da.';
-      if (shown.current) { setError(message); setStep({ name: 'check', file }); } else onStart({ file, comment: text, error: message });
+      if (shown.current) { setError(message); setStep({ name: 'check' }); } else onStart({ file, comment: text, error: message, cut });
       return;
     }
     void client.invalidateQueries({ queryKey: ['local/receipt-ai'] });
@@ -60,8 +60,8 @@ export default function ScanDialog({ start, onCamera, onStart, onClose }: Props)
   const next = <Button onClick={() => onCamera('')}>Nächsten scannen</Button>;
 
   return (
-    <Dialog title="Beleg scannen" onClose={onClose} dirty={step.name === 'check' && !!comment.trim()} {...(checked && { onSubmit: () => void send(checked) })} footer={
-      step.name === 'check' ? <><Button onClick={() => onCamera(comment)}>{camera ? 'Neu aufnehmen' : 'Andere Datei'}</Button><Button type="submit" kind="primary">Eintragen lassen</Button></>
+    <Dialog title="Beleg scannen" onClose={onClose} dirty={step.name === 'check' && !!comment.trim()} {...(step.name === 'check' && { onSubmit: () => { if (ready) void send(); } })} footer={
+      step.name === 'check' ? <><Button onClick={() => onCamera(comment)}>{camera ? 'Neu aufnehmen' : 'Andere Datei'}</Button><Button type="submit" kind="primary" disabled={!ready}>Eintragen lassen</Button></>
       : step.name === 'work' ? <><Button onClick={onClose}>Schließen</Button>{next}</>
       : step.name === 'done' ? <>{next}{step.outcome.look ? <Button kind="primary" onClick={() => { onClose(); void navigate('receipts/' + step.id); }}>Beleg ansehen</Button> : <Button kind="primary" onClick={onClose}>Fertig</Button>}</>
       : undefined}>
@@ -74,9 +74,8 @@ export default function ScanDialog({ start, onCamera, onStart, onClose }: Props)
           {!camera && <p className="ko-muted">Oder die Datei hierher ziehen</p>}
         </DropZone>
       </>}
-      {step.name === 'prepare' && <div className="scan-state" role="status"><span className="ko-spinner" aria-hidden="true" /><p>Bild wird vorbereitet …</p></div>}
-      {checked && <>
-        {isPdf ? <p className="scan-file">{checked.name}</p> : picture && <img className="scan-picture" src={picture} alt="Aufgenommener Beleg" />}
+      {step.name === 'check' && file && <>
+        {photo ? <Cropper file={file} cut={cut} onCut={setCut} onError={failed} /> : <p className="scan-file">{file.name}</p>}
         <TextArea label="Kommentar (freiwillig)" rows={2} maxLength={500} value={comment} onValue={setComment} placeholder="z. B. Kabel fürs Studio, bar bezahlt" />
       </>}
       {step.name === 'work' && <div className="scan-state" role="status"><span className="ko-spinner" aria-hidden="true" /><strong>Beleg wird gelesen und eingetragen …</strong><p className="ko-muted">Du musst nicht warten. Es läuft auch weiter, wenn du das Fenster schließt.</p></div>}
