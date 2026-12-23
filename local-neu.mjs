@@ -8,7 +8,7 @@ import { encodingFor, packSync, suffix } from './local-packen.mjs';
 
 const types = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json; charset=utf-8' }, packed = new Set(['js', 'css', 'svg', 'webmanifest']);
 const attribute = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const notBuilt = '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Klarbuch</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 20px"><h1>Die neue Ansicht ist noch nicht gebaut.</h1><p>Bitte im Klarbuch-Ordner <code>npm run build</code> ausführen und die Seite neu laden.</p><p><a href="/">Zurück zur alten Ansicht</a></p>';
+const notBuilt = '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Klarbuch</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 20px"><h1>Die neue Ansicht ist noch nicht gebaut.</h1><p>Bitte im Klarbuch-Ordner <code>npm run build</code> ausführen und die Seite neu laden.</p><p><a href="/alt">Zurück zur alten Ansicht</a></p>';
 
 export const isNeu = (method, pathname) => ['GET', 'HEAD'].includes(method) && /^\/neu(?:\/|$)/.test(pathname);
 

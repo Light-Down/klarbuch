@@ -17,7 +17,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 await neuTest('Buchungen: Filter, anlegen, korrigieren, stornieren, Zahlung korrigieren, Handy', async ({ server, api, open, phone }) => {
   const find = async text => (await api('/api/entries')).find(entry => entry.description === text);
   // Summen wie in der alten Ansicht
-  const old = await open(); await old.goto(server.origin + '/#seite=entries'); await old.locator('.en2-sum b').nth(1).waitFor();
+  const old = await open(); await old.goto(server.origin + '/alt#seite=entries'); await old.locator('.en2-sum b').nth(1).waitFor();
   const page = await open('entries'); await page.locator('.entry-row').first().waitFor(); await checkLayout(page);
   const before = (await old.locator('.en2-sum b').allTextContents()).map(cent), now = (await page.locator('.entry-total .num').allTextContents()).map(cent);
   assert.deepEqual(now, before); const all = await api('/api/entries'); assert.deepEqual(now.slice(0, 2), [sums(all).income, sums(all).expense]);

@@ -1,6 +1,6 @@
 # Neue Oberfläche von Klarbuch
 
-TypeScript, React, Vite und TanStack Query. Läuft unter `/neu` neben der alten Seite, auf demselben Server und mit
+TypeScript, React, Vite und TanStack Query. Läuft unter `/neu`, die Hauptadresse leitet dorthin; die alte Seite liegt unter `/alt`, auf demselben Server und mit
 denselben `/api`-Wegen. Alte Skripte und Stylesheets werden hier nicht geladen. Der Server braucht nur die gebauten
 Dateien aus `dist/web/`; die Werkzeuge stehen deshalb in einer eigenen `package.json`.
 
@@ -66,6 +66,9 @@ Damit alles gleich aussieht und sich gleich bedient:
   Verlauf ein, damit die Zurück-Taste zuerst das Blatt schließt.
 - Anderer Aufbau am Rechner: `useWide()` statt eigener Abfragen der Fensterbreite.
 - Kleinunternehmer-Grenzen und ihr Dialog: `src/screens/limits/`, überall dieselben Zahlen und Worte.
+- Dateien (Belege, Rechnungen, Verträge) als `<a target="_blank">` verlinken oder mit `openFile` aus `lib/files.ts` öffnen. Am
+  Handy erscheinen sie über der Seite mit „Zurück“ (`shell/FileViewer.tsx`): Als App vom Startbildschirm gäbe es sonst keinen Weg zurück.
+- Untere Leiste, Breite und Dateien am Handy, neue und alte Ansicht: `tests/neu/handy-app.mjs`.
 - Ganzer Ablauf am Handy: `tests/neu/ablauf.mjs`. Zurück-Taste und kurze Wege: `tests/neu/zurueck.mjs`.
 
 Eigene Texte aus `owner.local.json` (`texts`) ersetzt der Server auch hier beim Ausliefern.

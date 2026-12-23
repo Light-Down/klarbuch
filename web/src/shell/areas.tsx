@@ -1,5 +1,5 @@
 // Bereiche und Bildschirme in der Reihenfolge der Navigation.
-// Die Namen sind zugleich die Sprungziele der alten Ansicht (alte-ansicht.js): /#seite=<name>.
+// Die Namen sind zugleich die Sprungziele der alten Ansicht (alte-ansicht.js): /alt#seite=<name>.
 import type { ReactNode } from 'react';
 
 export type ScreenId =
@@ -82,9 +82,9 @@ export function routeOf(path: string): { screen: ScreenId | null; rest: string[]
   }
   return { screen: null, rest: parts };
 }
-/** Feste Plätze in der unteren Leiste am Handy, wie in der alten Ansicht. */
-export const mobileItems = (['overview', 'bank', 'receipts', 'invoices'] as const).map(id => allItems.find(item => item.id === id)!);
+/** Feste Plätze in der unteren Leiste am Handy: zwei links und einer rechts vom Scannen, daneben „Mehr“. Alles andere steht im Blatt „Mehr“. */
+export const mobileItems = (['overview', 'receipts', 'invoices'] as const).map(id => allItems.find(item => item.id === id)!);
 // Beim Entwickeln läuft die alte Ansicht auf dem Klarbuch-Server, sonst unter derselben Adresse (vite.config.ts).
-export const oldView = (id?: ScreenId) => OLD_VIEW_ORIGIN + (id ? '/#seite=' + id : '/');
+export const oldView = (id?: ScreenId) => OLD_VIEW_ORIGIN + '/alt' + (id ? '#seite=' + id : '');
 
 export const Icon = ({ children }: { children: ReactNode }) => <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;

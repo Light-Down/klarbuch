@@ -86,7 +86,7 @@ try {
   const fresh = {}; for (const name of ['Rechnungen', 'Belege', 'Bankkonto']) fresh[name] = await badge(tab.locator('.sidebar'), name, '.badge');
   // Bankkonto gegen die API: In der alten Ansicht überschreibt die KI-Zahl diese Zahl (beide tragen .ki-badge).
   assert.equal(fresh.Bankkonto, String((await test.api('/api/local/bank')).transactions.filter(row => row.status === 'open').length)); delete fresh.Bankkonto;
-  const old = await open(); await old.goto(test.origin + '/');
+  const old = await open(); await old.goto(test.origin + '/alt');
   for (const [name, value] of Object.entries(fresh)) await old.waitForFunction(([label, count]) => [...document.querySelectorAll('aside button')].some(b => b.textContent.includes(label) && b.querySelector('.ws-badge:not(.hide)')?.textContent.trim() === count), [name, value], { timeout: 10000 }).catch(() => { throw Error('Zahl an „' + name + '“ weicht ab: neu ' + value); });
 
   // Hell/Dunkel: sofort wirksam, bleibt nach dem Neuladen, gilt auch in der alten Ansicht und umgekehrt.
@@ -102,11 +102,11 @@ try {
 
   // Sprungziele der alten Ansicht (gleiche Darstellung) und der Weg zurück.
   const oldPage = name => tab.waitForFunction(id => document.getElementById(id)?.classList.contains('active') || document.querySelector(`[data-page="${id}"].active, [data-crm-tab="${id}"].active, [data-crm-tab="${id}"][aria-selected="true"], [data-crm-tab="${id}"][aria-pressed="true"]`), name, { timeout: 10000 });
-  await tab.goto(test.origin + '/#seite=entries'); await oldPage('entries'); assert.equal(await theme(tab), 'light');
+  await tab.goto(test.origin + '/alt#seite=entries'); await oldPage('entries'); assert.equal(await theme(tab), 'light');
   await tab.locator('aside').getByRole('link', { name: 'Neue Ansicht' }).click(); await tab.waitForURL(test.origin + '/neu/');
-  await tab.goto(test.origin + '/#seite=crm/customers'); await oldPage('customers');
+  await tab.goto(test.origin + '/alt#seite=crm/customers'); await oldPage('customers');
   await tab.goto(test.origin + '/neu/gibt-es-nicht'); await tab.getByRole('heading', { name: 'Übersicht', exact: true }).waitFor();
-  await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(url => url.pathname === '/'); await oldPage('overview');
+  await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(url => url.pathname === '/alt'); await oldPage('overview');
 
   // Gelöschte Entwürfe zählen nicht mit.
   await tab.route('**/api/invoices', async route => { const response = await route.fetch(), rows = await response.json(); await route.fulfill({ response, json: [...rows, { ...rows.find(row => row.number && row.remaining > 0), id: 'papierkorb', data: JSON.stringify({ ...JSON.parse(rows.find(row => row.number && row.remaining > 0).data), draftDeletedAt: '2026-01-01' }) }] }); });
@@ -130,7 +130,7 @@ try {
   // Gerät gedreht oder Fenster vergrößert: Das Blatt schließt sich, die Seite bleibt bedienbar.
   await phone.setViewportSize({ width: 1000, height: 700 }); await phone.locator('dialog[open]').waitFor({ state: 'detached' });
   await phone.setViewportSize({ width: 390, height: 844 }); await phone.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap();
-  await phone.locator('dialog[open]').getByRole('link', { name: 'Zurück zur alten Ansicht' }).tap(); await phone.waitForURL(url => url.pathname === '/');
+  await phone.locator('dialog[open]').getByRole('link', { name: 'Zurück zur alten Ansicht' }).tap(); await phone.waitForURL(url => url.pathname === '/alt');
   await phone.locator('.kb-more').tap(); await phone.getByRole('link', { name: 'Neue Ansicht' }).tap(); await phone.waitForURL(test.origin + '/neu/');
 
   // Eigene Texte mit Sonderzeichen machen das gebaute Skript nicht kaputt.

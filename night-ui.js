@@ -36,10 +36,10 @@
     const fixed = ['overview', 'bank', 'receipts', 'invoices']; // wie im Designsystem (Navigation)
     const more = document.createElement('button');
     more.type = 'button'; more.className = 'kb-more'; more.setAttribute('aria-haspopup', 'dialog'); more.setAttribute('aria-expanded', 'false');
-    more.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span>';
+    more.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="kb-more-text">Mehr</span>';
     const sheet = document.createElement('dialog');
     sheet.className = 'kb-sheet'; sheet.setAttribute('aria-label', 'Weitere Bereiche'); sheet.tabIndex = -1;
-    document.body.append(more, sheet);
+    bar.append(more); document.body.append(sheet);
     const rest = () => [...bar.querySelectorAll(':scope > button[data-page]')].filter(b => !fixed.includes(b.dataset.page));
     const label = b => b.getAttribute('aria-label') || b.title || b.textContent.trim();
     const mark = () => more.classList.toggle('kb-current', rest().some(b => b.classList.contains('active')));

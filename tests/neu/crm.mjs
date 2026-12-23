@@ -22,7 +22,7 @@ await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, p
   const seeded = await seedCrm(server), crm = () => api('/api/local/crm'), project = async id => (await crm()).projects.find(item => item.id === id);
 
   // Beträge je Kunde: alte Ansicht und neue Regeln stimmen auf den Cent überein.
-  const old = await open(''); await old.goto(server.origin + '/#seite=crm/customers'); await old.locator('.ko-contact').first().waitFor();
+  const old = await open(''); await old.goto(server.origin + '/alt#seite=crm/customers'); await old.locator('.ko-contact').first().waitFor();
   const before = Object.fromEntries(await old.locator('.ko-contact').evaluateAll(cards => cards.map(card => [card.querySelector('.ko-contact__name').textContent, [...card.querySelectorAll('.ko-contact__stats strong')].map(value => value.textContent.replace(/\s+/g, ' ').trim())])));
   const after = Object.fromEntries(customers(await crm(), today()).map(customer => [customer.name, [euro(customer.billed), euro(customer.open), String(customer.projects.length)]]));
   assert.deepEqual(after, before); assert.ok(Object.keys(after).length >= 9); await old.close();

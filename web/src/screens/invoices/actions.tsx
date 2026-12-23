@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import type { Invoice } from '../../api/types';
 import { date, euro } from '../../lib/format';
+import { openFile } from '../../lib/files';
 import { navigate } from '../../lib/router';
 import { confirm, toast } from '../../ui';
 import { CancelDialog, PaymentDialog } from './dialogs';
@@ -55,7 +56,7 @@ export function useInvoiceActions() {
       allowed.pay && entry('link', 'Zahlungslink und QR-Code'),
       allowed.final && entry('final', !item.final ? 'Schlussrechnung vorbereiten' : item.final.number ? 'Schlussrechnung ansehen' : 'Schlussrechnung bearbeiten'),
       allowed.replace && entry('replace', 'Ersatzentwurf erstellen'),
-      { name: item.issued ? 'PDF ansehen' : 'Vorschau ansehen', onSelect: () => { window.open('/invoice/' + encodeURIComponent(row.id), '_blank', 'noopener'); } },
+      { name: item.issued ? 'PDF ansehen' : 'Vorschau ansehen', onSelect: () => { openFile('/invoice/' + encodeURIComponent(row.id)); } },
       row.kind !== 'cancellation' && { name: 'Als Vorlage für eine neue Rechnung', onSelect: () => void navigate('invoices/new?copy=' + encodeURIComponent(row.id)) },
       allowed.refund && entry('refund', 'Rückzahlung erfassen'),
       allowed.cancel && entry('cancel', 'Stornieren oder korrigieren', true),

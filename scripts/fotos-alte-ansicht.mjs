@@ -22,7 +22,7 @@ try {
     const dir = path.join(target, device + '-' + label); fs.mkdirSync(dir, { recursive: true });
     for (const screen of screens) {
       const page = await context.newPage();
-      await page.goto(server.origin + '/#seite=' + screen);
+      await page.goto(server.origin + '/alt#seite=' + screen);
       // Nicht auf „networkidle“ warten: die alte Seite fragt im Hintergrund immer wieder nach.
       await page.waitForTimeout(1500);
       await page.screenshot({ path: path.join(dir, screen.replace('/', '-') + '.png'), fullPage: true });

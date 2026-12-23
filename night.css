@@ -386,11 +386,11 @@ html[data-theme=dark] tr:has(.positive) .entryicon{background:var(--income-groun
   .table-scroll-hint{display:none!important}
   /* Untere Leiste: vier feste Bereiche und „Mehr“, nichts zum Wischen */
   body .navmobile{right:0!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));overflow:hidden!important;padding-left:6px;padding-right:6px}
-  body:is([data-workspace=crm],[data-workspace=finance]) :is(.navmobile,.kb-more){display:none!important}
-  .navmobile>button{display:none!important;min-width:0!important;width:auto}
+  body:is([data-workspace=crm],[data-workspace=finance]) .navmobile{display:none!important}
+  .navmobile>button:not(.kb-more){display:none!important;min-width:0!important;width:auto}
   .navmobile>button:is([data-page=overview],[data-page=invoices],[data-page=entries],[data-page=receipts]){display:flex!important}
   .mobile-more{display:none!important}
-  .kb-more{display:flex;position:fixed;right:6px;bottom:0;z-index:32;width:calc((100vw - 12px)/5);height:73px;padding-bottom:env(safe-area-inset-bottom);flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:10px;font-weight:600;color:#a49eb3;background:transparent;border:0}
+  .navmobile>.kb-more{display:flex!important;order:5;min-width:0!important;width:auto;color:#a49eb3}
   .kb-more svg{width:20px;height:20px}
   .kb-more[aria-expanded=true],.kb-more.kb-current{color:#fff}
   .kb-sheet{display:block;position:fixed;inset:auto 0 0 0;z-index:40;margin:0;width:100%;max-width:none;border:0;border-top:1px solid var(--line-strong,#ccc);border-radius:20px 20px 0 0;padding:10px 14px calc(18px + env(safe-area-inset-bottom));background:var(--raised,#fff);color:var(--ink,#222)}

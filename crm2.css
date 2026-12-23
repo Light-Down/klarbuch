@@ -45,7 +45,8 @@ html[data-theme] #crm textarea.ko-input { padding: var(--space-2) var(--space-3)
 html[data-theme] #crm .ko-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 
 /* Kunden: ContactCard-Raster */
-.crm2-contacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); }
+.crm2-contacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--space-4); }
+.crm2-contacts > * { min-width: 0; }
 .crm2-contacts .ko-contact { animation: ko-rise var(--duration-slow) var(--ease-out) both; }
 .crm2-contacts .ko-contact:hover { box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,.12)); }
 .crm2-grow { flex: 1; min-width: 0; }

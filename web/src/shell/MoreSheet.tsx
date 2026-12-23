@@ -15,7 +15,8 @@ export function MoreSheet({ onClose, link, old }: { onClose: () => void; link: (
   useModal(box, onClose);
   const create = (to: string, name: string, icon: ReactNode) => <a className="quick" href={pathOf(to)} onClick={event => { followLink(event); onClose(); }}>{icon}<span>{name}</span></a>;
   const act = (run: () => void, name: string, icon: ReactNode) => <button type="button" className="quick" onClick={() => { onClose(); run(); }}>{icon}<span>{name}</span></button>;
-  const groups = [...areas.map(area => ({ name: area.name, items: area.groups.flat().filter(item => !fixed.includes(item)) })), { name: 'Klarbuch', items: [settingsItem, ...moreItems] }];
+  // Das Bankkonto steht vorn: Dort gibt es am häufigsten etwas zu prüfen.
+  const groups = [...areas.map(area => ({ name: area.name, items: area.groups.flat().filter(item => !fixed.includes(item)).sort((a, b) => Number(b.id === 'bank') - Number(a.id === 'bank')) })), { name: 'Klarbuch', items: [settingsItem, ...moreItems] }];
   return (
     <dialog className="sheet" ref={box} aria-label="Mehr" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === box.current) onClose(); }}>
       <div className="sheet-head"><h2>Mehr</h2><button type="button" className="dialog-close" aria-label="Schließen" onClick={onClose}>×</button></div>

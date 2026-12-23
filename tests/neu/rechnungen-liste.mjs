@@ -56,7 +56,7 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
 
   // ---------- Summen: neu gleich alt ----------
   const page = await open('invoices'), old = await open('gibt-es-nicht');
-  await old.goto(server.origin + '/#seite=invoices'); await old.locator('.iv2-kpis .ko-kpi').first().waitFor();
+  await old.goto(server.origin + '/alt#seite=invoices'); await old.locator('.iv2-kpis .ko-kpi').first().waitFor();
   await page.locator('.inv-table').waitFor();
   const values = async (target, selector) => { const texts = await target.locator(selector).allTextContents(); return texts.map(money); };
   const newSums = await values(page, '.kpi-row .ko-kpi__value');

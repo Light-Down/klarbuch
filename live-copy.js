@@ -17,11 +17,15 @@
 .livecopy-panel button.go{background:#315b48;border-color:#315b48;color:#fff}
 .livecopy-panel button:disabled{opacity:.6;cursor:default}
 .livecopy-panel .err{color:#8a3b2a}
-@media(max-width:640px){.livecopy>button{padding:6px 10px;font-size:11px}}
+@media(max-width:640px){.livecopy:not([hidden]){display:block;margin-top:12px}.livecopy>button{width:100%;min-height:36px;padding:6px 10px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.livecopy-panel{left:0;right:0;width:auto}}
 @media print{.livecopy{display:none!important}}`;
   document.head.append(style);
   const wrap = document.createElement('span'); wrap.className = 'livecopy'; wrap.hidden = true;
-  const button = document.createElement('button'); button.type = 'button'; wrap.append(button); badge.after(wrap);
+  const button = document.createElement('button'); button.type = 'button'; wrap.append(button);
+  // Am Handy ist in der Kopfleiste kein Platz: Der Knopf hat die Seite breiter gemacht als den Bildschirm. Dort steht er
+  // als eigene Zeile darunter und nennt auch die Umgebung, weil das Schild am Handy fehlt.
+  const phone = matchMedia('(max-width: 640px)'), topbar = badge.closest('.topbar');
+  const place = () => { if (phone.matches && topbar) topbar.after(wrap); else badge.after(wrap); paint(); };
   const when = iso => iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let state = null, panel = null;
@@ -29,7 +33,7 @@
   function paint() {
     wrap.hidden = !state || (!state.available && !state.info);
     button.className = state?.info ? 'on' : '';
-    button.textContent = state?.info ? 'Echte Daten · ' + when(state.info.sourceAt) : 'Echte Daten übernehmen';
+    button.textContent = (phone.matches ? badge.textContent + ' · ' : '') + (state?.info ? 'Echte Daten · ' + when(state.info.sourceAt) : 'Echte Daten übernehmen');
   }
   async function load() { try { const r = await fetch('/api/local/live-copy'); state = r.ok ? await r.json() : null; } catch { state = null; } paint(); }
   function open() {
@@ -54,6 +58,7 @@
     };
   }
   button.onclick = open;
+  phone.addEventListener('change', place); place();
   document.addEventListener('click', e => { if (panel && !wrap.contains(e.target)) close(); });
   load();
 })();

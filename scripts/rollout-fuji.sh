@@ -14,7 +14,7 @@
 #   3. rsync ohne --delete in den Code-Ordner (keine Daten, keine Zugänge, keine lokale Konfiguration).
 #   4. Server-Teil bauen mit runtime/node build.mjs.
 #   5. Erst klarbuch-test, dann klarbuch neu starten (nie zwischen 23:25 und 23:40, Bankabruf 23:30).
-#   6. Prüfen: HTTP 200 auf /, /neu/ und /api/local/status, environment.id, Anzahl Rechnungen/Buchungen
+#   6. Prüfen: / leitet weiter, HTTP 200 auf /neu/, /alt und /api/local/status, environment.id, Anzahl Rechnungen/Buchungen
 #      unverändert, keine Fehler im Journal seit dem Neustart.
 #
 # Beide Dienste laufen aus demselben Code-Ordner; nur die Daten (KLARBUCH_DATA_DIR, KLARBUCH_ARCHIVE_DIR,
@@ -161,12 +161,14 @@ pruefen() { # $1 Dienst, $2 Port, $3 erwartete Umgebung
 set -u
 for i in $(seq 1 60); do curl -s -m 3 -o /dev/null http://127.0.0.1:$port/api/local/status && break; sleep 1; done
 ok=1
-c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:$port/)
+# Die Hauptadresse leitet auf die neue Ansicht (302), die alte liegt unter /alt.
+c0=$(curl -s -m 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:$port/)
+c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:$port/alt)
 c3=$(curl -s -m 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:$port/neu/)
 c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:$port/api/local/status)
 env=$(curl -s -m 30 http://127.0.0.1:$port/api/local/status | python3 -c 'import json,sys;print(json.load(sys.stdin)["environment"]["id"])' 2>/dev/null)
-echo "$svc: / $c1, /neu/ $c3, /api/local/status $c2, environment $env"
-[ "$c1" = 200 ] && [ "$c2" = 200 ] && [ "$c3" = 200 ] && [ "$env" = "$want" ] || ok=0
+echo "$svc: / $c0, /alt $c1, /neu/ $c3, /api/local/status $c2, environment $env"
+[ "$c0" = 302 ] && [ "$c1" = 200 ] && [ "$c2" = 200 ] && [ "$c3" = 200 ] && [ "$env" = "$want" ] || ok=0
 curl -s -m 30 http://127.0.0.1:$port/neu/ | grep -qF "$neu" || { echo "$svc: /neu/ liefert nicht den neuen Stand"; ok=0; }
 since=$(systemctl --user show $svc -p ActiveEnterTimestampMonotonic --value)
 pid=$(systemctl --user show $svc -p MainPID --value)
