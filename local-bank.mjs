@@ -252,12 +252,13 @@ export function anthropicClassifier({ apiKey, model, baseURL, meter = () => {} }
       umsaetze: transactions.map(t => ({ id: t.id, datum: t.date, betrag_euro: t.amount / 100, gegenpartei: t.party, verwendungszweck: t.text }))
     };
     const response = await client.messages.create({
-      model, max_tokens: 8000, system: [{ type: 'text', text: classifyPrompt(), cache_control: { type: 'ephemeral' } }],
+      model, max_tokens: 16000, system: [{ type: 'text', text: classifyPrompt(), cache_control: { type: 'ephemeral' } }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: CLASSIFY_SCHEMA } },
       messages: [{ role: 'user', content: [{ type: 'text', text: JSON.stringify(payload) }] }]
     });
     meter('bank', response.model, response.usage);
     if (response.stop_reason === 'refusal') fail('Die KI hat die Zuordnung abgelehnt.', 422);
+    if (response.stop_reason === 'max_tokens') fail('Die KI ist mit der Zuordnung nicht fertig geworden. Klarbuch versucht es beim nächsten Abruf noch einmal.', 502);
     const text = response.content.find(b => b.type === 'text')?.text;
     let parsed; try { parsed = JSON.parse(text); } catch { fail('Die KI-Antwort konnte nicht gelesen werden.', 502); }
     return { items: parsed.items || [], model: response.model };

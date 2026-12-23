@@ -4,6 +4,7 @@
 import { currentDb } from './local-storage.mjs';
 import crypto from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
+import { readJson, withMoreRoom } from './local-ai-assist.mjs';
 
 const SEND_AFTER = 10 * 60 * 1000, SEND_AT = 20, MAX_PER_BATCH = 200, KEEP_DAYS = 14;
 
@@ -66,11 +67,14 @@ export function createAiBatch({ store, apiKey = async () => null, clientFactory 
         const message = r.result.message;
         meter(job.feature, message.model, message.usage, { batch: true });
         try {
-          if (message.stop_reason === 'refusal') throw Error('abgelehnt');
-          const text = message.content.find(c => c.type === 'text')?.text;
-          await handlers.get(job.kind)?.(JSON.parse(text), JSON.parse(job.meta));
+          await handlers.get(job.kind)?.(readJson(message), JSON.parse(job.meta));
           db.prepare("UPDATE ai_batch_jobs SET status='done',params=NULL,updated=? WHERE id=?").run(stamp(), job.id);
-        } catch (e) { db.prepare("UPDATE ai_batch_jobs SET status='error',params=NULL,error=?,updated=? WHERE id=?").run(String(e?.message || e).slice(0, 300), stamp(), job.id); }
+        } catch (e) {
+          // Abgeschnitten: im nächsten Sammelauftrag mit mehr Platz noch einmal.
+          const more = e?.truncated && withMoreRoom(JSON.parse(job.params));
+          if (more) { db.prepare('UPDATE ai_batch_jobs SET params=? WHERE id=?').run(JSON.stringify(more), job.id); retryOrFail(job, 'nicht vollständig'); continue; }
+          db.prepare("UPDATE ai_batch_jobs SET status='error',params=NULL,error=?,updated=? WHERE id=?").run(String(e?.message || e).slice(0, 300), stamp(), job.id);
+        }
       }
       // Was im Ergebnis fehlt (sollte nicht vorkommen), kommt wieder in die Warteschlange.
       for (const job of db.prepare("SELECT * FROM ai_batch_jobs WHERE status='sent' AND batch_id=?").all(id)) if (!seen.has(job.id)) retryOrFail(job, 'fehlt im Ergebnis');

@@ -66,6 +66,7 @@ function StageForm({ data }: { data: Stage }) {
             <div><dt>Anfragen{stats.since && ' seit ' + date(stats.since)}</dt><dd>{count(stats.calls)}</dd></div>
             <div><dt>Allein entschieden</dt><dd>{count(stats.sure)}</dd></div>
             {stats.compared > 0 && <div><dt>Gleich wie Haiku</dt><dd>{percent(stats.agreed / stats.compared)} von {count(stats.compared)}</dd></div>}
+            {stats.sureCompared > 0 && <div><dt>Davon über der Schwelle</dt><dd>{percent(stats.sureAgreed / stats.sureCompared)} von {count(stats.sureCompared)}, {stats.sureMissed ? count(stats.sureMissed) + (stats.sureMissed === 1 ? ' Beleg' : ' Belege') + ' übersehen' : 'kein Beleg übersehen'}</dd></div>}
             {stats.rules > 0 && <div><dt>Bekannte Absender ohne KI</dt><dd>{count(stats.rules)}, {percent(stats.rulesAgreed / stats.rules)} wie Haiku</dd></div>}
             {stats.errors > 0 && <div><dt>Fehler</dt><dd>{count(stats.errors)}</dd></div>}
             <div><dt>Kosten</dt><dd>{usd(stats.usd)}</dd></div>

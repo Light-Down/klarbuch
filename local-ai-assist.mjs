@@ -28,20 +28,30 @@ const de = d => String(d).split('-').reverse().join('.');
 // Anfrage für einen Haiku-Aufruf mit festem JSON-Schema. Vorne steht immer derselbe Vorspann (Marks Regeln) mit Cache-Marke,
 // danach die Aufgabe und zuletzt die Daten. So liest Claude den Vorspann ab dem zweiten Aufruf aus dem Zwischenspeicher.
 // effort und Schema bleiben je Funktion gleich, sonst verfällt der Zwischenspeicher.
-export const jsonParams = ({ model = ASSIST_MODEL, system, payload, schema, maxTokens = 1500, ttl }) => ({
-  model, max_tokens: maxTokens, system: cachedSystem(system, { ttl }),
+// Haiku denkt vor der Antwort nach, und das zählt zum Limit. Unter MIN_ROOM bleibt manchmal kein Platz für die Antwort.
+// Bezahlt wird nur, was wirklich geschrieben wird.
+const MIN_ROOM = 2500, MAX_ROOM = 12000;
+export const jsonParams = ({ model = ASSIST_MODEL, system, payload, schema, maxTokens = MIN_ROOM, ttl }) => ({
+  model, max_tokens: Math.max(maxTokens, MIN_ROOM), system: cachedSystem(system, { ttl }),
   output_config: { effort: 'low', format: { type: 'json_schema', schema } },
   messages: [{ role: 'user', content: [{ type: 'text', text: JSON.stringify(payload) }] }]
 });
+// Liest die JSON-Antwort. Eine abgeschnittene Antwort ist kein Ergebnis: Der Fehler trägt dann truncated.
+export function readJson(message) {
+  if (message.stop_reason === 'refusal') throw Error('Die KI hat die Anfrage abgelehnt.');
+  if (message.stop_reason === 'max_tokens') throw Object.assign(Error('Die Antwort der KI war nicht vollständig.'), { truncated: true });
+  return JSON.parse(message.content.find(b => b.type === 'text')?.text ?? '');
+}
+/** Dieselbe Anfrage mit viermal so viel Platz, oder null, wenn der schon ausgeschöpft ist. */
+export const withMoreRoom = params => params.max_tokens < MAX_ROOM ? { ...params, max_tokens: Math.min(MAX_ROOM, params.max_tokens * 4) } : null;
 // Ein Haiku-Aufruf. Der Verbrauch (auch Cache-Tokens) geht an meter, damit Klarbuch die Kosten anzeigen kann.
 export function anthropicJson({ apiKey, model = ASSIST_MODEL, baseURL, meter = () => {} }) {
   const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 45000, ...(baseURL ? { baseURL } : {}) });
   return async ({ feature = 'sonstiges', ...args }) => {
-    const response = await client.messages.create(jsonParams({ model, ...args }));
+    let params = jsonParams({ model, ...args }), response = await client.messages.create(params);
     meter(feature, response.model, response.usage);
-    if (response.stop_reason === 'refusal') throw Error('Die KI hat die Anfrage abgelehnt.');
-    const text = response.content.find(b => b.type === 'text')?.text;
-    return { data: JSON.parse(text), usage: { input: response.usage?.input_tokens || 0, output: response.usage?.output_tokens || 0, cacheRead: response.usage?.cache_read_input_tokens || 0, cacheWrite: response.usage?.cache_creation_input_tokens || 0 } };
+    if (response.stop_reason === 'max_tokens' && (params = withMoreRoom(params))) { response = await client.messages.create(params); meter(feature, response.model, response.usage); }
+    return { data: readJson(response), usage: { input: response.usage?.input_tokens || 0, output: response.usage?.output_tokens || 0, cacheRead: response.usage?.cache_read_input_tokens || 0, cacheWrite: response.usage?.cache_creation_input_tokens || 0 } };
   };
 }
 
@@ -129,7 +139,7 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
     if (!categories.length) return { suggestion: null };
     const examples = entries.filter(e => e.type === type && categories.includes(e.category)).slice(0, 30).map(e => ({ text: clip(e.description, 80), kategorie: e.category }));
     let out; try {
-      out = await ai({ feature: 'kategorie', system: 'Wähle für eine neue Buchung die passende Kategorie genau aus der Liste. Orientiere dich an Marks bisherigen Buchungen.', payload: { art: type === 'income' ? 'Einnahme' : 'Ausgabe', beschreibung: description, betrag_euro: Number(body.amount) || null, kategorien: categories, bisherige_buchungen: examples }, schema: CATEGORY_SCHEMA, maxTokens: 300 });
+      out = await ai({ feature: 'kategorie', system: 'Wähle für eine neue Buchung die passende Kategorie genau aus der Liste. Orientiere dich an Marks bisherigen Buchungen.', payload: { art: type === 'income' ? 'Einnahme' : 'Ausgabe', beschreibung: description, betrag_euro: Number(body.amount) || null, kategorien: categories, bisherige_buchungen: examples }, schema: CATEGORY_SCHEMA });
     } catch (e) { console.error('Kategorie-Vorschlag:', e?.status || '', e?.message || e); return { suggestion: null }; }
     if (!out || !categories.includes(out.category)) return { suggestion: null };
     return { suggestion: { category: out.category, classification: out.private ? 'private' : 'operating', reason: clip(out.reason, 160), source: 'ki' } };
@@ -154,7 +164,7 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
     const pre = prefilterStage ? await prefilterStage.ask(payload, { art: true }).catch(() => null) : null;
     if (pre?.sure) return pre.is_receipt ? { receipt: true, via: pre.via } : { receipt: false, reason: clip(pre.reason, 120) || 'Kein Beleg', via: pre.via };
     let out; try {
-      out = await ai({ feature: 'mail-filter', system: 'Klarbuch liest Belege aus E-Mails (aus einem Gmail-Label oder dem Posteingang). Entscheide, ob diese E-Mail selbst ein Beleg ist: Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung. Kein Beleg: Newsletter, Werbung, Versand- oder Lieferinfo ohne Betrag, Terminbestätigung, Passwort- oder Sicherheitsmail, persönliche Nachricht. Im Zweifel is_receipt=true.', payload, schema: MAIL_SCHEMA, maxTokens: 150 });
+      out = await ai({ feature: 'mail-filter', system: 'Klarbuch liest Belege aus E-Mails (aus einem Gmail-Label oder dem Posteingang). Entscheide, ob diese E-Mail selbst ein Beleg ist: Rechnung, Quittung, Zahlungs- oder Kaufbestätigung mit Betrag, Abo-Abrechnung. Kein Beleg: Newsletter, Werbung, Versand- oder Lieferinfo ohne Betrag, Terminbestätigung, Passwort- oder Sicherheitsmail, persönliche Nachricht. Im Zweifel is_receipt=true.', payload, schema: MAIL_SCHEMA });
     } catch (e) { console.error('Mail-Vorfilter:', e?.status || '', e?.message || e); return { receipt: true }; }
     prefilterStage?.learn(pre, out?.is_receipt);
     if (rule) prefilterStage.learnRule?.(out?.is_receipt);
@@ -176,7 +186,7 @@ export function createAssist({ store, vault = secretVault(store.dataRoot, 'recei
       if (!list.length) ai_ = { status: 'leer' };
       else {
         try {
-          const out = await ai({ feature: 'monatscheck', system: 'Prüfe die Buchungen eines Monats. Melde nur echte Auffälligkeiten: Kategorie passt nicht zur Beschreibung, etwas Privates ist als betrieblich gebucht (oder umgekehrt), Einnahme/Ausgabe vertauscht, ungewöhnlich hoher Betrag für die Art. Keine Kleinigkeiten, keine Stilfragen. Wenn alles plausibel ist, gib eine leere Liste zurück. Höchstens 10 Einträge.', payload: { monat: month, buchungen: list.map(e => ({ id: e.id, datum: e.date, art: e.type === 'income' ? 'Einnahme' : 'Ausgabe', beschreibung: clip(e.description, 100), betrag_euro: e.amount / 100, kategorie: e.category, zuordnung: e.classification === 'private' ? 'privat' : e.classification === 'asset' ? 'Anschaffung' : 'betrieblich' })) }, schema: REVIEW_SCHEMA, maxTokens: 1500 });
+          const out = await ai({ feature: 'monatscheck', system: 'Prüfe die Buchungen eines Monats. Melde nur echte Auffälligkeiten: Kategorie passt nicht zur Beschreibung, etwas Privates ist als betrieblich gebucht (oder umgekehrt), Einnahme/Ausgabe vertauscht, ungewöhnlich hoher Betrag für die Art. Keine Kleinigkeiten, keine Stilfragen. Wenn alles plausibel ist, gib eine leere Liste zurück. Höchstens 10 Einträge.', payload: { monat: month, buchungen: list.map(e => ({ id: e.id, datum: e.date, art: e.type === 'income' ? 'Einnahme' : 'Ausgabe', beschreibung: clip(e.description, 100), betrag_euro: e.amount / 100, kategorie: e.category, zuordnung: e.classification === 'private' ? 'privat' : e.classification === 'asset' ? 'Anschaffung' : 'betrieblich' })) }, schema: REVIEW_SCHEMA });
           if (!out) ai_ = { status: 'aus', text: 'Kein KI-Schlüssel hinterlegt oder Tageslimit erreicht.' };
           else {
             const ids = new Map(list.map(e => [e.id, e]));
