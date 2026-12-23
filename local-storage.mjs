@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const tables = ['entries','invoices','payments','assets','documents','audit_events','settings','invoice_sequence'];
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -52,6 +53,10 @@ export function validateDatabase(db, filesDir) {
   if(seq<maxNumber) throw Error('Der Rechnungsnummernzähler ist unvollständig.');
   return data;
 }
+// Für Module, die sich die Datenbank beim Start merken: immer die gerade gültige Verbindung. Nach dem Wiederherstellen einer
+// Sicherung ist das die neue, beim Lesen neben der Warteschlange (local-lesen.mjs) die schreibgeschützte.
+export const currentDb=store=>({prepare:sql=>store.sqlite.prepare(sql),exec:sql=>store.sqlite.exec(sql)});
+
 export function createStore(root, dataRoot) {
   fs.mkdirSync(dataRoot,{recursive:true,mode:0o700});
   const states=path.join(dataRoot,'states');fs.mkdirSync(states,{recursive:true,mode:0o700});
@@ -67,12 +72,23 @@ export function createStore(root, dataRoot) {
     if(fs.existsSync(path.join(legacy,'klarbuch.sqlite'))) throw Error('Es gibt ältere lokale Daten in .local-data. Diese zuerst sichern und kontrolliert übernehmen; nichts wurde ersetzt.');
     const id=randomUUID();openState(id);atomicJson(pointer,{id});
   } else openState(JSON.parse(fs.readFileSync(pointer,'utf8')).id);
-  const DB={prepare(sql){let values=[];const execute=()=>{const q=sqlite.prepare(sql);if(q.columns().length)return {results:q.all(...values)};const r=q.run(...values);return {meta:{changes:Number(r.changes)}};};return {bind(...v){values=v;return this;},async first(){return sqlite.prepare(sql).get(...values)||null;},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return execute();},execute};},async batch(stmts){sqlite.exec('BEGIN');try{const r=stmts.map(q=>q.execute());sqlite.exec('COMMIT');return r;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
+  // Lesen neben der Warteschlange (local-lesen.mjs): Innerhalb von readOnly(fn) zeigen store.sqlite und store.DB auf eine
+  // eigene, schreibgeschützte Verbindung mit einem festen Stand. Überall sonst ist es wie immer die Hauptverbindung.
+  const reading=new AsyncLocalStorage(),idle=[];
+  const current=()=>reading.getStore()?.db||sqlite;
+  const closeReaders=()=>{while(idle.length)idle.pop().close();};
+  async function readOnly(fn){
+    const from=state,db=idle.pop()||new DatabaseSync(path.join(from,'klarbuch.sqlite'),{readOnly:true,timeout:5000}),scope={db};
+    try{db.exec('BEGIN');return await reading.run(scope,fn);}
+    // scope leeren: Was nach dem Ende noch weiterläuft, bekommt wieder die Hauptverbindung und nie eine zurückgegebene.
+    finally{scope.db=null;try{if(db.isTransaction)db.exec('ROLLBACK');}finally{if(sqlite.isOpen&&state===from&&idle.length<4&&!db.isTransaction)idle.push(db);else db.close();}}
+  }
+  const DB={prepare(sql){let values=[];const execute=()=>{const q=current().prepare(sql);if(q.columns().length)return {results:q.all(...values)};const r=q.run(...values);return {meta:{changes:Number(r.changes)}};};return {bind(...v){values=v;return this;},async first(){return current().prepare(sql).get(...values)||null;},async all(){return {results:current().prepare(sql).all(...values)};},async run(){return execute();},execute};},async batch(stmts){current().exec('BEGIN');try{const r=stmts.map(q=>q.execute());current().exec('COMMIT');return r;}catch(e){current().exec('ROLLBACK');throw e;}}};
   const filePath=key=>{if(!/^receipts\/[a-zA-Z0-9-]+$/.test(key))throw Error('Ungültiger Dateischlüssel');return path.join(state,'files',key.replace('/','_'));};
   const BUCKET={async put(key,bytes,options={}){const p=filePath(key);fs.writeFileSync(p,new Uint8Array(bytes),{flag:'wx',mode:0o600});try{fs.writeFileSync(p+'.json',JSON.stringify(options.httpMetadata||{}),{flag:'wx',mode:0o600});}catch(e){fs.rmSync(p);throw e;}},async get(key){const p=filePath(key);try{const bytes=fs.readFileSync(p),httpMetadata=JSON.parse(fs.readFileSync(p+'.json','utf8'));return {body:new Response(bytes).body,httpMetadata,size:bytes.length};}catch(e){if(e.code==='ENOENT')return null;throw e;}},async head(key){return fs.existsSync(filePath(key))?{size:fs.statSync(filePath(key)).size}:null;},async delete(key){fs.rmSync(filePath(key),{force:true});fs.rmSync(filePath(key)+'.json',{force:true});}};
-  return {DB,BUCKET,dataRoot,states,get state(){return state;},get sqlite(){return sqlite;},filePath,
+  return {DB,BUCKET,dataRoot,states,get state(){return state;},get sqlite(){return current();},readOnly,filePath,
     read(){return Object.fromEntries(tables.map(t=>[t,sqlite.prepare('SELECT * FROM '+t).all()]));},
-    activate(id){const oldId=path.basename(state);sqlite.close();try{openState(id);atomicJson(pointer,{id});}catch(e){if(sqlite?.isOpen)sqlite.close();openState(oldId);throw e;}return oldId;},
-    close(){sqlite.close();}
+    activate(id){const oldId=path.basename(state);closeReaders();sqlite.close();try{openState(id);atomicJson(pointer,{id});}catch(e){if(sqlite?.isOpen)sqlite.close();openState(oldId);throw e;}return oldId;},
+    close(){closeReaders();sqlite.close();}
   };
 }

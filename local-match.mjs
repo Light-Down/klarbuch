@@ -13,7 +13,7 @@
 // mehrere Tage ohne Abbuchung, bekommt Mark genau eine Frage.
 import { merchantOf } from './local-finance.mjs';
 import { vendorWords, bookingFor, missingFor, fxCandidates } from './local-receipt-ai.mjs';
-import { berlinDate } from './local-storage.mjs';
+import { berlinDate, currentDb } from './local-storage.mjs';
 
 const DAY = 864e5;
 // So lange darf eine Abbuchung nach dem Rechnungsdatum kommen (Vodafone bucht z. B. erst nach ~12 Tagen ab).
@@ -29,8 +29,8 @@ const GENERIC = new Set(['paypal', 'unbekannt', 'software', 'services', 'service
 // Bruttobetrag und geschäftlicher Anteil einer Buchung. Bei anteiligen Buchungen steht beides im Vermerk
 // („87,56 €, davon 80 % geschäftlich“), sonst ist der gebuchte Betrag der Bruttobetrag.
 export function grossOf(entry) {
-  const m = String(entry?.note || '').match(/(\d+),(\d{2}) €, davon (\d{1,3}) % geschäftlich/);
-  if (m) { const gross = Number(m[1]) * 100 + Number(m[2]), share = Number(m[3]); if (share > 0 && share <= 100 && Math.abs(Math.round(gross * share / 100) - entry.amount) <= 1) return { gross, share }; }
+  const m = String(entry?.note || '').match(/(\d[\d.]*),(\d{2}) €, davon (\d{1,3}) % geschäftlich/);
+  if (m) { const gross = Number(m[1].replaceAll('.', '')) * 100 + Number(m[2]), share = Number(m[3]); if (share > 0 && share <= 100 && Math.abs(Math.round(gross * share / 100) - entry.amount) <= 1) return { gross, share }; }
   return { gross: entry.amount, share: 100 };
 }
 
@@ -136,7 +136,7 @@ export const mixedSuggestion = (d, rule) => rule.work
   : { kind: 'private', reason: rule.reason + (d.description ? ': ' + String(d.description).slice(0, 120) : '') + '. Vermutlich privat, bitte kurz prüfen.', confidence: 'niedrig', source: 'regel', auto: false, ask: true };
 
 export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = () => Date.now(), waitDays = MATCH_DAYS }) {
-  const db = store.sqlite;
+  const db = currentDb(store);
   const has = t => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
   const stamp = () => new Date(now()).toISOString();
   const addNote = (kind, title, text, txId = null) => db.prepare('INSERT INTO ai_notes (id,created,kind,title,text,tx_id,status,updated) VALUES (?,?,?,?,?,?,?,?)').run([...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''), stamp(), kind, String(title).slice(0, 160), String(text).slice(0, 1500), txId, kind === 'frage' ? 'open' : 'done', stamp());

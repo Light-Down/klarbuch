@@ -1,0 +1,7 @@
+/* Ablagefläche und Knöpfe, genutzt von der Belege-Seite und vom Scan-Fenster. */
+.drop-zone { border-radius: var(--radius-lg); }
+.drop-zone.is-over { outline: 2px dashed var(--primary); outline-offset: 4px; background: var(--primary-soft); }
+.attach-zone { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); border: 1px dashed var(--border-strong); text-align: center; }
+.attach-zone p:empty { display: none; }
+.ko-btn > .icon { width: 18px; height: 18px; flex: none; }
+@media (min-width: 901px) { .phone-only { display: none; } }

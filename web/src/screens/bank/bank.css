@@ -1,0 +1,92 @@
+/* Bankkonto. Handy zuerst: eine Spalte, Stand der Bank oben. Ab 1100px steht er rechts daneben. */
+.bank-layout { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); }
+.bank-layout h2 { font-size: 16px; line-height: 24px; }
+.bank-layout h3, .bank-section h3 { font-size: 15px; line-height: 22px; }
+.bank-recent { display: none; }
+.bank-rows, .bank-cards, .bank-steps { margin: 0; padding: 0; list-style: none; }
+.bank-cards { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+
+.bank-status { display: grid; gap: var(--space-3); }
+.bank-status-text { display: grid; gap: 2px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.bank-status-text strong { font-size: 15px; line-height: 22px; }
+.bank-hint { font-size: 13px; line-height: 18px; }
+.bank-hint a { display: inline-block; padding: 6px 0; }
+.bank-status-buttons { display: flex; gap: var(--space-2); }
+
+.bank-filter { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.bank-filter .ko-search { flex: 1 1 240px; }
+.bank-main .ko-segment .ko-count { margin-left: 4px; }
+
+.bank-group { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+.bank-group-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.bank-group-head p { font-size: 13px; line-height: 18px; }
+.bank-month { padding: var(--space-3) var(--space-5) var(--space-1); color: var(--text-subtle); font-size: 12px; font-weight: 600; }
+.bank-more { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: 44px; margin-top: var(--space-3); }
+
+.bank-card[aria-busy] { opacity: .65; }
+.bank-head { width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bank-who { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.bank-plan { margin: 0; overflow-wrap: anywhere; }
+.bank-plan > span { min-width: 0; }
+.bank-plan-quiet svg { color: var(--text-subtle); }
+.bank-ask, .bank-note { color: var(--warning); }
+.bank-buttons { display: flex; gap: var(--space-2); }
+.bank-buttons .ko-btn--primary { flex: 1; }
+
+.bank-sum { display: grid; gap: 2px; }
+.bank-sum strong { font-size: 26px; line-height: 32px; font-variant-numeric: tabular-nums; }
+.bank-choice { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.bank-choice .ko-tag { flex: 1 1 auto; justify-content: center; height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-md); font-size: 14px; }
+.bank-share { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr) 130px; align-items: end; }
+.bank-share p { grid-column: 1 / -1; }
+.bank-invoices { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.bank-invoice { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
+.bank-invoice:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.bank-invoice:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.bank-invoice input { flex: none; width: 20px; height: 20px; accent-color: var(--primary); }
+.bank-invoice span { min-width: 0; overflow-wrap: anywhere; }
+.bank-invoice small { display: block; color: var(--text-muted); font-size: 13px; }
+.bank-raw summary { min-height: 44px; }
+.bank-raw dl { display: grid; grid-template-columns: minmax(90px, auto) minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
+.bank-raw dt { color: var(--text-subtle); }
+.bank-raw dd { margin: 0; overflow-wrap: anywhere; }
+.bank-text { overflow-wrap: anywhere; }
+.bank-step { display: grid; gap: var(--space-2); }
+.bank-last { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--surface-raised); font-size: 14px; }
+.bank-last > span { flex: 1 1 140px; overflow-wrap: anywhere; }
+.bank-submit { min-width: 140px; }
+
+.bank-form { gap: var(--space-3); max-width: 520px; }
+.bank-file { overflow-wrap: anywhere; }
+.bank-steps { display: grid; gap: var(--space-6); }
+.bank-setup-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); }
+.bank-setup-step .stack { gap: var(--space-3); align-content: start; }
+.bank-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-full); background: var(--surface-raised); color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.bank-mark-done { background: var(--positive-soft); color: var(--positive); }
+.bank-facts { display: grid; gap: var(--space-2); margin: 0; }
+.bank-facts div { display: flex; justify-content: space-between; gap: var(--space-4); }
+.bank-facts dt { color: var(--text-muted); }
+.bank-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.bank-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.bank-section > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.bank-section > summary::after { content: "+"; margin-left: auto; color: var(--text-muted); font-size: 20px; font-weight: 400; }
+.bank-section[open] > summary::after { content: "–"; }
+
+@media (min-width: 1100px) {
+  /* Auf einen Blick: Vorschlag links, Knöpfe rechts daneben. */
+  .bank-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .bank-card .bank-head { grid-column: 1 / -1; }
+  .bank-buttons { min-width: 270px; }
+  .bank-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bank-layout-side { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .bank-layout-side .bank-main { grid-column: 1; grid-row: 1; }
+  .bank-layout-side .bank-side { grid-column: 2; grid-row: 1; }
+  .bank-layout-side .bank-recent { display: block; }
+}
+@media (max-width: 640px) {
+  .bank-status { padding: var(--space-4); }
+  .bank-filter > * { flex: 1 1 100%; }
+  .bank-status-buttons .ko-btn:first-child { flex: 1; }
+  .bank-group-head .ko-btn { width: 100%; }
+  .bank-month { padding-left: var(--space-4); }
+}

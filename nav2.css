@@ -20,4 +20,5 @@
   html[data-theme] .kb-sheet li button[aria-current=page] svg { color: var(--primary); }
   html[data-theme] .kb-sheet .ko-nav-item__count { margin-left: auto; font-style: normal; font-size: 12px; display: inline-grid; place-items: center; }
   html[data-theme] .kb-sheet .ko-nav-item__count[hidden] { display: none; }
+  html[data-theme] .kb-sheet .kb-new { display: grid; place-items: center; min-height: 48px; margin-top: var(--space-3); text-decoration: none; }
 }

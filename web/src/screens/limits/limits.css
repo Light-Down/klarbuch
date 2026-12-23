@@ -1,0 +1,7 @@
+.limits { display: grid; gap: var(--space-4); }
+.limit-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); }
+.limit-note { font-size: 13px; line-height: 18px; }
+.limit-facts { display: grid; margin: 0; }
+.limit-facts > div { display: flex; justify-content: space-between; gap: var(--space-4); padding: 10px 0; border-bottom: 1px solid var(--border); }
+.limit-facts dt { min-width: 0; }
+.limit-facts dd { margin: 0; white-space: nowrap; }

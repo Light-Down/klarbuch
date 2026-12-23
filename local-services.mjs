@@ -265,18 +265,23 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     }
     try{await reconcile();}catch{}await backup('nach Wiederherstellung');return {ok:true,previousState:old,summary:prepared.summary};
   }
-  async function exportReport(kind,period) {
+  // Baut die Datei, ohne etwas abzulegen. Der Download der neuen Ansicht (report-file) und die Ablage (exportReport) nutzen dasselbe.
+  async function buildReport(kind,period) {
     if(!['month','annual','csv'].includes(kind))fail('Unbekannter Export.');
     if(kind==='month'&&!/^(20\d{2})-(0[1-9]|1[0-2])$/.test(period))fail('Ungültiger Berichtsmonat.');
     if(kind!=='month'&&(!/^20\d{2}$/.test(period)||Number(period)>Number(berlinDate().slice(0,4))+1||Number(period)<2020))fail('Ungültiges Berichtsjahr.');
-    const y=period.slice(0,4);structure(y);const rows=(await get('/api/entries')).sort((a,b)=>a.date.localeCompare(b.date));
+    const y=period.slice(0,4),rows=(await get('/api/entries')).sort((a,b)=>a.date.localeCompare(b.date));
     let bytes,extension,folder,label;
     if(kind==='csv'){bytes=Buffer.from(annualCsv(period,rows));extension='csv';folder='Jahresabschluss';label='Jahresbuchungen';}
     else {const html=kind==='month'?monthHtml(await get('/api/month-report?month='+period)):annualHtml(period,rows,await get('/api/annual-preparation?year='+period));bytes=await renderPdf(html,tempRoot);extension='pdf';folder=kind==='month'?'Berichte':'Jahresabschluss';label=kind==='month'?'Monatsbericht':'Jahresuebersicht';}
+    return {y,rows,bytes,extension,folder,label};
+  }
+  async function exportReport(kind,period) {
+    const {y,rows,bytes,extension,folder,label}=await buildReport(kind,period);structure(y);
     const missingEntries=rows.filter(x=>x.date.startsWith(period)&&x.classification!=='private'&&!x.file_name).map(x=>({id:x.id,date:x.date,description:x.description,amount:x.amount,type:x.type,category:x.category}));const file=path.join(archiveRoot,y,folder,period+'_'+label+'_'+stamp()+'.'+extension);writeNew(file,bytes);const reconstructions=(await get('/api/invoices')).filter(x=>JSON.parse(x.data).historical&&x.payments.some(p=>p.date.startsWith(period))).map(x=>({id:x.id,number:x.number,customer:JSON.parse(x.data).customer}));return {path:file,name:path.basename(file),missing:missingEntries.length,missingEntries,reconstructions};
   }
   const historical=createHistorical({store,environment,tempRoot,reconcile});
-  const incomeTax=createIncomeTax({store,environment,root,worker});
+  const incomeTax=createIncomeTax({store,environment,root,worker,tempRoot});
   // KI-Verbrauch: jeder Claude-Aufruf meldet Tokens (auch Zwischenspeicher) und Kosten, angezeigt im KI-Bereich.
   const aiUsage=createAiUsage({store});const meter=(feature,model,usage,opts)=>aiUsage.record(feature,model,usage,opts);
   const receiptAi=createReceiptAi({store,worker,origin,root,reconcile,meter,...(receiptAiOptions||{})});
@@ -318,7 +323,7 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     const liveCopyResult=await liveCopy.route(request);if(liveCopyResult)return liveCopyResult;
     // Designsystem 2: Logo, Schriften (Geist) und App-Symbole aus brand/. Nur Dateien, die dort wirklich liegen.
     if(m==='GET'&&/^\/brand\/(?:(?:logo|fonts)\/)?[\w.@-]+$/.test(p)){const file=path.join(root,p.slice(1)),type={svg:'image/svg+xml',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'}[p.split('.').pop()];if(type&&fs.existsSync(file))return new Response(fs.readFileSync(file),{headers:{'Content-Type':type,'Cache-Control':'public, max-age=86400'}});}
-    if(m==='GET'&&['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/scan2.js','/scan2.css','/settings2.css','/report2.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css'].includes(p))return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});
+    if(m==='GET'&&['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/scan2.js','/scan2.css','/settings2.css','/report2.js','/alte-ansicht.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css'].includes(p))return new Response(fs.readFileSync(path.join(root,p.slice(1))),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}});
     const financeResult=await finance.route(request);if(financeResult)return financeResult;
 
     if(p==='/stripe-sandbox.js'&&m==='GET'){return new Response(fs.readFileSync(path.join(root,'stripe-sandbox.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});}
@@ -351,6 +356,8 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     if(p==='/api/local/health'&&m==='GET')return json({app:'klarbuch-local',version:3,environment:environment.id});
     if(p==='/api/local/status'&&m==='GET')return json({...status,environment,automations:{paymentConfirmations:settings.list('delivery/outbox/').filter(x=>x.mode==='payment-confirmation'),feeEvidence:settings.list(environment.testing?'stripe-sandbox/evidence/':'stripe-live/evidence/')},archiveRoot,dataRoot:store.dataRoot,driveRoot,backupPolicy:'Nach Änderungen, beim Start und täglich, solange Klarbuch läuft. Bei ausgeschaltetem Mac nach dem nächsten Start.',hasData:tables.slice(0,6).some(t=>store.sqlite.prepare('SELECT COUNT(*) n FROM '+t).get().n),pdfAvailable:fs.existsSync(process.env.KLARBUCH_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')});
     if(p==='/atelier-theme.js'&&m==='GET')return new Response(fs.readFileSync(path.join(root,'atelier-theme.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'public, max-age=31536000, immutable'}});
+    // Bericht als Datei für die neue Ansicht: funktioniert auch am Handy. Schreibt nichts in die Ablage (das macht /api/local/export).
+    if(p==='/api/local/report-file'&&m==='GET'){const kind=u.searchParams.get('kind')||'',period=u.searchParams.get('period')||'',{bytes,extension,label}=await buildReport(kind,period);return new Response(bytes,{headers:{'Content-Type':extension==='csv'?'text/csv; charset=utf-8':'application/pdf','Content-Disposition':`${u.searchParams.get('view')==='1'?'inline':'attachment'}; filename="${period}_${label}.${extension}"`,'Cache-Control':'no-store'}});}
     if(p==='/local.js'&&m==='GET')return new Response(fs.readFileSync(path.join(root,'local.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});
     if(p.startsWith('/api/local/')&&m==='POST') {
       if(request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);

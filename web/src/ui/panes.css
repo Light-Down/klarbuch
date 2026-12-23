@@ -1,0 +1,8 @@
+.panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+.panes-detail { min-width: 0; max-width: 860px; }
+.panes-list { position: sticky; top: var(--space-5); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.pane-back { margin-top: calc(-1 * var(--space-3)); }
+@media (min-width: 1100px) {
+  .panes { grid-template-columns: 320px minmax(0, 1fr); }
+  .pane-back { display: none; }
+}

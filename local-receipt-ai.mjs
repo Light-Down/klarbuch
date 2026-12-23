@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { json, fail } from './common.mjs';
 import { secretVault, settingsStore } from './local-secrets.mjs';
-import { sha, berlinDate } from './local-storage.mjs';
+import { sha, berlinDate, currentDb } from './local-storage.mjs';
 import { owner } from './local-owner.mjs';
 import { ownerRule } from './local-rules.mjs';
 
@@ -224,18 +224,23 @@ export function anthropicExtractor({ apiKey, model, baseURL, meter = () => {} })
   };
 }
 
-const friendlyError = e => {
+/** Fehler der KI in einem Satz, den man ohne Technikwissen versteht. */
+export const friendlyError = e => {
   if (e instanceof Anthropic.AuthenticationError) return 'Der API-Schlüssel wurde abgelehnt. Bitte in den KI-Einstellungen prüfen.';
   if (e instanceof Anthropic.PermissionDeniedError) return 'Der API-Schlüssel darf dieses Modell nicht nutzen.';
   if (e instanceof Anthropic.RateLimitError) return 'Zu viele Anfragen auf einmal. Bitte gleich erneut versuchen.';
-  if (e instanceof Anthropic.BadRequestError) return 'Die KI konnte die Datei nicht verarbeiten: ' + String(e.message).slice(0, 160);
+  if (e instanceof Anthropic.PaymentRequiredError || e instanceof Anthropic.BadRequestError && /credit balance|billing/i.test(e.message)) return 'Das KI-Guthaben ist aufgebraucht. Bitte im Anthropic-Konto aufladen und danach erneut auslesen.';
+  if (e instanceof Anthropic.ContentTooLargeError || e instanceof Anthropic.BadRequestError && /too large|too long|exceeds?|maximum/i.test(e.message)) return 'Die Datei ist für die KI zu groß. Bitte kleiner speichern, aufteilen oder von Hand buchen.';
+  if (e instanceof Anthropic.BadRequestError && /password|encrypted/i.test(e.message)) return 'Die PDF-Datei ist mit einem Passwort geschützt. Bitte ohne Passwort speichern und neu hochladen.';
+  if (e instanceof Anthropic.BadRequestError || e instanceof Anthropic.UnprocessableEntityError) return 'Die KI konnte die Datei nicht lesen. Bitte ein klares Foto oder eine andere PDF-Datei nehmen oder von Hand buchen.';
+  if (e instanceof Anthropic.OverloadedError || e?.status === 529) return 'Die KI ist gerade überlastet. Bitte in ein paar Minuten erneut versuchen.';
   if (e instanceof Anthropic.APIConnectionError) return 'Die KI ist gerade nicht erreichbar. Bitte die Internetverbindung prüfen.';
   if (e instanceof Anthropic.APIError) return 'Die KI meldet einen Fehler (' + e.status + '). Bitte später erneut versuchen.';
   return e?.status ? e.message : 'Das Auslesen ist fehlgeschlagen.';
 };
 
 export function createReceiptAi({ store, worker, origin, root, reconcile = async () => {}, vault = secretVault(store.dataRoot, 'receipt-ai'), extractorFactory = anthropicExtractor, meter = () => {}, today = berlinDate }) {
-  const db = store.sqlite, settings = settingsStore(store);
+  const db = currentDb(store), settings = settingsStore(store);
   db.exec(`CREATE TABLE IF NOT EXISTS receipt_drafts (
     id TEXT PRIMARY KEY, created TEXT NOT NULL, updated TEXT NOT NULL, status TEXT NOT NULL,
     file_name TEXT NOT NULL, content_type TEXT NOT NULL, file_hash TEXT NOT NULL, file BLOB,
@@ -558,6 +563,11 @@ export function createReceiptAi({ store, worker, origin, root, reconcile = async
       const c = config(), key = await vault.get('anthropic');
       const filed = db.prepare("SELECT id,created,updated,status,file_name,content_type,file_hash,extraction,draft,error,model,usage,entry_id,version,origin FROM receipt_drafts WHERE status='private' ORDER BY updated DESC LIMIT 200").all();
       return json({ configured: !!(key || process.env.ANTHROPIC_API_KEY), keySource: key ? 'gespeichert' : process.env.ANTHROPIC_API_KEY ? 'Umgebung' : null, model: c.model, models: MODELS, categories: CATEGORIES, drafts: rows.map(view), private: filed.map(r => ({ id: r.id, fileName: r.file_name, origin: r.origin ? JSON.parse(r.origin) : null, reason: r.error, draft: r.draft ? JSON.parse(r.draft) : null, version: r.version, updated: r.updated })) });
+    }
+    // Nur die Einstellungen, ohne alle Entwürfe zu laden. Der Schlüssel selbst geht nie hinaus.
+    if (p === '/api/local/receipt-ai/settings' && m === 'GET') {
+      const key = await vault.get('anthropic');
+      return json({ configured: !!(key || process.env.ANTHROPIC_API_KEY), keySource: key ? 'gespeichert' : process.env.ANTHROPIC_API_KEY ? 'Umgebung' : null, model: config().model, models: MODELS });
     }
     if (m !== 'POST') fail('Methode nicht erlaubt.', 405);
     if (request.headers.get('Origin') !== u.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);

@@ -1,0 +1,81 @@
+.tax-hero { display: grid; gap: var(--space-5); }
+.tax-hero-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.tax-hero-head > div { flex: 1 1 260px; }
+.tax-hero .kpi-row .ko-kpi { background: var(--surface-raised); box-shadow: none; }
+.tax-amount { margin: 4px 0 6px; font-size: 32px; line-height: 38px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tax-refund { color: var(--positive); }
+.tax-note, .tax-foot { font-size: 13px; line-height: 18px; }
+.tax-ledger + .tax-note { margin-top: var(--space-3); }
+.tax-pad { padding: var(--space-4) var(--space-5) var(--space-3); }
+.tax-pad > * + * { margin-top: var(--space-3); }
+.tax-foot { padding: var(--space-3) var(--space-5) var(--space-4); }
+.tax-link { display: block; color: inherit; text-decoration: none; border-bottom: 1px solid var(--border); }
+
+.tax-ledger { padding: 0; list-style: none; }
+.tax-ledger li { display: flex; justify-content: space-between; gap: var(--space-4); padding: 10px 0; border-bottom: 1px solid var(--border); }
+.tax-ledger li > .num { flex: none; }
+.tax-ledger li:last-child { border-bottom: 0; }
+.tax-ledger .tax-minus { color: var(--text-muted); }
+.tax-ledger :is(.tax-sum, .tax-total) { border-top: 1px solid var(--border-strong); font-weight: 600; }
+.tax-ledger .tax-total { font-size: 17px; }
+
+.tax-list { display: grid; gap: var(--space-2); padding-left: 18px; }
+.tax-list small, .tax-bookings small { display: block; color: var(--text-muted); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.tax-details summary { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; color: var(--primary); font-weight: 500; list-style: none; }
+.tax-details summary::-webkit-details-marker { display: none; }
+.tax-details summary::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tax-details[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+
+.tax-steps { overflow: visible; }
+.tax-step { border-top: 1px solid var(--border); scroll-margin-top: var(--space-3); }
+.tax-step h3 { font-size: 15px; font-weight: 500; }
+.tax-step h3 .row { border-bottom: 0; }
+.tax-step .row-icon { width: 32px; height: 32px; font-size: 14px; font-weight: 600; }
+.tax-step [aria-expanded=true] .row-icon { background: var(--primary); color: var(--on-primary); }
+.tax-chevron { flex: none; width: 20px; height: 20px; color: var(--text-subtle); transition: transform var(--duration-fast); }
+[aria-expanded=true] > .tax-chevron { transform: rotate(180deg); }
+.tax-step-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-2) var(--space-5) var(--space-6); }
+.tax-step-body > * { min-width: 0; max-width: 760px; }
+.tax-suggest { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+
+.tax-home { max-width: 420px !important; }
+.tax-home-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.tax-home-head .ko-btn { width: 44px; height: 44px; font-size: 20px; }
+.tax-home-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: 13px; }
+.tax-home-grid button { min-height: 44px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-raised); font-size: 15px; font-variant-numeric: tabular-nums; touch-action: manipulation; }
+.tax-home-grid button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+.tax-home-grid .tax-today { border-color: var(--primary); }
+.tax-home-grid button:disabled { background: transparent; border-color: var(--border); color: var(--text-subtle); opacity: .6; cursor: default; }
+
+.tax-months { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.tax-month-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); }
+
+.tax-elster-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-4); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); }
+.tax-elster-main { display: grid; align-content: center; gap: 2px; min-height: 44px; }
+.tax-elster-value { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); }
+.tax-elster-text { color: var(--text-muted); font-weight: 500; }
+.tax-elster-sum { background: var(--surface-raised); }
+.tax-elster-sum .row-title { font-weight: 600; }
+.tax-elster-item .tax-details { grid-column: 1 / -1; }
+/* Am Handy stehen Worte wie „selbst ausfüllen“ unter dem Hinweis, damit er die ganze Breite hat. */
+@media (max-width: 640px) {
+  .tax-elster-words { grid-template-columns: minmax(0, 1fr); }
+  .tax-elster-words .tax-elster-main { min-height: 0; }
+  .tax-elster-words .tax-elster-value { justify-content: flex-start; margin-top: 4px; }
+}
+.tax-bookings { padding: 0; list-style: none; }
+.tax-bookings li { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.tax-bookings .num { flex: none; }
+
+.tax-bar { position: sticky; z-index: 4; bottom: var(--space-4); display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-overlay); box-shadow: var(--shadow-lg); }
+.tax-bar-text { flex: 1; min-width: 0; display: grid; font-variant-numeric: tabular-nums; }
+.tax-bar-text .ko-subtle { font-size: 12px; }
+
+@media (max-width: 900px) {
+  .tax-bar { bottom: calc(72px + env(safe-area-inset-bottom)); padding: var(--space-2) var(--space-3); }
+}
+@media (max-width: 640px) {
+  .tax-amount { font-size: 26px; line-height: 32px; }
+  .tax-pad, .tax-foot, .tax-elster-item, .tax-step-body { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .tax-elster-value { flex-direction: column; align-items: flex-end; justify-content: center; }
+}

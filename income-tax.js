@@ -12,7 +12,7 @@
  const socialFields=[['pension','Rente'],['health','Kranken'],['care','Pflege'],['unemployment','Arbeitslosen']];
  const miniFields=[['miniWageTax','Minijob Lohnsteuer'],['miniChurchTax','Minijob Kirchensteuer'],['miniSoli','Minijob Soli'],['miniPension','Minijob eigene Rente']];
  // Die Werte, die man im Jahr wirklich anfasst.
- const quickFields=[['plannedIncome','Erwartete Einnahmen bis Jahresende','Noch nicht gebuchte Aufträge'],['plannedExpense','Noch fehlende Ausgaben','Kamera, Software, Fahrten, Telefon …'],['plannedDepreciation','Abschreibungen','Teure Geräte, verteilt auf mehrere Jahre'],['employmentExpenses','Werbungskosten Hauptjob','Unter 1.230 € zählt die Pauschale'],['savedReserve','Schon zurückgelegt','Geld, das du für die Steuer beiseitegelegt hast']];
+ const quickFields=[['plannedIncome','Erwartete Einnahmen bis Jahresende','Noch nicht gebuchte Aufträge'],['plannedExpense','Noch fehlende Ausgaben','Kamera, Software, Fahrten, Telefon …'],['plannedDepreciation','Abschreibungen','Teure Geräte, verteilt auf mehrere Jahre'],['employmentExpenses','Werbungskosten Hauptjob','Unter 1.230 € zählt die Pauschale'],['unionDues','Gewerkschaftsbeitrag im Jahr','Zählt seit 2026 zusätzlich zur Pauschale'],['savedReserve','Schon zurückgelegt','Geld, das du für die Steuer beiseitegelegt hast']];
  const extraFields=[['otherSpecial','Weitere Sonderausgaben, z. B. Spenden'],['otherDeductions','Weitere bestätigte Abzüge'],['otherInsurance','Weitere Versicherungsbeiträge'],['extraChurchPaid','Zusätzlich gezahlte Kirchensteuer'],['churchRefunds','Erstattete Kirchensteuer'],['employerPension','Arbeitgeberanteil Rente (optional)'],['advanceIncomeTax','Einkommensteuer-Vorauszahlungen'],['advanceChurchTax','Kirchensteuer-Vorauszahlungen'],['advanceSoli','Soli-Vorauszahlungen']];
  const annualFields=[...quickFields,...extraFields];
  const scenarioName={flat:'Minijob pauschal versteuert',individual:'Minijob über Steuerklasse'};
@@ -26,7 +26,6 @@
 
  const monthTable=(data,fields,withState,label)=>`<div class="tablewrap" tabindex="0" role="region" aria-label="${esc(label)}, seitlich scrollbar"><table class="tax-months"><thead><tr><th>Monat</th>${withState?'<th>Stand</th>':''}${fields.map(([,l])=>'<th>'+esc(l)+'</th>').join('')}</tr></thead><tbody>${data.map(m=>`<tr data-tax-state="${m.state}"><th scope="row">${months[m.month-1]}</th>${withState?`<td><select data-month="${m.month}" data-state aria-label="${months[m.month-1]} · Stand">${[['actual','Abgerechnet'],['planned','Geplant'],['missing','Noch offen'],['none','Kein Einkommen']].map(([v,l])=>`<option value="${v}" ${m.state===v?'selected':''}>${l}</option>`).join('')}</select></td>`:''}${fields.map(([k,l])=>'<td>'+amountInput(`data-month="${m.month}" data-field="${k}"`,m[k],months[m.month-1]+' · '+l+' in Euro')+'</td>').join('')}</tr>`).join('')}</tbody></table></div>`;
 
- let taxNotes=[],foreignServices=[];
  // ---- Homeoffice-Tage als Kalender ----
  // Das Finanzamt will die einzelnen Tage sehen. Ein Klick auf einen Tag trägt ihn ein oder nimmt ihn wieder heraus.
  let homeDates=new Set(),homeMonth=0;
@@ -59,7 +58,7 @@
     <div class="tax-fields">${quickFields.map(([k,l,hint])=>`<label>${esc(l)}${amountInput(`data-annual="${k}"`,input[k],l)}<small>${esc(hint)}</small></label>`).join('')}</div>
     <h3>Pauschalen und anteilige Kosten</h3>
     <div class="tax-fields">
-     <label>Homeoffice-Tage${countInput('homeOfficeDays',input.homeOfficeDays,210,'Homeoffice-Tage')}<small>Tage, an denen du überwiegend zu Hause am Geschäft gearbeitet hast. 6 € pro Tag, höchstens 210 Tage. Wähle die Tage unten im Kalender aus, das Finanzamt kann die Daten verlangen.</small></label>
+     <label>Homeoffice-Tage${countInput('homeOfficeDays',input.homeOfficeDays,210,'Homeoffice-Tage')}<small>Tage, an denen du zu Hause fürs Geschäft gearbeitet hast. Hast du dafür keinen anderen Arbeitsplatz, zählt auch ein Tag, an dem du beim Hauptjob oder beim Kunden warst. 6 € pro Tag, höchstens 210 Tage. Wähle die Tage unten im Kalender aus, das Finanzamt kann die Daten verlangen.</small></label>
      <label>Handy und Internet im Monat${amountInput('data-shared="sharedMonthly"',input.sharedMonthly,'Handy und Internet im Monat')}<small>Zusammen, z. B. Handyvertrag plus Internet</small></label>
      <label>Davon geschäftlich in %${countInput('sharedPercent',input.sharedPercent,100,'Geschäftlicher Anteil in Prozent')}<small>Ehrlich schätzen und kurz notieren, warum</small></label>
      <label>Für wie viele Monate${countInput('sharedMonths',input.sharedMonths,12,'Monate mit geschäftlicher Nutzung')}<small>Seit du das Geschäft betreibst</small></label>
@@ -80,7 +79,7 @@
    <p class="tax-more-lead">Nur nötig, wenn sich etwas an deinen Lohnabrechnungen ändert oder du Vorauszahlungen, Spenden oder andere Abzüge hast. Die Werte sind schon aus deinen Abrechnungen übernommen.</p>
    <h3>Lohnabrechnungen Monat für Monat</h3>
    <p>Werte aus deinen Gehaltsabrechnungen. Gesamtbrutto inklusive steuerfreier Bezüge; ein leeres Steuer-Brutto übernimmt das Gesamtbrutto.</p>
-   ${(taxNotes=data.taxNotes||[],foreignServices=data.foreignServices||[],evidenceHtml(data.payrollEvidence,input.year,input.months))}
+   ${evidenceHtml(data.payrollEvidence,input.year,input.months)}
    ${monthTable(input.months,primaryFields,true,'Einkommen pro Monat')}
    <h3>Eigene Sozialbeiträge</h3>${monthTable(input.months,socialFields,false,'Sozialbeiträge pro Monat')}
    <div class="tax-actions"><button class="ko-btn ko-btn--secondary" id="tax-zeros" type="button">Leere Abzüge als 0 übernehmen</button></div>
@@ -96,7 +95,7 @@
   $('#tax-home').addEventListener('click',homeClick);section.querySelector('[data-count="homeOfficeDays"]').addEventListener('input',()=>renderHome());
   $('#tax-save').onclick=save;
   const take=$('#tax-suggest');if(take)take.onclick=()=>{const sg=data.suggestions;const set=(k,c)=>{const el=section.querySelector(`[data-annual="${k}"]`);if(el)el.value=euro(c);};set('plannedIncome',sg.income);set('plannedExpense',sg.expense);take.textContent='Übernommen';take.disabled=true;changed();};
-  render(data.result,null);preview();
+  render(data.result,null);renderElster(data.elster);preview();
  }
 
  function readInput(){const value=structuredClone(input);const amount=(s,nullable=false)=>s===''&&nullable?null:Math.round(Number(s)*100);
@@ -109,7 +108,7 @@
 
  // Vorschau plus Grenzbetrachtung: was kosten 100 € mehr Gewinn?
  async function preview(){const id=++previewId;let value;try{value=readInput();}catch{return;}
-  try{const [now,more]=await Promise.all([request('/calculate',value),request('/calculate',{...value,plannedIncome:value.plannedIncome+10000})]);if(id!==previewId)return;$('#tax-error').textContent='';last=now.result;render(now.result,more.result);}
+  try{const [now,more]=await Promise.all([request('/calculate',value),request('/calculate',{...value,plannedIncome:value.plannedIncome+10000})]);if(id!==previewId)return;$('#tax-error').textContent='';last=now.result;render(now.result,more.result);renderElster(now.elster);}
   catch(e){if(id===previewId)$('#tax-error').textContent=e.message;}}
 
  const pick=(r,id)=>r.scenarios.find(s=>s.id===id)||r.scenarios[0];
@@ -156,7 +155,6 @@
   </ul>
   <p class="tax-note">Grundfreibetrag ${r.tariffYear||r.year}: ${money(r.basicAllowance||1234800)}. Arbeitslohn ${money(r.gross)} brutto, ${r.minijob?'Minijob '+money(r.minijob)+', ':''}${r.actualGross?'davon '+money(r.actualGross)+' abgerechnet':''}.</p>`;
   renderStored(r);
-  renderElster(r,s);
  }
 
 
@@ -169,73 +167,25 @@
    ${sg.expense?`<li>Abos, die bis Dezember noch abbuchen: ${money(sg.expense)} <small>${abo}</small></li>`:''}</ul>
    <button class="btn" id="tax-suggest" type="button">Vorschlag übernehmen</button><small class="tax-suggest-hint">Zählt nur, was bis 31.12. wirklich auf dem Konto eingeht oder abgeht.</small></div>`;}
 
- // ELSTER-Hilfe: welcher Betrag in welche Anlage gehört. Feldnamen statt Zeilennummern,
- // weil die Zeilen in den Vordrucken jedes Jahr wandern.
- const REST='Übrige unbeschränkt abziehbare Betriebsausgaben',PHONE='Aufwendungen für Telekommunikation',TOOLS='Arbeitsmittel (Bürobedarf, Porto, Fachliteratur)';
- const EUER={'Software & Abos':'Laufende EDV-Kosten','Zahlungsgebühren':'Übrige unbeschränkt abziehbare Betriebsausgaben','Werbung':'Werbekosten','Telefon & Internet':'Aufwendungen für Telekommunikation','Fortbildung':'Fortbildungskosten','Reisekosten':'Übernachtungs- und Reisenebenkosten','Versicherungen':'Beiträge, Gebühren, Abgaben und Versicherungen','Miete':'Miete/Leasing für bewegliche Wirtschaftsgüter','Material & Waren':TOOLS,'Bankgebühren':REST};
- // „Büro & Telefon“ und „Fahrtkosten“ verteilen sich im Vordruck auf zwei Felder. Welches gilt, sagt die Beschreibung der Buchung.
- const PHONE_WORDS=/telefon|telekom|mobilfunk|handy(?:vertrag|tarif|rechnung|kosten|guthaben)|internet|\bdsl\b|glasfaser|vodafone|fraenk|lycamobile|lycatel|congstar|\bo2\b|1&1|1und1|aldi ?talk|simyo|freenet|klarmobil|prepaid|\bsim\b/i;
- const CAR_WORDS=/\bkm\b|kilometer|privatwagen|privatauto|eigene[mns]? auto/i;
- const euerField=x=>{const text=String(x.description||'');
-  if(x.category==='Büro & Telefon')return PHONE_WORDS.test(text)?PHONE:TOOLS;
-  if(x.category==='Fahrtkosten')return CAR_WORDS.test(text)?'Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)':'Sonstige tatsächliche Fahrtkosten';
-  return EUER[x.category]||REST;};
- const homeHint=v=>{const list=v.homeOfficeDates||[],open=v.homeOfficeDays-list.length;return (list.length?'Tage: '+list.map(germanDay).join(', ')+'. ':'')+(open>0?(list.length?'Für '+open+(open===1?' Tag':' Tage'):'Für alle Tage')+' fehlt noch das Datum als Nachweis.':'');};
- // Umsatzsteuer: Kleinunternehmer brauchen normalerweise keine Erklärung (§ 19 UStG). Ausnahme sind Leistungen ausländischer
- // Anbieter ohne ausgewiesene Umsatzsteuer: Dann schuldet der Kunde sie selbst (§ 13b) und muss sie melden (§ 18 Abs. 4a).
- function vatGroup(yr){const by=s=>foreignServices.filter(x=>x.status===s),names=l=>l.map(x=>x.vendor+' '+money(x.gross)).join(', '),none=by('none'),unknown=by('unknown'),shown=by('shown'),gross=none.reduce((a,x)=>a+x.gross,0);
-  return ['Umsatzsteuer','Als Kleinunternehmer gibst du normalerweise keine Umsatzsteuererklärung ab. Eine Ausnahme gibt es bei ausländischen Anbietern, die keine Umsatzsteuer berechnen: Dann kann die Steuer bei dir liegen (§ 13b UStG), und du musst eine Voranmeldung und eine Umsatzsteuererklärung abgeben.',[
-   none.length?['Ausländische Anbieter ohne Umsatzsteuer auf dem Beleg',gross,names(none)+'. Darauf könnten 19 % anfallen, das wären etwa '+money(Math.round(gross*.19))+'. Kläre mit dem Finanzamt oder einer Steuerberatung, ob du sie melden musst.']:null,
-   unknown.length?['Ausländische Anbieter, Beleg noch prüfen',unknown.reduce((a,x)=>a+x.gross,0),names(unknown)+'. Schau auf der Rechnung nach, ob Umsatzsteuer ausgewiesen ist.']:null,
-   shown.length?['Umsatzsteuer steht auf dem Beleg',null,shown.map(x=>x.vendor).join(', ')]:null,
-   !foreignServices.length?['Ausländische Anbieter',null,'In '+yr+' ist keiner der bekannten ausländischen Anbieter gebucht.']:null]];}
- let elsterRows=[],elsterModel=null;
+ // ELSTER-Hilfe: Das Modell (Felder, Zeilen, Beträge, Prüfpunkte) kommt fertig vom Server, siehe tax-elster.mjs.
+ let elsterModel=null;
  // Excel mit aufklappbaren Details. tax-export.js wird erst beim ersten Klick geladen.
  function loadExport(){return window.klarbuchTaxXlsx?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='/tax-export.js';s.onload=ok;s.onerror=()=>no(Error('Der Excel-Export konnte nicht geladen werden.'));document.head.append(s);});}
  async function excel(year){try{await loadExport();const blob=window.klarbuchTaxXlsx.build(elsterModel);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Klarbuch-ELSTER-'+year+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){toast(e.message);}}
- function renderElster(r,s){const box=$('#tax-elster');if(!box)return;const v=readSafe();
-  const all=(typeof records!=='undefined'?records:[]).filter(x=>String(x.date).startsWith(String(r.year))&&!x.archived&&(x.classification||'operating')==='operating'),rows=all.filter(x=>x.type!=='income'),incomeRows=all.filter(x=>x.type==='income');
-  const booking=x=>({kind:'booking',date:x.date,description:x.description,category:x.category,amount:Math.abs(x.amount),note:x.note||''});
-  const lines=new Map();for(const x of rows){const f=euerField(x);const e=lines.get(f)||{amount:0,parts:new Set(),items:[]};e.amount+=Math.abs(x.amount);e.parts.add(x.category||'Sonstiges');e.items.push(booking(x));lines.set(f,e);}
-  if(r.allowances?.shared){const f=PHONE,e=lines.get(f)||{amount:0,parts:new Set(),items:[]};e.amount+=r.allowances.shared;e.parts.add('Handy und Internet, '+v.sharedPercent+' % geschäftlich');e.items.push({kind:'calc',label:'Handy und Internet (Pauschale aus der Steuerplanung)',calc:money(v.sharedMonthly)+' im Monat × '+v.sharedPercent+' % × '+v.sharedMonths+' Monate',gross:v.sharedMonthly*v.sharedMonths,share:v.sharedPercent,amount:r.allowances.shared});lines.set(f,e);}
-  const booked=r.business.income-[...lines.values()].reduce((a,e)=>a+e.amount,0)-(r.allowances?.homeOffice||0)-(r.business.depreciation||0);
-  const sum=k=>(v.months||[]).filter(m=>['actual','planned'].includes(m.state)).reduce((a,m)=>a+(m[k]??0),0);
-  const flat=s.id==='flat'&&v.minijobTaxation!=='individual';
-  const groups=[
-   ['Anlage EÜR','Einnahmen-Überschuss-Rechnung für dein Geschäft. Muss elektronisch übermittelt werden.',[
-    ['Betriebseinnahmen als umsatzsteuerlicher Kleinunternehmer',r.business.income,'Alle Kundenzahlungen, die '+r.year+' eingegangen sind','',incomeRows.map(booking)],
-    ...[...lines].map(([f,e])=>[f,e.amount,[...e.parts].join(', ')+(f===TOOLS?'. Einzelne Geräte, die man allein nutzen kann und die höchstens 800 € netto kosten, gehören ins Feld „Geringwertige Wirtschaftsgüter“.':''),'',e.items]),
-    r.allowances?.homeOffice?['Tagespauschale für die Tätigkeit in der häuslichen Wohnung',r.allowances.homeOffice,v.homeOfficeDays+' Tage × 6 €. '+homeHint(v),'',[{kind:'calc',label:'Homeoffice-Pauschale',calc:v.homeOfficeDays+' Tage × 6 €'+(v.homeOfficeDays*600>r.allowances.homeOffice?', gedeckelt auf 1.260 €':''),gross:v.homeOfficeDays*600,share:100,amount:r.allowances.homeOffice}]]:null,
-    r.business.depreciation?['Absetzung für Abnutzung (AfA) auf bewegliche Wirtschaftsgüter',r.business.depreciation,'Geräte über 800 € netto']:null,
-    ['Steuerpflichtiger Gewinn',booked,'ELSTER rechnet ihn selbst aus. Zum Vergleich mit dieser Zahl.'+(v.plannedIncome||v.plannedExpense?' Geplante Werte bis Jahresende sind hier nicht enthalten, nur was gebucht ist.':''),'sum']]],
-   ['Anlage G','Einkünfte aus Gewerbebetrieb, weil du ein Gewerbe angemeldet hast.',[
-    ['Gewinn als Einzelunternehmer (Fotografie und Webdesign)',booked,'Gleicher Betrag wie der Gewinn aus der EÜR','sum']]],
-   ['Anlage N','Dein Lohn aus dem Hauptjob. Die Werte kommen aus der Lohnsteuerbescheinigung und lassen sich in ELSTER per Belegabruf übernehmen.',[
-    ['Bruttoarbeitslohn',r.taxableGross,'Steuer-Brutto laut Abrechnungen'],
-    ['Lohnsteuer',sum('wageTax'),''],
-    sum('soli')?['Solidaritätszuschlag',sum('soli'),'']:null,
-    sum('churchTax')?['Kirchensteuer',sum('churchTax'),'']:null,
-    ['Werbungskosten',v.employmentExpenses>123000?v.employmentExpenses:0,v.employmentExpenses>123000?'Liegt über der Pauschale, einzeln eintragen':'Nichts eintragen. ELSTER zieht die Pauschale von 1.230 € automatisch ab.']]],
-   ['Anlage Vorsorgeaufwand','Sozialbeiträge aus dem Hauptjob. Kommen ebenfalls über den Belegabruf.',[
-    ['Arbeitnehmeranteil Rentenversicherung',sum('pension'),''],
-    ['Krankenversicherung',sum('health'),''],
-    ['Pflegeversicherung',sum('care'),''],
-    ['Arbeitslosenversicherung',sum('unemployment'),'']]],
-   vatGroup(r.year),
-   ['Nicht eintragen','Steht nicht in der Erklärung, aber gut zu wissen.',[
-    ['Minijob',r.minijob,flat?'Pauschal versteuert, der Arbeitgeber hat die Steuer schon bezahlt. Gehört nicht in die Erklärung.':'Läuft über deine Steuerklasse und erscheint dann als eigene Lohnsteuerbescheinigung in Anlage N.'],
-    ...taxNotes.map(([field,hint])=>[field,null,hint]),
-    ['Gewerbesteuer',null,booked<2450000?'Gewinn unter dem Freibetrag von 24.500 €, also keine Gewerbesteuer und keine Gewerbesteuererklärung.':'Gewinn über 24.500 €: Gewerbesteuererklärung ist nötig.']]]];
-  elsterRows=[];for(const [form,,items] of groups)for(const it of items)if(it)elsterRows.push([form,it[0],it[1],it[2]]);
-  elsterModel={year:r.year,groups:groups.map(([form,lead,items])=>({form,lead,items:items.filter(Boolean).map(([field,amount,hint,cls,details])=>({field,amount,hint,sum:cls==='sum',details:details||[]}))})),expenses:rows.map(booking),fieldFor:c=>[...new Set(rows.filter(x=>(x.category||'Sonstiges')===c).map(euerField))].join(' / ')||EUER[c]||REST,
-   flat:[r.allowances?.homeOffice?{label:'Homeoffice-Pauschale',gross:v.homeOfficeDays*600,share:null,amount:r.allowances.homeOffice,calc:v.homeOfficeDays+' Tage × 6 € (höchstens 1.260 € im Jahr). '+homeHint(v)}:null,r.allowances?.shared?{label:'Handy und Internet (Steuerplanung)',gross:v.sharedMonthly*v.sharedMonths,share:v.sharedPercent,amount:r.allowances.shared,calc:money(v.sharedMonthly)+' im Monat × '+v.sharedPercent+' % × '+v.sharedMonths+' Monate'}:null].filter(Boolean),
-   footer:'Stand '+new Date().toLocaleDateString('de-DE')+'. Schätzung, keine Steuerberatung.'};
-  box.innerHTML=`<div class="tax-elster-head"><h2>Für deine Steuererklärung in ELSTER</h2><div class="tax-actions"><button class="btn" id="tax-print" type="button">Als PDF sichern</button><button class="btn" id="tax-csv" type="button">Als Excel</button></div></div>
-   <p>Welcher Betrag in welche Anlage gehört. In ELSTER findest du die Stelle über den Feldnamen. Die Zeilennummern ändern sich jedes Jahr, deshalb stehen sie hier nicht.</p>
-   ${groups.map(([form,lead,items])=>`<section class="tax-elster-form"><h3>${esc(form)}</h3><p>${esc(lead)}</p><table class="tax-figures"><tbody>${items.filter(Boolean).map(([f,a,h,c])=>`<tr class="${c==='sum'?'is-sum':''}"><td>${esc(f)}${h?`<small>${esc(h)}</small>`:''}</td><td>${a==null?'':money(a)}</td></tr>`).join('')}</tbody></table></section>`).join('')}
-   <p class="tax-note">Stand ${new Date().toLocaleDateString('de-DE')}. Abgabe ohne Steuerberater bis 31. Juli ${r.year+1}. Belege nicht mitschicken, aber 10 Jahre aufheben. Schätzung, keine Steuerberatung.</p>`;
-  $('#tax-print').onclick=()=>{document.body.classList.add('tax-printing');const done=()=>{document.body.classList.remove('tax-printing');removeEventListener('afterprint',done);};addEventListener('afterprint',done);print();};
-  $('#tax-csv').onclick=()=>excel(r.year);
+ async function elsterPdf(button){if(dirty){toast('Bitte zuerst speichern. Das PDF zeigt den gespeicherten Stand.');return;}
+  const y=input.year;button.disabled=true;button.textContent='PDF wird erstellt …';
+  try{const r=await fetch('/api/local/income-tax/elster.pdf?year='+y);if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Das PDF konnte nicht erstellt werden.');
+   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='ELSTER-Ausfuellhilfe-'+y+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+  catch(e){toast(e.message);}finally{button.disabled=false;button.textContent='Als PDF sichern';}}
+ function renderElster(m){const box=$('#tax-elster');if(!box||!m)return;elsterModel=m;
+  const entry=i=>i.entry||(i.amount==null?(i.line?'selbst ausfüllen':''):money(i.amount));
+  box.innerHTML=`<div class="tax-elster-head"><h2>Für deine Steuererklärung in ELSTER</h2><div class="tax-actions"><button class="btn" id="tax-pdf" type="button">Als PDF sichern</button><button class="btn" id="tax-csv" type="button">Als Excel</button></div></div>
+   <p>Welcher Betrag in welches Feld gehört.${m.formYear?' Die Zeilen gelten für die Vordrucke '+m.formYear+'.':' Die Zeilen für '+m.year+' sind noch nicht hinterlegt. Suche in ELSTER nach dem Feldnamen.'}</p>
+   ${m.checks.length?`<section class="tax-elster-form"><h3>Vor dem Absenden klären</h3><ul class="tax-checks">${m.checks.map(c=>`<li class="${c.level==='todo'?'is-todo':''}"><strong>${esc(c.title)}</strong><small>${esc(c.text)}</small></li>`).join('')}</ul></section>`:''}
+   ${m.groups.map(g=>`<section class="tax-elster-form"><h3>${esc(g.form)}</h3><p>${esc(g.lead)}</p><table class="tax-figures"><tbody>${g.items.map(i=>`<tr class="${i.sum?'is-sum':''}"><td>${i.line?`<span class="tax-line">Zeile ${i.line}</span> `:''}${esc(i.field)}${i.hint?`<small>${esc(i.hint)}</small>`:''}</td><td>${esc(entry(i))}</td></tr>`).join('')}</tbody></table></section>`).join('')}
+   <p class="tax-note">${esc(m.footer)}</p>`;
+  $('#tax-pdf').onclick=e=>elsterPdf(e.currentTarget);
+  $('#tax-csv').onclick=()=>excel(m.year);
  }
 
  // Überblick, was in Klarbuch tatsächlich hinterlegt ist: Buchungen, Lohn, Pauschalen, Planwerte.

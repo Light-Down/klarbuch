@@ -144,6 +144,8 @@ Unter „Steuern“ schätzt du deine Einkommensteuer für das Jahr. Die Seite i
 
 Mit „Vorschau berechnen“ siehst du das Ergebnis, ohne zu speichern; „Planung speichern“ übernimmt deine Eingaben. Gehalt und Minijob erzeugen keine betrieblichen Buchungen. Die Berechnung ist eine Schätzung für den Standardfall (Einzelveranlagung, ohne Kinder) und ersetzt keine Steuerberatung.
 
+Unter „Für deine Steuererklärung in ELSTER“ steht, welcher Betrag in welches Feld gehört und was vor dem Absenden noch zu klären ist. „Als PDF sichern“ erstellt daraus eine Ausfüllhilfe zum Abhaken, mit Zeilennummern und den Buchungen hinter jedem Betrag. Das PDF zeigt den gespeicherten Stand. Klarbuch übermittelt nichts an ELSTER.
+
 14. Jahresübersicht und Sicherung
 
 Wähle oben das Jahr und öffne „Jahresübersicht“. Prüfe die erfassten Zahlungen, fehlende Belege, Anlagen und die vorläufige EÜR-Vorbereitung. Die Übersicht ist keine amtliche EÜR und wird nicht an ELSTER übermittelt.

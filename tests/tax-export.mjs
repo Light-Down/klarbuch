@@ -7,11 +7,11 @@ const X=window.klarbuchTaxXlsx,b=(date,description,category,amount,note='')=>({k
 assert.deepEqual(X.shareOf('Abbuchung · 1.042,98 €, davon 20 % geschäftlich',20860),{gross:104298,share:20});
 assert.deepEqual(X.shareOf('',500),{gross:500,share:100});
 const sw=[b('2026-10-03','Textbot Business · Okt','Software & Abos',1400),b('2026-11-03','Textbot Business · Nov','Software & Abos',1400)];
-const blob=X.build({year:2026,groups:[{form:'Anlage EÜR',lead:'x',items:[{field:'Laufende EDV-Kosten',amount:2800,hint:'',details:sw},{field:'Tagespauschale',amount:3600,hint:'',details:[{kind:'calc',label:'Homeoffice-Pauschale',calc:'6 Tage × 6 €',gross:3600,share:100,amount:3600}]}]}],expenses:sw,fieldFor:()=>'Laufende EDV-Kosten',flat:[],footer:''});
+const blob=X.build({year:2026,groups:[{form:'Anlage EÜR',lead:'x',items:[{line:51,field:'Laufende EDV-Kosten',amount:2800,hint:'',details:sw},{field:'Tagespauschale',amount:3600,hint:'',details:[{kind:'calc',label:'Homeoffice-Pauschale',calc:'6 Tage × 6 €',gross:3600,share:100,amount:3600}]}]}],expenses:sw.map(e=>({...e,field:'Laufende EDV-Kosten'})),flat:[],footer:''});
 const files=readZip(Buffer.from(await blob.arrayBuffer()));
 const names=[...files.keys()];for(const n of ['[Content_Types].xml','xl/workbook.xml','xl/styles.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml','xl/worksheets/sheet3.xml'])assert.ok(names.includes(n),n);
 const s1=Buffer.from(files.get('xl/worksheets/sheet1.xml')).toString();
-assert.match(s1,/outlineLevel="3" hidden="1"/,'Einzelbuchungen eingeklappt');assert.match(s1,/collapsed="1"/);assert.match(s1,/6 Tage × 6 €/);assert.match(s1,/<v>28<\/v>/,'Jahressumme je Anbieter');
+assert.match(s1,/outlineLevel="3" hidden="1"/,'Einzelbuchungen eingeklappt');assert.match(s1,/collapsed="1"/);assert.match(s1,/6 Tage × 6 €/);assert.match(s1,/Zeile 51: Laufende EDV-Kosten/);assert.match(Buffer.from(files.get('xl/worksheets/sheet2.xml')).toString(),/Laufende EDV-Kosten/);assert.match(s1,/<v>28<\/v>/,'Jahressumme je Anbieter');
 // Textbot: 11 € privat, 14 € geschäftlich, sonst offen lassen
 const tx=(amount,party='Textbot',text='TEXTBOT SUBSCR')=>({amount,party,text});
 assert.equal(obviousSuggestion(tx(-1100)).kind,'private');

@@ -26,3 +26,7 @@ const defaults = {
 };
 export const owner = { ...defaults, ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}) };
 export const ownerText = text => owner.texts.reduce((out, [from, to]) => out.split(from).join(to), text);
+// Für gebaute Skripte (/neu): Der eigene Text landet mitten in einer Zeichenkette. Anführungszeichen, Zeilenumbrüche
+// und Ähnliches werden maskiert, damit ein eigener Text nie das ganze Skript unbrauchbar macht.
+const inScript = text => JSON.stringify(text).slice(1, -1).replace(/['`]/g, '\\$&').replaceAll('${', '\\${');
+export const ownerTextInScript = text => owner.texts.reduce((out, [from, to]) => out.split(from).join(inScript(to)), text);
