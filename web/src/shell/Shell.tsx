@@ -8,6 +8,7 @@ import { allItems, areas, Icon, oldView, mobileItems, settingsItem, type NavItem
 import { useBadges } from './badges';
 import { ConnectionNote } from './Connection';
 import { EnvironmentPicker } from './EnvironmentPicker';
+import { FileHost } from './FileViewer';
 import { Logo } from './Logo';
 import { MoreSheet, scanIcon } from './MoreSheet';
 import { NavLink } from './NavLink';
@@ -79,12 +80,14 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
         {mobileItems.slice(0, 2).map(item => link(item))}
         <button type="button" className="scan-button" aria-label="Beleg scannen" onClick={openScan}>{scanIcon}</button>
         {mobileItems.slice(2).map(item => link(item))}
-        <button type="button" className="nav-link" aria-haspopup="dialog" onClick={() => setMore(true)}>
+        <button type="button" className="nav-link" aria-haspopup="dialog" aria-current={mobileItems.some(item => item.id === screen) ? undefined : 'true'} onClick={() => setMore(true)}>
           <Icon><path d="M4 7h16M4 12h16M4 17h16" /></Icon><span className="nav-name">Mehr</span>
+          {badges.bank && badges.bank.count > 0 && <span className="badge" aria-label={badges.bank.label}>{badges.bank.count}</span>}
         </button>
       </nav>
       {more && <MoreSheet onClose={() => setMore(false)} link={link} old={old} />}
       <ScanHost />
+      <FileHost />
       <AskHost area={areaId} />
     </div>
   );

@@ -562,7 +562,7 @@ export function createBank({ store, worker, origin, environment = { testing: fal
     return accounts.length;
   }
 
-  const page = (title, text, ok) => new Response(`<!doctype html><meta charset="utf-8"><title>Klarbuch · ${title}</title><body style="font:16px system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;color:#263b32"><h1 style="font-size:22px">${title}</h1><p>${text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p><p><a href="/" style="color:#216352">Zurück zu Klarbuch</a></p>${ok ? '<script>setTimeout(()=>location.replace("/#bank"),1500)</script>' : ''}</body>`, { status: ok ? 200 : 400, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  const page = (title, text, ok) => new Response(`<!doctype html><meta charset="utf-8">${ok ? '<meta http-equiv="refresh" content="2;url=/neu/bank">' : ''}<title>Klarbuch · ${title}</title><body style="font:16px system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;color:#263b32"><h1 style="font-size:22px">${title}</h1><p>${text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p><p><a href="/neu/bank" style="color:#216352">Zurück zu Klarbuch</a></p></body>`, { status: ok ? 200 : 400, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 
   async function route(request) {
     const u = new URL(request.url), p = u.pathname, m = request.method;

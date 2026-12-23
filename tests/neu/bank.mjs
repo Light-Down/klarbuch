@@ -102,9 +102,13 @@ await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, 
   await page.getByRole('heading', { name: /Vorschlag passt/ }).waitFor({ state: 'detached' });
   for (const tx of easy) assert.notEqual((await byId(tx.id)).status, 'open');
 
+  // Suche und Filter gibt es erst ab sechs offenen Umsätzen. Wie viele Beispiele übrig sind, hängt vom Datum ab: mit Aussortiertem auffüllen.
+  const missing = 8 - (await state()).transactions.filter(tx => tx.status === 'open').length;
+  if (missing > 0) for (const tx of (await api('/api/local/bank/erledigt?art=privat&limit=20')).transactions.slice(0, missing)) await api('/api/local/bank/' + tx.id + '/reopen', {});
+
   // Rechner: Suche und Filter stehen in der Adresse, Erledigtes lädt stückweise, Aussortiertes lässt sich zurückholen.
   const desk = await open('bank'), box = desk.locator('dialog[open]'); await desk.locator('.bank-card').first().waitFor(); await checkLayout(desk);
-  const rest = (await state()).transactions.filter(tx => tx.status === 'open');
+  const rest = (await state()).transactions.filter(tx => tx.status === 'open' && !isSure(tx)); // Eindeutige stehen als Zeilen darunter
   await desk.getByRole('searchbox').fill(rest[0].title); await desk.waitForURL(/q=/); await desk.waitForFunction(n => document.querySelectorAll('.bank-card').length === n, rest.filter(tx => matches(tx, rest[0].title)).length);
   await desk.getByRole('searchbox').fill('gibtesnicht'); await desk.getByText('Nichts gefunden.').waitFor(); await desk.getByRole('button', { name: 'Filter zurücksetzen' }).click();
   await desk.getByRole('button', { name: 'Eingänge' }).click(); await desk.waitForURL(/art=eingaenge/); assert.equal(await desk.locator('.bank-card').count(), rest.filter(tx => tx.amount > 0).length);

@@ -15,7 +15,7 @@ try {
     const say = text => page.getByText(text).first().waitFor();
     // Ein Blatt ist erst ganz zu, wenn auch sein Eintrag im Verlauf weg ist.
     const closed = () => page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.layer);
-    const more = async target => { await tap('Mehr'); await dialog.getByRole('link', { name: target, exact: true }).tap(); await closed(); };
+    const more = async target => { await page.locator('.bottom-bar').getByRole('button', { name: /^Mehr/ }).tap(); await dialog.getByRole('link', { name: target, exact: true }).first().tap(); await closed(); };
     const mine = async kind => (await api('/api/invoices')).find(row => row.kind === kind && JSON.parse(row.data).customer === name);
     const income = async () => (await api('/api/entries')).filter(entry => entry.type === 'income' && !entry.voided).reduce((sum, entry) => sum + entry.amount, 0);
     const before = await income();
@@ -68,7 +68,7 @@ try {
     await tap('Fertig', dialog); await closed();
 
     // 9. Bankumsatz buchen.
-    await page.getByRole('link', { name: /^Bank/ }).first().tap(); const card = page.locator('.bank-card').first(); await card.waitFor(); const id = await card.getAttribute('data-id');
+    await more(/^Bankkonto/); const card = page.locator('.bank-card').first(); await card.waitFor(); const id = await card.getAttribute('data-id');
     await tap('Buchen', page.locator(`.bank-card[data-id="${id}"]`)); await tap('Beleg anhängen'); await dialog.getByRole('link', { name: 'Buchung öffnen' }).waitFor(); await checkLayout(page);
     assert.equal((await api('/api/local/bank/umsatz/' + id)).transaction.status, 'booked');
     await page.goBack(); await closed(); assert.match(page.url(), /\/neu\/bank/, 'die Zurück-Taste schließt nur das Blatt');

@@ -13,7 +13,11 @@ Die Leiste links führt zu allen Bereichen:
 - „Historie“: jede Korrektur und jedes Storno mit Zeitpunkt und Grund.
 - „Anlagen“: Kamera, Objektive und weitere Anschaffungen.
 
-Ganz oben in der Leiste wechselst du zwischen „Buchhaltung“, „CRM“ und „Finanzen“. Unten in der Leiste findest du das Zahnrad „Einstellungen“ und darunter die Umgebung, in der du gerade arbeitest. Auf dem Handy liegt die Navigation unten mit Übersicht, Bank, Belege und Rechnungen; unter „Mehr“ findest du alle weiteren Bereiche.
+Ganz oben in der Leiste wechselst du zwischen „Buchhaltung“, „CRM“ und „Finanzen“. Unten in der Leiste findest du das Zahnrad „Einstellungen“ und darunter die Umgebung, in der du gerade arbeitest. Auf dem Handy liegt die Navigation unten: links „Übersicht“ und „Belege“, in der Mitte der runde Knopf zum Scannen eines Belegs, rechts „Rechnungen“ und „Mehr“. Unter „Mehr“ findest du das Bankkonto und alle weiteren Bereiche. Die Zahl an „Mehr“ sagt dir, wie viele Kontoumsätze noch zu prüfen sind.
+
+Öffnest du am Handy einen Beleg oder ein PDF, erscheint die Datei über der Seite. „Zurück“ bringt dich dorthin, wo du warst; über „Teilen oder sichern“ gibst du sie weiter.
+
+Die frühere Oberfläche gibt es weiterhin: „Zurück zur alten Ansicht“ steht am Mac unten in der Leiste und am Handy unter „Mehr“.
 
 Oben auf jeder Seite steht das Feld „Frag Klarbuch …“ (am Handy das Funkel-Zeichen, am Mac auch mit der Taste /). Dort fragst du Klarbuch in eigenen Worten, etwa „Wer hat noch nicht bezahlt?“. Die Antwort beginnt mit der Zahl und führt mit einem Link in die passende Ansicht. Klarbuch liest dabei nur und ändert nichts.
 

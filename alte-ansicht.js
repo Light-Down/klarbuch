@@ -1,6 +1,6 @@
 // Verbindung zwischen alter und neuer Oberfläche (/neu):
 // 1. Knopf „Neue Ansicht“ in der Seitenleiste (am Handy steht er im Blatt „Mehr“, siehe night-ui.js).
-// 2. Sprungziele: /#seite=<bereich> oder /#seite=<bereich>/<reiter>, z. B. /#seite=entries oder /#seite=crm/customers.
+// 2. Sprungziele: /alt#seite=<bereich> oder /alt#seite=<bereich>/<reiter>, z. B. /alt#seite=entries oder /alt#seite=crm/customers.
 //    Die neue Oberfläche verlinkt damit alle Bildschirme, die es dort noch nicht gibt.
 (() => {
   const pages = ['overview', 'invoices', 'entries', 'bank', 'receipts', 'report', 'month', 'taxes', 'ki', 'settings', 'history', 'assets', 'guide'];

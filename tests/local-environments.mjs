@@ -40,14 +40,14 @@ try {
   for(const id of ['main','test']) {
     assert.deepEqual(await request(id,'/api/entries'),[]);
     const status=await request(id,'/api/local/status');assert.equal(status.hasData,false);assert.equal(status.environment.id,id);
-    const html=await (await fetch(profiles[id].origin)).text();assert.ok(html.includes(`data-environment="${id}"`));assert.ok(html.includes('aria-label="Umgebung"'));assert.equal((html.match(/class="ico"><svg/g)||[]).length,18);
+    const html=await (await fetch(profiles[id].origin+'/alt')).text();assert.ok(html.includes(`data-environment="${id}"`));assert.ok(html.includes('aria-label="Umgebung"'));assert.equal((html.match(/class="ico"><svg/g)||[]).length,18);
     assert.equal(html.includes('<script src="/stripe-sandbox.js">'),true);
     // Einstellungen, Leistengruppierung und Rechnungsansichten in beiden Umgebungen; Online-Abrechnung nur im Test.
     for(const asset of ['/settings.js','/settings.css','/workspace-ui.js','/workspace-ui.css','/invoice-list.js','/invoice-editor.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
     assert.ok(html.indexOf('/settings.js')<html.indexOf('/workspace-ui.js'));
     assert.equal(html.includes('/online-sync.js'),id==='test');
     // Gleiche Oberfläche in allen Umgebungen: nur Sandbox-Abgleich und „Echte Daten übernehmen“ gibt es allein im Test.
-    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/scan2.js','/scan2.css','/settings2.css','/report2.js','/alte-ansicht.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
+    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/scan2.js','/scan2.css','/datei-ansicht.js','/datei-ansicht.css','/settings2.css','/report2.js','/alte-ansicht.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
     assert.equal(html.includes('/live-copy.js'),id==='test');
     pageAssets[id]=[...html.matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]).filter(x=>!['/online-sync.js','/live-copy.js'].includes(x));
     assert.ok(!html.includes('${'),'keine unausgewerteten Platzhalter im HTML');

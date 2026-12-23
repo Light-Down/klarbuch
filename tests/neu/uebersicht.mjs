@@ -33,7 +33,7 @@ await neuTest('Übersicht: Beträge wie alt, Aufgaben, Jahresverlauf, Grenzen, H
   await add(last + '-02-10', 'income', '1000.55'); await add(last + '-03-11', 'expense', '333.33'); await add(last + '-05-12', 'expense', '80.10'); await add(last + '-05-20', 'income', '19.99');
   await add(day, 'expense', '7.77', { classification: 'private' }); await add(day, 'income', '0.29');
 
-  const old = await open(); await old.goto(server.origin + '/'); await old.locator('#kb-k-open').waitFor();
+  const old = await open(); await old.goto(server.origin + '/alt'); await old.locator('#kb-k-open').waitFor();
   const page = await open(''); await page.locator('.ov-kpi').nth(3).waitFor();
   const oldValue = id => old.locator(id).textContent().then(digits), kpi = name => page.locator('.ov-kpi', { hasText: name }).locator('.ko-kpi__value').textContent().then(digits);
   const same = async label => {

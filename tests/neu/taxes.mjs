@@ -56,7 +56,7 @@ await neuTest('Steuern: Zahlen, Angaben, Kalender, Lohn, Grenzen, ELSTER', async
 
   // Überblick: dieselbe Überschrift und derselbe Rechenweg wie in der alten Ansicht, in beiden Minijob-Varianten.
   const page = await open('taxes'), old = await open('');
-  await old.goto(server.origin + '/#seite=taxes'); await old.locator('#tax-breakdown li').first().waitFor();
+  await old.goto(server.origin + '/alt#seite=taxes'); await old.locator('#tax-breakdown li').first().waitFor();
   await page.locator('.tax-ledger li').first().waitFor(); await checkLayout(page);
   assert.equal(plain(await page.locator('.tax-amount').innerText()).toLowerCase(), plain(await old.locator('.tax2-amount').innerText()).toLowerCase());
   const rows = async (from, selector) => (await from.locator(selector).allInnerTexts()).map(plain);

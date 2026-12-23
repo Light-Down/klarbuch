@@ -48,9 +48,9 @@ try {
   assert.equal((await call('/',{headers:{Host:remoteHost}})).status,403,'ohne Konto');
   assert.equal((await call('/',{headers:{Host:remoteHost,'Tailscale-User-Login':'jemand@example.com'}})).status,403,'fremdes Konto');
   assert.equal((await call('/',{headers:{Host:remoteHost,...me,'Tailscale-Funnel-Request':'?1'}})).status,403,'Funnel');
-  const page=await call('/',{headers:{Host:remoteHost,...me}});assert.equal(page.status,200);
+  const page=await call('/alt',{headers:{Host:remoteHost,...me}});assert.equal(page.status,200);
   assert.ok(page.text.includes(remoteOrigin)&&!page.text.includes('http://127.0.0.1:'+port),'Umgebungslink zeigt auf die Tailscale-Adresse');
-  const localPage=await call('/',{headers:{Host:'127.0.0.1:'+port}});assert.equal(localPage.status,200);assert.ok(!localPage.text.includes(remoteOrigin));
+  const localPage=await call('/alt',{headers:{Host:'127.0.0.1:'+port}});assert.equal(localPage.status,200);assert.ok(!localPage.text.includes(remoteOrigin));
   assert.equal((await call('/',{headers:{Host:'fremd.beispiel.ts.net:8443',...me}})).status,403);
   assert.equal((await call('/',{headers:{Host:remoteHost,...me,Origin:'https://evil.example'}})).status,403);
   assert.equal((await call('/api/entries',{headers:{Host:remoteHost,...me}})).status,200);

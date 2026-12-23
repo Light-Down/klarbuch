@@ -102,9 +102,9 @@ try { await neuTest('Tempo: Ausliefern, Abrufe, Warteschlange, Verbindungsabbruc
   // Bildschirmwechsel: sofort sichtbar, auch wenn der Server trödelt; Bekanntes steht beim Zurückkehren gleich da
   await small390.route('**/api/local/bank', async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue().catch(() => {}); });
   const tap = name => small390.evaluate(async label => { const link = [...document.querySelectorAll('.bottom-bar a')].find(item => item.textContent.includes(label)), begin = performance.now(); link.click(); while (link.getAttribute('aria-current') !== 'page' && performance.now() - begin < 5000) await new Promise(requestAnimationFrame); return performance.now() - begin; }, name);
-  assert.ok(await tap('Bankkonto') < 100, 'Antippen zeigt in unter 100 ms etwas'); await small390.locator('main .skeleton').first().waitFor(); await small390.locator('main .skeleton').waitFor({ state: 'detached' });
-  await tap('Rechnungen'); await small390.locator('.inv-list').waitFor(); await small390.waitForTimeout(100); await tap('Bankkonto');
-  await small390.locator('main h1', { hasText: 'Bankkonto' }).waitFor({ timeout: 1000 }); assert.equal(await small390.locator('main .skeleton').count(), 0, 'Bekanntes steht sofort da');
+  assert.ok(await tap('Belege') < 100, 'Antippen zeigt in unter 100 ms etwas'); await small390.locator('main .skeleton').first().waitFor(); await small390.locator('main .skeleton').waitFor({ state: 'detached' });
+  await tap('Rechnungen'); await small390.locator('.inv-list').waitFor(); await small390.waitForTimeout(100); await tap('Belege');
+  await small390.locator('main h1', { hasText: 'Belege' }).waitFor({ timeout: 1000 }); assert.equal(await small390.locator('main .skeleton').count(), 0, 'Bekanntes steht sofort da');
   await small390.unroute('**/api/local/bank');
 
   // Verbindung weg: verständlicher Hinweis, Eingaben bleiben, nichts wird von selbst noch einmal gesendet

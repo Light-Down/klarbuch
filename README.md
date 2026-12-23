@@ -14,7 +14,7 @@ npm run dev
 
 ## Neue Oberfläche
 
-Unter `/neu` entsteht Schritt für Schritt eine neue Oberfläche (TypeScript, React, Vite) neben der alten.
+Die Hauptadresse öffnet die neue Oberfläche unter `/neu` (TypeScript, React, Vite). Die alte bleibt unter `/alt` erreichbar.
 Quelltext und Anleitung: [`web/`](web/README.md).
 
 ## Tests

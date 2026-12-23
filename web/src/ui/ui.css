@@ -77,7 +77,7 @@ button.row:hover, a:hover > .row, a.row:hover, .row[aria-pressed=true] { backgro
 .skeleton span { height: 20px; border-radius: var(--radius-sm); background: var(--surface-raised); animation: ko-pulse 1.4s ease-in-out infinite; }
 .skeleton span:last-child { width: 60%; }
 
-.bar-chart { margin: 0; display: grid; gap: var(--space-4); }
+.bar-chart { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .bar-area { display: flex; gap: var(--space-3); height: 220px; }
 .bar-axis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 24px; color: var(--text-subtle); font-size: 11px; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
 .bar-groups { flex: 1; min-width: 0; display: flex; gap: 2px; }
