@@ -4,7 +4,6 @@
 import { owner } from '../app/owner.ts';
 import { squash } from './shared.ts';
 
-export { norm, squash } from './shared.ts';
 
 interface Booking {
   description: string;

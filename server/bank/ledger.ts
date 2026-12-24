@@ -143,7 +143,7 @@ export function createLedger({ store, worker, origin, today, stamp }: Options) {
     }
     const gross = Math.abs(tx.amount),
       share = d.share!,
-      amount = businessPart(tx, share),
+      amount = businessPart(tx.amount, share),
       form = new FormData();
     const source = ['Bankumsatz ' + germanDate(tx.date), tx.party, tx.text].filter(Boolean).join(' · ').slice(0, 900);
     // Den Wortlaut des Anteils liest grossOf wieder ein.

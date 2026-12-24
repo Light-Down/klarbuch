@@ -1,4 +1,5 @@
 // Ein ausgelesener Beleg als Entwurf: Felder, Prüfung, Anteil. Ohne Datenbank, KI und Node, denn die Oberfläche rechnet damit auch.
+import { businessPart } from '../bank/shared.ts';
 import { fail, today as berlinToday } from '../app/common.ts';
 import type { DraftFields, Extraction } from './types.ts';
 
@@ -80,7 +81,7 @@ export function validateDraft(d: any, today = berlinToday()): DraftFields {
 }
 
 /** Gebucht wird der geschäftliche Anteil. */
-export const shareOf = (d: Pick<DraftFields, 'gross' | 'share'>) => Math.round(d.gross * d.share / 100);
+export const shareOf = (d: Pick<DraftFields, 'gross' | 'share'>) => businessPart(d.gross, d.share);
 export function bookingFor(d: DraftFields) {
   const parts = [
     'KI-Beleg', d.vendor, d.invoiceNumber && 'Nr. ' + d.invoiceNumber, 'Belegdatum ' + d.date,

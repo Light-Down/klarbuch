@@ -6,7 +6,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { errorInfo, fail, json, now, uuid } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
-import { norm, ownerRule, squash } from '../bank/rules.ts';
+import { ownerRule } from '../bank/rules.ts';
+import { norm, squash } from '../bank/shared.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
 import { berlinDate, currentDb, sha, type Row, type Store } from '../store/storage.ts';
 import {

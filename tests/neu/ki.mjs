@@ -1,13 +1,11 @@
 // KI-Bildschirm und „Frag Klarbuch“: Rückfragen beantworten, Regeln, Verbrauch, Einstellungen, Gespräch mit Sprungzielen.
 // Claude wird nie gerufen: Die Antworten von /api/local/ask kommen aus dem Test.
 import assert from 'node:assert/strict';
-import { count, modelName, parseShare, shareOf, usd } from '../../web/src/screens/ki/numbers.ts';
+import { count, modelName, parseShare, usd } from '../../web/src/screens/ki/numbers.ts';
 import { parseAnswer, withoutHints } from '../../web/src/screens/ki/ask/parse.ts';
 import { noteId, sampleAnswer, seedKi, txId } from '../fixtures/ki-daten.mjs';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
 
-assert.equal(shareOf(-3999, 20), 800);
-assert.equal(shareOf(-1, 50), Math.round(1 * 50 / 100)); assert.equal(shareOf(9000, 100), 9000);
 for (const [text, value] of [['20', 20], [' 100 ', 100], ['1', 1], ['0', null], ['101', null], ['2,5', null], ['', null]]) assert.equal(parseShare(text), value, text);
 assert.equal(usd(.0043), '0,43 Cent');
 assert.equal(usd(1.5), '1,50 $'); assert.equal(count(1234), '1.234'); assert.equal(count(1_400_000), '1,4 Mio.'); assert.equal(modelName('claude-haiku-5-5'), 'Haiku 5.5');

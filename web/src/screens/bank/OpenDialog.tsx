@@ -65,7 +65,7 @@ export function OpenDialog({ tx, d, state, step, onChange, onClose, onBooked }: 
       {d.kind === 'expense' && <div className="bank-share">
         <div className="bank-choice" role="group" aria-label="Geschäftlicher Anteil">{[100, 50, 20].map(share => <button key={share} type="button" className="ko-tag" aria-pressed={share === d.share} onClick={() => set({ share })}>{share} %</button>)}</div>
         <ShareField share={d.share} onShare={share => set({ share })} />
-        {d.share < 100 && <p className="ko-muted">{d.share ? <>Gebucht werden {euro(businessPart(tx, d.share))} von {euro(Math.abs(tx.amount))}.</> : 'Mit 0 % wird der Umsatz als privat aussortiert.'}</p>}
+        {d.share < 100 && <p className="ko-muted">{d.share ? <>Gebucht werden {euro(businessPart(tx.amount, d.share))} von {euro(Math.abs(tx.amount))}.</> : 'Mit 0 % wird der Umsatz als privat aussortiert.'}</p>}
       </div>}
       {isChanged(tx, d) && <div><Button kind="ghost" onClick={() => onChange(null)}>Vorschlag wiederherstellen</Button></div>}
       <BankDetails tx={tx} />

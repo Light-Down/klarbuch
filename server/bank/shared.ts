@@ -97,7 +97,7 @@ export const germanDate = (date: unknown) =>
 export const amountText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
 export const euro = (cents: number) => amountText(cents) + ' €';
 /** Geschäftlicher Teil eines Umsatzes in Cent, so wird er gebucht. */
-export const businessPart = (tx: { amount: number }, share: number) => Math.round((Math.abs(tx.amount) * share) / 100);
+export const businessPart = (cents: number, share: number) => Math.round((Math.abs(cents) * share) / 100);
 
 /** Alle Wörter der Suche müssen vorkommen, in den Feldern, im Betrag („12,50“) oder im Datum. */
 export function matchesSearch(search: string, tx: { amount: number; date: string }, fields: (string | undefined)[]) {

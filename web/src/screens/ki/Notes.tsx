@@ -4,7 +4,8 @@ import { api, useAction, useApi } from '../../api/client';
 import { dateTime, euro, month as monthName, today } from '../../lib/format';
 import { setQuery } from '../../lib/router';
 import { Button, Callout, Card, Dialog, Empty, Field, Link, Loaded, Segment, Select, Status, TextField, type Tone } from '../../ui';
-import { parseShare, shareOf } from './numbers';
+import { businessPart } from '../../../../server/bank/shared.ts';
+import { parseShare } from './numbers';
 import type { Decision, Note, NoteKind, Notes } from './types';
 
 const kinds: Record<NoteKind, readonly [name: string, tone: Tone]> = { frage: ['Frage an dich', 'warn'], gebucht: ['Automatisch gebucht', 'ok'], plan: ['Abruf', 'neutral'] };
@@ -23,7 +24,7 @@ function BookDialog({ note, categories, onClose }: { note: Note; categories: Not
   const submit = () => { setTouched(true); if (description.trim() && share) void book.run({ kind: income ? 'income' : 'expense', description: description.trim(), category, share }); };
   return (
     <Dialog title={income ? 'Als Einnahme buchen' : 'Geschäftlich buchen'} onClose={onClose} onSubmit={submit} busy={book.busy}
-      footer={<><Button onClick={onClose} disabled={book.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={book.busy}>{share ? euro(shareOf(amount, share)) + ' buchen' : 'Buchen'}</Button></>}>
+      footer={<><Button onClick={onClose} disabled={book.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={book.busy}>{share ? euro(businessPart(amount, share)) + ' buchen' : 'Buchen'}</Button></>}>
       <p className="ko-muted">{note.txParty || 'Unbekannt'}: <span className="num">{euro(amount)}</span></p>
       <TextField label="Beschreibung" maxLength={150} value={description} onValue={setDescription} error={touched && !description.trim() ? 'Bitte eine Beschreibung eintragen.' : null} />
       <Select label="Kategorie" value={category} onValue={setCategory} options={list.map(name => [name, name] as const)} />
