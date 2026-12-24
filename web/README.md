@@ -12,7 +12,6 @@ npm run dev:web   # Entwicklungsserver mit sofortiger Aktualisierung; liest Date
 node tests/neu-browser.mjs   # Rahmen im Browser testen, braucht Chrome (sonst KLARBUCH_CHROME setzen)
 node tests/neu/<name>.mjs    # Test eines Bildschirms
 node scripts/fotos-neu.mjs /tmp/fotos entries   # Fotos Handy/Rechner, hell/dunkel; ohne Namen alle Bildschirme
-node scripts/messen-neu.mjs /tmp/tempo.json     # Tempo am gedrosselten Handy mit vielen erfundenen Daten
 ```
 
 Nur ausprobieren, getrennt von allen echten Daten: `npm run probe` startet auf Port 8796 mit eigenem Datenordner und Beispieldaten, `npm run probe -- --handy` gibt sie zusätzlich den eigenen Geräten über Tailscale frei.

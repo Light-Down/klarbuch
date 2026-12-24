@@ -1,4 +1,6 @@
-// @ts-nocheck
+import { errorInfo } from './common.ts';
+import type { Store } from '../store/storage.ts';
+
 // Lesen an der Warteschlange vorbei.
 //
 // Der Server arbeitet Anfragen, Sicherungen, Abgleiche und Versand nacheinander ab. Wer nur etwas ansehen will, musste
@@ -15,19 +17,22 @@ const paths = [
   /^\/api\/(?:entries|invoices|sender|tax|month-report|month-note|annual-preparation|assets|audit|documents)$/,
   /^\/api\/audit\/[^/]+$/,
   /^\/api\/local\/(?:status|live-copy|crm|bank|bank\/notes|bank\/erledigt|bank\/umsatz\/[0-9a-f]{32}|income-tax|income-tax\/reserve|stripe\/links\/status|finance|receipt-ai|receipt-ai\/settings)$/,
-  /^\/api\/local\/invoices\/[^/]+\/delivery\/history$/
+  /^\/api\/local\/invoices\/[^/]+\/delivery\/history$/,
 ];
-export const isPureRead = (method, pathname) => method === 'GET' && paths.some(path => path.test(pathname));
+export const isPureRead = (method: string, pathname: string) => method === 'GET' && paths.some(path => path.test(pathname));
 
 /** Führt handle() auf der Leseverbindung aus und weicht bei einem unerwarteten Fehler auf die Schlange aus. */
-export async function readBeside({ store, handle, enqueue }) {
+export async function readBeside({ store, handle, enqueue }: {
+  store: Store; handle(): Promise<Response>; enqueue(fn: () => Promise<Response>): Promise<Response>;
+}) {
   try {
     const response = await store.readOnly(handle);
     if (response.status < 500) return response;
     console.error('Lesen ohne Warteschlange nicht möglich (' + response.status + '), nächster Versuch in der Schlange.');
   } catch (error) {
-    if (error?.status) throw error; // gewollte Antwort, z. B. „nicht gefunden“
-    if (error?.errcode !== 8) console.error('Lesen ohne Warteschlange nicht möglich, nächster Versuch in der Schlange:', error?.message || error);
+    if (errorInfo(error).status) throw error; // gewollte Antwort, z. B. „nicht gefunden“
+    const readOnly = (error as { errcode?: number }).errcode === 8;
+    if (!readOnly) console.error('Lesen ohne Warteschlange nicht möglich, nächster Versuch in der Schlange:', errorInfo(error).message || error);
   }
   return enqueue(handle);
 }
