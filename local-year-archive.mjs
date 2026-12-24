@@ -16,7 +16,9 @@ import { runtimeState } from './local-runtime.mjs';
 
 export const YEAR_ARCHIVE_DIR = 'Jahresarchiv';
 const RETRY_MS = 60 * 60 * 1000;
-const cell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(,\d+)?$/.test(s)) s = "'" + s; return '"' + s.replaceAll('"', '""') + '"'; };
+// Eingebettete Logos sprengen die Zellen von Excel (32.767 Zeichen). Sie stehen in den PDFs und in der Vollsicherung.
+const noImages = s => s.replace(/data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]+/g, '[Bild, siehe Vollsicherung]');
+const cell = v => { let s = v == null ? '' : noImages(String(v)); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(,\d+)?$/.test(s)) s = "'" + s; return '"' + s.replaceAll('"', '""') + '"'; };
 export const csvTable = rows => { const names = rows.length ? Object.keys(rows[0]) : ['Keine Einträge']; return '\ufeff' + [names, ...rows.map(r => names.map(n => r[n]))].map(r => r.map(cell).join(';')).join('\r\n') + '\r\n'; };
 const listFiles = (dir, prefix = '') => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1).flatMap(e => e.isDirectory() ? listFiles(path.join(dir, e.name), prefix + e.name + '/') : [{ name: prefix + e.name, path: path.join(dir, e.name) }]) : [];
 
@@ -32,7 +34,7 @@ export function cloudUpload(driveRoot, now = Date.now()) {
   return { driveCopy: day ? { at: state.lastSuccess } : null, driveError: late ? (day ? 'Seit dem ' + day + ' ist nichts mehr in Google Drive angekommen.' : 'In Google Drive ist noch nichts angekommen.') + ' Bitte am Server die Google-Anmeldung prüfen.' : null };
 }
 
-export function createYearArchive({ store, archiveRoot, driveRoot = null, environment, reconcile, backup, buildReport, today = berlinDate, now = () => Date.now() }) {
+export function createYearArchive({ store, archiveRoot, driveRoot = null, environment, reconcile, backup, buildReport, today = berlinDate, now = () => Date.now(), hour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(now())) }) {
   const runtime = runtimeState(store.dataRoot, 'jahresarchiv'), label = environment.testing ? 'Klarbuch-Test' : 'Klarbuch';
   const all = (sql, ...args) => store.sqlite.prepare(sql).all(...args);
   const hasTable = name => !!store.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
@@ -61,7 +63,7 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
       'Diese ZIP-Datei lässt sich ohne Klarbuch öffnen.', '',
       'Rechnungen/       ausgestellte Rechnungen als PDF', 'Belege/           Belege und Verträge im Original', 'Berichte/         Monatsberichte', 'Jahresabschluss/  Jahresübersicht und Buchungsliste',
       'Tabellen/         alle Daten des Jahres als CSV (öffnet Excel), dazu das Änderungsprotokoll', 'Pruefsummen.txt   SHA-256 je Datei. Damit lässt sich zeigen, dass nichts verändert wurde.', '',
-      'Beträge in Tabellen/ stehen in Cent. Stornierte Buchungen haben archived = 1.', '',
+      'Beträge in Tabellen/ stehen in Cent, Logos sind dort durch einen Hinweis ersetzt. Stornierte Buchungen haben archived = 1.', '',
       'Inhalt: ' + data.Buchungen.length + ' Buchungen, ' + data.Rechnungen.length + ' Rechnungen, ' + data.Zahlungen.length + ' Zahlungen, ' + data.Kontoumsaetze.length + ' Kontoumsätze, ' + files.length + ' Dateien.',
       'Betriebliche Buchungen ohne Beleg: ' + missing + '.', '',
       'Kommen später noch Buchungen oder Belege für ' + year + ' dazu, legt Klarbuch einen neueren Stand daneben. Dann gilt der neueste.',
@@ -110,9 +112,12 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
   async function tick() {
     const day = today(), month = day.slice(0, 7), year = String(Number(day.slice(0, 4)) - 1), state = runtime.get();
     if (state.error && now() - Date.parse(state.errorAt) < RETRY_MS) return null;
+    // Das Anlegen dauert ein bis zwei Minuten, und so lange wartet das Speichern. Deshalb am Monatsersten nur nachts bis
+    // 6 Uhr (die Testumgebung versetzt ab 3 Uhr). War der Server da aus, ab dem 2. zu jeder Zeit.
+    const quiet = day.slice(8) !== '01' || (hour() < 6 && hour() >= (environment.testing ? 3 : 0));
     let made = null;
     try {
-      if (state.checked !== month) {
+      if (quiet && state.checked !== month) {
         const data = collect(year), last = state.last?.year === year ? state.last : null;
         if (!isEmpty(data) && (!last || last.hash !== fingerprint(year, data))) { made = await create(year); runtime.set({ last: made }); console.log('Klarbuch: Jahresarchiv ' + year + ' angelegt (' + made.documents + ' Dateien).'); }
         runtime.set({ checked: month });

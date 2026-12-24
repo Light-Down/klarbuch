@@ -1,16 +1,16 @@
 // Jahresarchiv: entsteht am 1. Januar von selbst, ist ohne Klarbuch lesbar und wiederherstellbar, wächst nur bei Änderungen
 // und wird nie überschrieben oder aufgeräumt.
-import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { spawnSync } from 'node:child_process'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import worker from '../dist/server/index.js'; import { createStore, berlinDate, sha } from '../local-storage.mjs';
 import { createServices, backupsToRemove } from '../local-services.mjs'; import { cloudUpload, csvTable } from '../local-year-archive.mjs'; import { readZip } from '../local-zip.mjs';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-jahr-')), origin = 'http://127.0.0.1:8787';
 const memory = () => { const m = new Map(); return { async get(id) { return m.get(id) ?? null; }, async set(id, v) { m.set(id, v); } }; };
 // Das alte Jahr ist das laufende: Die Uhr des Archivs steht auf dem nächsten Januar, Buchungen liegen in diesem Jahr.
-const year = berlinDate().slice(0, 4), next = Number(year) + 1; let today = year + '-12-31', clock = Date.parse(next + '-01-01T00:10:00Z');
+const year = berlinDate().slice(0, 4), next = Number(year) + 1; let today = year + '-12-31', clock = Date.parse(next + '-01-01T00:10:00Z'), hour = 14;
 const archiveRoot = path.join(temp, 'ablage'), driveRoot = path.join(temp, 'drive'), dir = path.join(archiveRoot, 'Jahresarchiv', year); fs.mkdirSync(driveRoot);
 const store = createStore(root, path.join(temp, 'daten'));
-const options = { root, store, worker, origin, environment: { id: 'main', testing: false }, archiveRoot, driveRoot, paymentLinkOptions: { cliEnabled: false }, stripeOptions: { cliEnabled: false }, receiptAiOptions: { vault: memory() }, bankOptions: { vault: memory(), aiVault: memory() }, yearArchiveOptions: { today: () => today, now: () => clock } };
+const options = { root, store, worker, origin, environment: { id: 'main', testing: false }, archiveRoot, driveRoot, paymentLinkOptions: { cliEnabled: false }, stripeOptions: { cliEnabled: false }, receiptAiOptions: { vault: memory() }, bankOptions: { vault: memory(), aiVault: memory() }, yearArchiveOptions: { today: () => today, now: () => clock, hour: () => hour } };
 let services = createServices(options); services.structure(year);
 const entry = (id, date, text, amount, more = {}) => { const r = { id, date, description: text, type: 'expense', amount, category: 'Software', note: '', file_key: null, file_name: null, created: date + 'T10:00:00.000Z', ...more }; store.sqlite.prepare(`INSERT INTO entries (${Object.keys(r)}) VALUES (${Object.keys(r).map(() => '?')})`).run(...Object.values(r)); };
 const zips = () => fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [], open = name => readZip(fs.readFileSync(path.join(dir, name)));
@@ -21,12 +21,13 @@ try {
   assert.deepEqual(services.yearArchive.status(), { last: null, next: next + '-01-01', error: null });
 
   const receipt = Buffer.from('Beleg im Original'), file = store.filePath('receipts/beleg-1'); fs.writeFileSync(file, receipt); fs.writeFileSync(file + '.json', JSON.stringify({ contentType: 'text/plain' }));
-  entry('e1', year + '-01-05', 'Beispiel GmbH', 1190, { file_key: 'receipts/beleg-1', file_name: 'rechnung.txt' });
+  entry('e1', year + '-01-05', 'Beispiel GmbH', 1190, { file_key: 'receipts/beleg-1', file_name: 'Büro_März.txt' });
   entry('e2', year + '-01-06', '=GEFAHR()', 500); entry('alt', (Number(year) - 1) + '-01-15', 'Aus dem Jahr davor', 700);
   store.sqlite.prepare('INSERT INTO bank_transactions (id,account,date,amount,currency,party,iban,text,status,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('t1', 'a', year + '-01-05', -1190, 'EUR', 'Beispiel GmbH', '', 'Abo', 'booked', 'x', 'x');
 
   // 1. Januar
-  today = next + '-01-01'; const made = await services.yearArchive.tick();
+  today = next + '-01-01'; assert.equal(await services.yearArchive.tick(), null, 'tagsüber am Monatsersten nicht: Das Speichern müsste so lange warten'); assert.deepEqual(zips(), []);
+  hour = 0; const made = await services.yearArchive.tick();
   assert.equal(services.yearArchive.status().error, null); assert.equal(made.year, year); assert.equal(zips().length, 2);
   const zip = open(archives()[0]), names = [...zip.keys()];
   assert.ok(zip.get(names.find(n => n.startsWith('Belege/'))).equals(receipt), 'der Beleg liegt im Original darin');
@@ -36,6 +37,9 @@ try {
   assert.match(zip.get('Tabellen/Kontoumsaetze.csv').toString(), /"-1190"/, 'Beträge bleiben Zahlen');
   const readme = zip.get('LIESMICH.txt').toString(); assert.match(readme, new RegExp(`bis Ende ${Number(year) + 8}, .* bis Ende ${Number(year) + 10}`)); assert.match(readme, /ohne Beleg: 1\./);
   for (const line of zip.get('Pruefsummen.txt').toString().trim().split('\n')) { const [hash, name] = line.split('  '); assert.equal(sha(zip.get(name)), hash, name); }
+  // Auch mit unzip ausgepackt stimmen Namen (Umlaute) und Prüfsummen.
+  const unpacked = path.join(temp, 'ausgepackt'), tool = spawnSync('unzip', ['-q', path.join(dir, archives()[0]), '-d', unpacked], { env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+  if (!tool.error) { assert.equal(tool.status, 0, String(tool.stderr)); for (const [name, bytes] of zip) assert.ok(fs.readFileSync(path.join(unpacked, name)).equals(bytes), name); }
   // Die Vollsicherung lässt sich über den normalen Weg wieder einlesen.
   const full = zips().find(n => n.includes('-Vollsicherung-')), form = new FormData(); form.set('file', new File([fs.readFileSync(path.join(dir, full))], full));
   const check = await services.route(new Request(origin + '/api/local/restore/preview', { method: 'POST', headers: { Origin: origin }, body: form })), preview = await check.json(); assert.equal(check.status, 200, preview.error); assert.equal(preview.entries, 3);
@@ -68,9 +72,10 @@ try {
   const shown = await (await services.route(new Request(origin + '/api/local/status'))).json(); assert.match(shown.driveError, /noch nichts angekommen/); assert.equal(shown.yearArchive.last.year, year); fs.rmSync(note);
 
   // Server war am 1. Januar aus: Das Archiv kommt beim nächsten Lauf. Scheitert die Sicherung, bleibt nichts Halbes liegen.
-  fs.rmSync(path.join(store.dataRoot, 'laufzeit', 'jahresarchiv.json')); services.stop(); today = next + '-01-09'; const count = zips().length;
+  fs.rmSync(path.join(store.dataRoot, 'laufzeit', 'jahresarchiv.json')); services.stop(); today = next + '-01-09'; hour = 14; const count = zips().length;
   services = createServices({ ...options, yearArchiveOptions: { ...options.yearArchiveOptions, backup: async () => { throw Error('Platte voll'); } } }); await services.yearArchive.tick(); assert.equal(services.yearArchive.status().error, 'Platte voll'); assert.equal(zips().length, count);
   services.stop(); clock += 61 * 60e3; services = createServices(options); assert.ok(await services.yearArchive.tick()); assert.equal(services.yearArchive.status().error, null);
+  assert.equal(csvTable([{ a: '{"logo":"data:image/png;base64,AAA+/="}' }]), '\ufeff"a"\r\n"{""logo"":""[Bild, siehe Vollsicherung]""}"\r\n');
   assert.equal(csvTable([{ a: '5,00', b: 'x"y' }]), '\ufeff"a";"b"\r\n"5,00";"x""y"\r\n');
   console.log('PASS: Jahresarchiv am 1. Januar, lesbar und wiederherstellbar, Nachträge nur bei Änderungen, nie überschrieben, Drive-Kopie wird nachgeholt.');
 } finally { services.stop(); store.close(); fs.rmSync(temp, { recursive: true, force: true }); }
