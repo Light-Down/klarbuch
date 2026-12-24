@@ -1,15 +1,16 @@
 // Regeln und Texte der Einstellungen ohne React, geprüft in tests/neu/einstellungen.mjs.
-import type { Brand, FullStatus, LinkPayment, OnlineObject, StripeRow, TemplateKind, Templates } from './types';
+import type { Brand, FullStatus, LinkPayment, StripeRow, TemplateKind, Templates } from './types.ts';
 
 /** Stripe-Konto nur gekürzt zeigen: acct_1ABC…WXYZ wird zu acct_…WXYZ. */
 export const maskAccount = (account: string | null | undefined) => { const text = account ?? ''; return text.length > 12 ? text.slice(0, 5) + '…' + text.slice(-4) : text; };
 
 export interface Problem { title: string; text: string }
 /** Alles, was bei Sicherung, Ablage und den Nacharbeiten zu prüfen ist. */
-export function backupProblems(status: Pick<FullStatus, 'backupError' | 'archiveError' | 'driveError' | 'driveRoot' | 'driveArchive' | 'automations'>): Problem[] {
+export function backupProblems(status: Pick<FullStatus, 'backupError' | 'archiveError' | 'driveError' | 'driveRoot' | 'driveArchive' | 'automations' | 'yearArchive'>): Problem[] {
   const out: Problem[] = [], add = (title: string, text: string | null | undefined) => { if (text) out.push({ title, text }); };
   add('Die letzte Sicherung hat nicht geklappt', status.backupError);
   add('Dokumente konnten nicht abgelegt werden', status.archiveError);
+  add('Das Jahresarchiv hat nicht geklappt', status.yearArchive?.error && status.yearArchive.error + ' Klarbuch versucht es stündlich noch einmal.');
   // Ohne eingerichteten Drive-Ordner meldet der Server denselben Fehler. Das ist dann kein Problem, sondern eine Einstellung.
   if (status.driveRoot) add('Die Kopie nach Google Drive hat nicht geklappt', status.driveError);
   if (status.driveRoot && status.driveArchive?.pending) add('Kopien nach Google Drive stehen aus', (status.driveArchive.pending === 1 ? '1 PDF wartet' : status.driveArchive.pending + ' PDFs warten') + ' auf die Kopie.');
@@ -56,32 +57,6 @@ export const linkState: Record<string, { name: string; tone: 'ok' | 'warn' | 'ba
   failed: { name: 'Zahlung fehlgeschlagen', tone: 'bad' }, review: { name: 'Bitte selbst prüfen', tone: 'warn' }, imported: { name: 'Übernommen', tone: 'ok' }
 };
 export const openPayments = (payments: LinkPayment[]) => payments.filter(payment => payment.state !== 'imported');
-
-export interface OnlinePayment { id: string; kind?: string; method?: string; date: string; amount: number; fee?: number | null; chargeId?: string; transactionId?: string }
-export interface OnlineContract {
-  id: string; customer: string; reference: string; acceptedAt: string; documentId: string;
-  invoice: { id: string; number: string; total: number; status: string } | null;
-  payments: OnlinePayment[]; paid: number; remaining: number; deliveries: { id: string; text: string; bad: boolean }[];
-}
-const deliveryKind: Record<string, string> = { contract: 'Vertragsbestätigung', billing_invoice: 'Anzahlungsrechnung', payment_received: 'Zahlungsbestätigung' };
-const deliveryState: Record<string, string> = { spooled: 'als Testmail gespeichert', smtp_accepted: 'vom Mailserver angenommen', queued: 'zum Versand vorbereitet', sending: 'Versand läuft', uncertain: 'Versand unklar, bitte prüfen', failed: 'Versand fehlgeschlagen' };
-/** Verträge aus dem Online-Abgleich mit ihrer Rechnung, den Zahlungen und E-Mails. Neueste zuerst. */
-export function onlineContracts(objects: OnlineObject[]): OnlineContract[] {
-  const of = (kind: string) => objects.filter(item => item.key.startsWith('online/object/' + kind + '/')) as (OnlineObject & Record<string, any>)[];
-  const invoices = of('invoice'), payments = of('payment'), deliveries = of('delivery');
-  return of('contract').sort((a, b) => b.acceptedAt - a.acceptedAt).map(contract => {
-    const invoice = invoices.find(item => item.contractId === contract.id), own = invoice ? payments.filter(item => item.invoiceId === invoice.id) : [];
-    const paid = own.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0);
-    return {
-      id: contract.id, customer: contract.customer?.name ?? '', reference: contract.reference, acceptedAt: new Date(contract.acceptedAt * 1000).toISOString(), documentId: contract.localDocumentId,
-      invoice: invoice ? { id: invoice.id, number: invoice.row.number, total: invoice.row.total, status: invoice.row.status } : null,
-      payments: own as unknown as OnlinePayment[], paid, remaining: invoice && invoice.row.status !== 'cancelled' ? Math.max(0, invoice.row.total - paid) : 0,
-      deliveries: invoice ? deliveries.filter(item => item.invoiceId === invoice.id).map(item => ({ id: item.key, bad: ['uncertain', 'failed'].includes(item.state), text: (deliveryKind[item.kind] ?? item.kind) + (item.recipientRole === 'admin' ? ' an mich' : '') + ': ' + (deliveryState[item.state] ?? item.state) + (item.includesPaymentLink ? ', mit Zahlungslink' : '') })) : []
-    };
-  });
-}
-export const onlineWarnings = (objects: OnlineObject[], conflicts: { reason?: string; message?: string; type?: string }[]) =>
-  [...conflicts, ...objects.filter(item => /^online\/object\/(payment_review|sync_warning|dispute|customer_review)\//.test(item.key)) as { reason?: string; message?: string; type?: string }[]].map(item => item.reason || item.message || item.type || 'Zuordnung prüfen');
 
 /** Heute nur die Uhrzeit, sonst das Datum. */
 export function shortTime(iso: string, now = new Date()) {

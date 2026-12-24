@@ -1,18 +1,20 @@
 // Alle Bereiche mit ihrem Zustand. Jede Zeile lädt nur ihre eigene Quelle: Fällt eine aus, bleiben die anderen lesbar.
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useApi, useRead } from '../../api/client';
+import { useApi } from '../../api/client';
+import type { Reads } from '../../api/types';
 import { environment, environments } from '../../lib/environment';
 import { monthNames, plural, today } from '../../lib/format';
 import { useThemeMode } from '../../lib/theme';
 import { Link } from '../../ui';
 import { SettingIcon, type IconName } from './icons';
 import { backupProblems, ownAccess, shortTime, usd } from './logic';
-import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, Mailboxes, MailStatus, OnlineStatus, StripeStatus } from './types';
+import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, Mailboxes, MailStatus, StripeStatus } from './types';
 import { limitStates, turnoverText, type TurnoverLimit } from '../limits';
 
 type State = { text: string; tone?: 'warn' | 'bad' | 'ok' } | null;
 interface RowProps { to: string; icon: IconName; title: string; meta: ReactNode; state?: State; current?: boolean }
+const warn = (text: string): State => ({ text, tone: 'warn' }), bad = (text: string): State => ({ text, tone: 'bad' }), ok = (text: string): State => ({ text, tone: 'ok' });
 
 const SettingRow = ({ to, icon, title, meta, state, current }: RowProps) => (
   <Link to={to} className="setting" aria-current={current ? 'page' : undefined}>
@@ -23,72 +25,74 @@ const SettingRow = ({ to, icon, title, meta, state, current }: RowProps) => (
   </Link>
 );
 /** Zustand aus einer Abfrage: leer beim Laden, „Nicht erreichbar“ bei einem Fehler. */
-const stateOf = <T,>(query: UseQueryResult<T, Error>, read: (data: T) => State): State => query.data !== undefined ? read(query.data) : query.error ? { text: 'Nicht erreichbar', tone: 'warn' } : null;
+const stateOf = <T,>(query: UseQueryResult<T, Error>, read: (data: T) => State): State => query.data !== undefined ? read(query.data) : query.error ? warn('Nicht erreichbar') : null;
 
 interface AreaRow { current?: string | undefined }
 const at = (area: string, current?: string) => ({ to: 'settings?bereich=' + area, current: area === current });
 
-function SenderRow({ current }: AreaRow) {
-  const query = useApi<{ sender?: string }>('sender');
-  return <SettingRow {...at('absender', current)} icon="sender" title="Absenderdaten" meta="Name, Anschrift, Steuernummer und IBAN auf deinen Rechnungen" state={stateOf(query, data => data.sender ? null : { text: 'Fehlt noch', tone: 'warn' })} />;
-}
-function BrandsRow({ current }: AreaRow) {
-  const query = useApi<Brands>('local/invoice-profiles');
-  return <SettingRow {...at('marken', current)} icon="brands" title="Marken & E-Mail" meta="Logo, Rechnungsdesign und Nachrichten" state={stateOf(query, ({ profiles }) =>
-    !profiles.length ? { text: 'Einrichten', tone: 'warn' } : profiles.some(brand => brand.smtpStatus?.state === 'failed') ? { text: 'Postfach prüfen', tone: 'bad' } : { text: plural(profiles.length, 'Marke', 'Marken') })} />;
-}
+/** Zeile mit genau einer Quelle. area: Unterseite der Einstellungen, to: anderer Bildschirm. */
+interface SourceRow<T> { path: string | (() => string); area?: string; to?: string; icon: IconName; title: string; meta: string | ((data: T | undefined) => string); state: (data: T) => State }
+const sourceRow = <T,>({ path, area, to = '', icon, title, meta, state }: SourceRow<T>) => function Source({ current }: AreaRow) {
+  const query = useApi<T>(typeof path === 'string' ? path : path());
+  return <SettingRow {...(area ? at(area, current) : { to })} icon={icon} title={title} meta={typeof meta === 'string' ? meta : meta(query.data)} state={stateOf(query, state)} />;
+};
+
+const SenderRow = sourceRow<{ sender?: string }>({
+  path: 'sender', area: 'absender', icon: 'sender', title: 'Absenderdaten', meta: 'Name, Anschrift, Steuernummer und IBAN auf deinen Rechnungen',
+  state: data => data.sender ? null : warn('Fehlt noch')
+});
+const BrandsRow = sourceRow<Brands>({
+  path: 'local/invoice-profiles', area: 'marken', icon: 'brands', title: 'Marken & E-Mail', meta: 'Logo, Rechnungsdesign und Nachrichten',
+  state: ({ profiles }) => !profiles.length ? warn('Einrichten') : profiles.some(brand => brand.smtpStatus?.state === 'failed') ? bad('Postfach prüfen') : { text: plural(profiles.length, 'Marke', 'Marken') }
+});
+const BankRow = sourceRow<Reads['local/bank/notes']>({
+  path: 'local/bank/notes', to: 'bank', icon: 'bank', title: 'Bankkonto', meta: 'Verbindung, Abruf und automatische Buchung',
+  state: data => data.connected ? ok('Verbunden') : { text: environment.testing ? 'Aus in Test' : 'Nicht verbunden' }
+});
+const MailRow = sourceRow<MailStatus>({
+  path: 'local/mail-receipts', to: 'receipts', icon: 'mail', title: 'Gmail-Belege', meta: 'Belege aus deinem Postfach abholen',
+  state: data => !data.enabled || !data.passwordStored ? { text: 'Nicht verbunden' } : data.lastError ? warn('Bitte prüfen') : ok(data.lastRun ? shortTime(data.lastRun) : 'Verbunden')
+});
+const ContractsRow = sourceRow<ContractStatus>({
+  path: 'local/contracts/status', area: 'vertraege', icon: 'contracts', title: 'Verträge von der Website', meta: 'Werden von selbst zu Rechnungsentwürfen',
+  state: data => !data.enabled ? { text: 'Nicht verbunden' } : data.error ? warn('Bitte prüfen') : ok(data.lastSync ? shortTime(data.lastSync.at) : 'Erster Abgleich läuft')
+});
+const AiRow = sourceRow<AiUsage>({
+  path: 'local/ai/usage', to: 'ki', icon: 'ki', title: 'KI',
+  meta: usage => usage ? plural(usage.month.calls, 'Aufruf', 'Aufrufe') + ' im ' + monthNames[Number(usage.monthLabel.slice(5, 7)) - 1] : 'Rückfragen, Regeln und Verbrauch',
+  state: data => ({ text: usd(data.month.usd) })
+});
+const BackupRow = sourceRow<FullStatus>({
+  path: 'local/status', area: 'sicherung', icon: 'backup', title: 'Ablage & Sicherung', meta: 'Sichern, herunterladen, wiederherstellen',
+  state: data => backupProblems(data).length ? (data.backupError ? bad : warn)('Bitte prüfen') : data.lastBackup ? ok(shortTime(data.lastBackup.at)) : warn('Noch keine')
+});
+const LiveCopyRow = sourceRow<LiveCopyStatus>({
+  path: 'local/live-copy', area: 'daten', icon: 'copy', title: 'Echte Daten übernehmen', meta: 'Stand der Buchhaltung hier ausprobieren',
+  state: data => ({ text: data.info ? 'Stand ' + shortTime(data.info.sourceAt) : 'Beispieldaten' })
+});
+const LimitsRow = sourceRow<TurnoverLimit>({
+  path: () => 'tax?year=' + today().slice(0, 4), area: 'grenzen', icon: 'limits', title: 'Kleinunternehmer-Grenzen', meta: tax => tax ? turnoverText(tax) : 'Umsatz nach § 19 UStG',
+  state: data => {
+    const used = Math.round(Math.max(0, data.current) / data.limit * 100) + ' % genutzt';
+    return data.status === 'unconfigured' ? warn('Einrichten') : limitStates[data.status].tone === 'bad' ? bad(limitStates[data.status].name) : data.status === 'near' ? warn(used) : { text: used };
+  }
+});
 function MailboxesRow({ current }: AreaRow) {
   const query = useApi<Mailboxes>('local/mailboxes'), brands = useApi<Brands>('local/invoice-profiles');
   return <SettingRow {...at('postfaecher', current)} icon="outbox" title="Postfächer" meta="E-Mail-Adressen zum Verschicken (SMTP)" state={stateOf(query, ({ mailboxes }) => {
     const count = mailboxes.length + (brands.data?.profiles.filter(ownAccess).length ?? 0);
-    return mailboxes.some(box => box.smtpStatus?.state === 'failed') ? { text: 'Bitte prüfen', tone: 'bad' } : mailboxes.some(box => !box.passwordConfigured) ? { text: 'Passwort fehlt', tone: 'warn' } : count ? { text: plural(count, 'Postfach', 'Postfächer') } : { text: 'Einrichten', tone: 'warn' };
+    if (mailboxes.some(box => box.smtpStatus?.state === 'failed')) return bad('Bitte prüfen');
+    return mailboxes.some(box => !box.passwordConfigured) ? warn('Passwort fehlt') : count ? { text: plural(count, 'Postfach', 'Postfächer') } : warn('Einrichten');
   })} />;
-}
-function LimitsRow({ current }: AreaRow) {
-  const query = useApi<TurnoverLimit>('tax?year=' + today().slice(0, 4)), tax = query.data;
-  return <SettingRow {...at('grenzen', current)} icon="limits" title="Kleinunternehmer-Grenzen" meta={tax ? turnoverText(tax) : 'Umsatz nach § 19 UStG'} state={stateOf(query, data =>
-    data.status === 'unconfigured' ? { text: 'Einrichten', tone: 'warn' } : limitStates[data.status].tone === 'bad' ? { text: limitStates[data.status].name, tone: 'bad' } : { text: Math.round(Math.max(0, data.current) / data.limit * 100) + ' % genutzt', ...(data.status === 'near' && { tone: 'warn' as const }) })} />;
-}
-function BankRow() {
-  const query = useRead('local/bank/notes');
-  return <SettingRow to="bank" icon="bank" title="Bankkonto" meta="Verbindung, Abruf und automatische Buchung" state={stateOf(query, data => data.connected ? { text: 'Verbunden', tone: 'ok' } : { text: environment.testing ? 'Aus in Test' : 'Nicht verbunden' })} />;
 }
 function StripeRow({ current }: AreaRow) {
-  const query = useApi<StripeStatus>('local/stripe/status'), links = useApi<LinkStatus>('local/stripe/links/status'), waiting = links.data?.payments.filter(item => item.state === 'ready').length ?? 0;
-  const check = links.data?.payments.some(item => item.state === 'failed' || item.state === 'review');
-  return <SettingRow {...at('stripe', current)} icon="stripe" title={environment.testing ? 'Stripe-Sandbox' : 'Stripe'} meta="Zahlungen übernehmen und Zahlungslinks" state={
-    waiting ? { text: plural(waiting, 'Zahlung wartet', 'Zahlungen warten'), tone: 'warn' } : check || links.data?.syncError ? { text: 'Bitte prüfen', tone: 'warn' } : stateOf(query, data => data.configured ? { text: 'Verbunden', tone: 'ok' } : data.pending ? { text: 'Noch zuordnen', tone: 'warn' } : { text: 'Nicht verbunden' })} />;
+  const query = useApi<StripeStatus>('local/stripe/status'), links = useApi<LinkStatus>('local/stripe/links/status').data, count = (...states: string[]) => links?.payments.filter(item => states.includes(item.state)).length ?? 0;
+  const waiting = count('ready'), check = count('failed', 'review') || links?.syncError;
+  return <SettingRow {...at('stripe', current)} icon="stripe" title={environment.testing ? 'Stripe-Sandbox' : 'Stripe'} meta="Zahlungen übernehmen und Zahlungslinks"
+    state={waiting ? warn(plural(waiting, 'Zahlung wartet', 'Zahlungen warten')) : check ? warn('Bitte prüfen') : stateOf(query, data => data.configured ? ok('Verbunden') : data.pending ? warn('Noch zuordnen') : { text: 'Nicht verbunden' })} />;
 }
-function MailRow() {
-  const query = useApi<MailStatus>('local/mail-receipts');
-  return <SettingRow to="receipts" icon="mail" title="Gmail-Belege" meta="Belege aus deinem Postfach abholen" state={stateOf(query, data => !data.enabled || !data.passwordStored ? { text: 'Nicht verbunden' } : data.lastError ? { text: 'Bitte prüfen', tone: 'warn' } : { text: data.lastRun ? shortTime(data.lastRun) : 'Verbunden', tone: 'ok' })} />;
-}
-function ContractsRow({ current }: AreaRow) {
-  const query = useApi<ContractStatus>('local/contracts/status');
-  return <SettingRow {...at('vertraege', current)} icon="contracts" title="Verträge von der Website" meta="Werden von selbst zu Rechnungsentwürfen" state={stateOf(query, data => !data.enabled ? { text: 'Nicht verbunden' } : data.error ? { text: 'Bitte prüfen', tone: 'warn' } : { text: data.lastSync ? shortTime(data.lastSync.at) : 'Erster Abgleich läuft', tone: 'ok' })} />;
-}
-function OnlineRow({ current }: AreaRow) {
-  const query = useApi<OnlineStatus>('local/online/status');
-  return <SettingRow {...at('online', current)} icon="online" title="Online-Abrechnung" meta="Verträge, Anzahlungen und Bestätigungen" state={stateOf(query, data => data.error || data.conflicts.length ? { text: 'Bitte prüfen', tone: 'warn' } : !data.enabled ? { text: 'Nicht verbunden' } : { text: data.lastSync ? shortTime(data.lastSync.at) : 'Verbunden', tone: 'ok' })} />;
-}
-function AiRow() {
-  const query = useApi<AiUsage>('local/ai/usage'), usage = query.data;
-  return <SettingRow to="ki" icon="ki" title="KI" meta={usage ? plural(usage.month.calls, 'Aufruf', 'Aufrufe') + ' im ' + monthNames[Number(usage.monthLabel.slice(5, 7)) - 1] : 'Rückfragen, Regeln und Verbrauch'} state={stateOf(query, data => ({ text: usd(data.month.usd) }))} />;
-}
-function BackupRow({ current }: AreaRow) {
-  const query = useApi<FullStatus>('local/status');
-  return <SettingRow {...at('sicherung', current)} icon="backup" title="Ablage & Sicherung" meta="Sichern, herunterladen, wiederherstellen" state={stateOf(query, data => {
-    const problems = backupProblems(data);
-    return problems.length ? { text: 'Bitte prüfen', tone: data.backupError ? 'bad' : 'warn' } : data.lastBackup ? { text: shortTime(data.lastBackup.at), tone: 'ok' } : { text: 'Noch keine', tone: 'warn' };
-  })} />;
-}
-function LiveCopyRow({ current }: AreaRow) {
-  const query = useApi<LiveCopyStatus>('local/live-copy');
-  return <SettingRow {...at('daten', current)} icon="copy" title="Echte Daten übernehmen" meta="Stand der Buchhaltung hier ausprobieren" state={stateOf(query, data => data.info ? { text: 'Stand ' + shortTime(data.info.sourceAt) } : { text: 'Beispieldaten' })} />;
-}
-function LookRow({ current }: AreaRow) {
-  return <SettingRow {...at('darstellung', current)} icon="look" title="Darstellung" meta="Dunkel, hell oder wie dein Gerät" state={{ text: { dark: 'Dunkel', light: 'Hell', system: 'Wie System' }[useThemeMode()] }} />;
-}
+const LookRow = ({ current }: AreaRow) =>
+  <SettingRow {...at('darstellung', current)} icon="look" title="Darstellung" meta="Dunkel, hell oder wie dein Gerät" state={{ text: { dark: 'Dunkel', light: 'Hell', system: 'Wie System' }[useThemeMode()] }} />;
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => <section className="setting-group"><h2>{title}</h2><div className="ko-setgroup">{children}</div></section>;
 
@@ -99,7 +103,7 @@ export const Overview = ({ current }: AreaRow) => (
       <SettingRow to="invoices?nachtragen=1" icon="old" title="Alte Rechnung nachtragen" meta="Bezahlte Rechnungen aus der Zeit vor Klarbuch" />
     </Group>
     <Group title="Verbindungen">
-      <BankRow /><StripeRow current={current} /><MailRow />{environment.testing ? <OnlineRow current={current} /> : <ContractsRow current={current} />}<AiRow />
+      <BankRow /><StripeRow current={current} /><MailRow />{!environment.testing && <ContractsRow current={current} />}<AiRow />
     </Group>
     <Group title="Daten">
       <BackupRow current={current} />{environment.testing && <LiveCopyRow current={current} />}

@@ -12,12 +12,9 @@ import { Evidence } from './Wages';
 import { Overview } from './Overview';
 import { ResultLine } from './Result';
 import { marginalTax, pickScenario } from './summary';
-import type { PayrollEvidence, TaxData, TaxInput, TaxResult } from './types';
+import { FIRST_TAX_YEAR as FIRST_YEAR, type PayrollEvidence, type TaxData, type TaxInput, type TaxResult } from '../../../../server/tax/model.ts';
 import './taxes.css';
 
-/** Klarbuch rechnet ab 2026. Für das Jahr davor gibt es nur eingelesene Abrechnungen. */
-const FIRST_YEAR = 2026;
-type Tab = 'ueberblick' | 'angaben' | 'elster';
 
 export default function Taxes({ query }: ScreenProps) {
   const current = Number(today().slice(0, 4)), asked = Number(query.get('jahr')), last = Math.max(current + 1, FIRST_YEAR);
@@ -72,13 +69,13 @@ function usePreview(draft: TaxInput) {
 
 const isConflict = (error: Error) => error instanceof ApiError && error.status === 409;
 
-export interface View { result: TaxResult; scenarioId: string; onScenario: (id: string) => void; marginal: number | null }
+export type View = { result: TaxResult; scenarioId: string; onScenario: (id: string) => void; marginal: number | null };
 
 function Planner({ data, year, query, onUnsaved }: { data: TaxData; year: number; query: URLSearchParams; onUnsaved: (value: boolean) => void }) {
   const [edits, setEdits] = useState<TaxInput | null>(null), draft = edits ?? data.input, dirty = edits !== null && JSON.stringify(edits) !== JSON.stringify(data.input);
   const { preview, error, pending } = usePreview(draft), client = useQueryClient(), box = useRef<HTMLDivElement>(null);
   const [scenario, setScenario] = useState<string>(data.input.minijobTaxation === 'individual' ? 'individual' : 'flat');
-  const result = preview?.result ?? data.result, elster = preview ? preview.elster : data.elster;
+  const result = preview?.result ?? data.result, elster = preview?.elster ?? data.elster;
   const view: View = { result, scenarioId: pickScenario(result, scenario).id, onScenario: setScenario, marginal: preview ? marginalTax(preview.result, preview.more, scenario) : null };
   useLeaveGuard(dirty);
   useEffect(() => { onUnsaved(dirty); return () => onUnsaved(false); }, [dirty, onUnsaved]);
@@ -104,7 +101,7 @@ function Planner({ data, year, query, onUnsaved }: { data: TaxData; year: number
   };
   const discard = async () => { if (await confirm({ title: 'Eingaben verwerfen?', text: 'Es gelten wieder die gespeicherten Werte.', action: 'Verwerfen', danger: true })) { setEdits(null); store.reset(); } };
 
-  const tabs = [['ueberblick', 'Überblick'], ['angaben', 'Angaben'], ...(data.elster ? [['elster', 'ELSTER'] as const] : [])] as [Tab, string][];
+  const tabs = [['ueberblick', 'Überblick'], ['angaben', 'Angaben'], ['elster', 'ELSTER']] as const;
   const tab = tabs.find(([id]) => id === query.get('tab'))?.[0] ?? 'ueberblick';
   return (
     <div className="stack" ref={box}>
@@ -115,7 +112,7 @@ function Planner({ data, year, query, onUnsaved }: { data: TaxData; year: number
       {conflict && <Callout tone="warn"><p>Die Steuerplanung wurde inzwischen an anderer Stelle geändert.</p><Button small onClick={() => { setEdits(null); store.reset(); }}>Neuen Stand übernehmen</Button></Callout>}
       {tab === 'ueberblick' && <Overview view={view} input={draft} foreignServices={data.foreignServices} />}
       {tab === 'angaben' && <Inputs view={view} input={draft} data={data} change={change} open={query.get('schritt')} />}
-      {tab === 'elster' && elster && <Elster elster={elster} dirty={dirty} save={save} />}
+      {tab === 'elster' && <Elster elster={elster} dirty={dirty} save={save} />}
       <p className="ko-subtle tax-note">Schätzung nach Tarif {result.tariffYear}{result.provisional ? ' (Tarif ' + year + ' noch nicht beschlossen)' : ''} für Einzelveranlagung ohne Kinder, Kirchensteuer Hessen. Keine Steuerberatung.</p>
       {(dirty || tab === 'angaben') && (
         <div className="tax-bar" role="region" aria-label="Ergebnis und Speichern">

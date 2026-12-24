@@ -1,5 +1,5 @@
 // Änderungen auf den Finanzseiten. Gebucht wird hier nichts, alle Wege liegen unter /api/local/finance.
-import { api } from '../../api/client';
+import { api } from '../../api/client.ts';
 
 const post = (path: string, body: object = {}) => api<{ ok: true }>('local/finance/' + path, { body });
 export const act = (item: string, body: { action: string } & Record<string, unknown>) => post('items/' + item, body);

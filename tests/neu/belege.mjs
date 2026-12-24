@@ -1,17 +1,14 @@
 // Belege: prüfen, buchen, ablegen, nachreichen, benennen, Dokumente, Gmail und Scan. KI und Postfach sind Attrappen.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { groupDrafts, shortVendor, statusOf, twins, whatOf } from '../../web/src/screens/receipts/logic.ts';
 import { day, drawReceipt, makePdf, read, startAi, upload } from '../fixtures/belege-ki.mjs';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
 
-// Regeln der alten Ansicht: dieselben Quellzeilen ausführen und vergleichen.
-const old = fs.readFileSync(new URL('../../receipt-ai.js', import.meta.url), 'utf8').split('\n'), line = start => { const found = old.find(text => text.trim().startsWith(start)); assert.ok(found, start); return found; };
-const before = new Function([line('const shortVendor='), line('const vkey='), line('function twins('), 'return {shortVendor,twins};'].join('\n'))();
-for (const name of ['', null, 'Beispielcloud Ireland Limited', 'Papier Muster GmbH', 'Muster AG', 'Bunny (bunny.example)', 'Datenhaus, Inc.', 'Laden S.a.r.l.', 'GmbH', ' Kiosk Europe SE ', 'Atelier']) assert.equal(shortVendor(name), before.shortVendor(name), String(name));
+// Kurzname des Händlers und Doppelte
+assert.deepEqual(['', null, 'Beispielcloud Ireland Limited', 'Papier Muster GmbH', 'Muster AG', 'Bunny (bunny.example)', 'Datenhaus, Inc.', 'Laden S.a.r.l.', 'GmbH', ' Kiosk Europe SE ', 'Atelier'].map(shortVendor), ['', '', 'Beispielcloud', 'Papier Muster', 'Muster', 'bunny.example', 'Datenhaus', 'Laden', 'GmbH', 'Kiosk', 'Atelier']);
 const draft = (id, vendor, gross, extra = {}) => ({ id, status: 'ready', draft: { vendor, date: '2026-12-01', gross, share: 100, type: 'expense', description: vendor + ' Kabel' }, extraction: { gross, currency: 'EUR' }, booking: { amount: gross }, missing: [], duplicates: [], fx: [], waiting: false, fileName: id + '.pdf', ...extra });
 const list = [draft('a', 'Muster GmbH', 4100), draft('b', 'Muster', 4100), draft('c', 'Muster', 4101), draft('d', 'Anders', 4100), draft('e', 'Muster', 4100, { status: 'error' }), draft('f', 'Muster', 0, { missing: ['Betrag in Euro'], extraction: { gross: 1200, currency: 'USD' } }), draft('g', 'Warte', 500, { waiting: true })];
-assert.deepEqual([...twins(list)].map(([id, first]) => [id, first.id]), [...before.twins(list)].map(([id, first]) => [id, first.id]));
+assert.deepEqual([...twins(list)].map(([id, first]) => [id, first.id]), [['b', 'a']]);
 const groups = groupDrafts(list); assert.deepEqual([groups.look, groups.ready, groups.waiting].map(part => part.map(item => item.id).join('')), ['bef', 'acd', 'g']);
 assert.equal(statusOf(list[1], list[0]).text, 'Doppelt?'); assert.equal(statusOf(list[5]).text, 'Betrag fehlt'); assert.equal(whatOf(list[0]), 'Kabel');
 

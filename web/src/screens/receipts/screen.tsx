@@ -6,8 +6,8 @@ import { setQuery } from '../../lib/router';
 import { PageHead, Segment, Skeleton } from '../../ui';
 import type { ScreenProps } from '..';
 import { Inbox } from './Inbox';
-import { groupDrafts } from './logic';
-import type { ReceiptState } from './types';
+import { groupDrafts, withoutReceipt } from './logic';
+import type { ReceiptState } from '../../../../server/receipts/types.ts';
 import './receipts.css';
 
 const Review = lazy(() => import('./Review')), Library = lazy(() => import('./Library')), Missing = lazy(() => import('./Missing')), Documents = lazy(() => import('./Documents'));
@@ -19,7 +19,6 @@ const Named = ({ name, count, warn }: { name: string; count?: number | undefined
 function Overview({ query }: { query: URLSearchParams }) {
   const wanted = query.get('tab') as Tab | null, tab: Tab = wanted && tabs.includes(wanted) ? wanted : 'inbox', year = query.get('jahr') || today().slice(0, 4);
   const drafts = useApi<ReceiptState>('local/receipt-ai').data, entries = useRead('entries').data, groups = drafts && groupDrafts(drafts.drafts);
-  const missing = entries?.filter(entry => (year === 'alle' || entry.date.startsWith(year)) && entry.classification !== 'private' && !entry.file_name).length;
   return (
     <>
       <PageHead title="Belege" />
@@ -27,7 +26,7 @@ function Overview({ query }: { query: URLSearchParams }) {
         <Segment<Tab> label="Bereiche der Belege" value={tab} onValue={next => setQuery({ tab: next === 'inbox' ? null : next, q: null, art: null })} options={[
           ['inbox', <Named key="i" name="Prüfen" count={groups && groups.look.length + groups.ready.length} />],
           ['library', 'Sammlung'],
-          ['missing', <Named key="m" name="Fehlt" count={missing} warn />],
+          ['missing', <Named key="m" name="Fehlt" count={entries && withoutReceipt(entries, year).length} warn />],
           ['documents', 'Dokumente']
         ]} />
         <Suspense fallback={<Skeleton lines={6} />}>

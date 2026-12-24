@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { root } from '../fixtures/beispiel-server.mjs';
-import { createStore, currentDb } from '../../local-storage.mjs';
+import { createStore, currentDb } from '../../server/store/storage.ts';
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-datenbank-'));
 try {
@@ -20,6 +20,6 @@ try {
   assert.equal(get(), '"alt"', 'nach dem Wiederherstellen gilt der neue Stand'); put('"neu"'); assert.equal(get(), '"neu"');
   store.close();
   // Kein Modul merkt sich die Verbindung selbst. local-logo arbeitet einmalig beim Start.
-  for (const file of fs.readdirSync(root).filter(name => /^local-.*\.mjs$/.test(name) && name !== 'local-logo.mjs')) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /^ {1,2}const db ?= ?store\.sqlite/m, file);
+  for (const file of fs.readdirSync(path.join(root, 'server'), { recursive: true }).filter(name => name.endsWith('.ts') && !name.endsWith('logo.ts'))) assert.doesNotMatch(fs.readFileSync(path.join(root, 'server', file), 'utf8'), /^ {1,2}const db ?= ?store\.sqlite/m, file);
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 console.log('PASS: gemerkte Datenbank nach Wiederherstellung und beim Lesen neben der Warteschlange');

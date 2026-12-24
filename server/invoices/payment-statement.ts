@@ -1,0 +1,30 @@
+// Zahlungsübersicht und Zahlungsbestätigung zu einer Rechnung: der Stand von heute, keine weitere Rechnung oder Buchung.
+import type { Row } from '../store/storage.ts';
+import { dataOf, date, esc, eur, MEDIA_DESIGN, type Brand } from './format.ts';
+
+const signed = (payment: Row) => payment.kind === 'refund' ? -payment.amount : payment.amount;
+
+/** confirmedAdvances: Zahlungen der verrechneten Anzahlungen. Nur mit ihnen ist es eine Zahlungsbestätigung. */
+export function paymentStatementHtml(row: Row, created: string, confirmedAdvances: Row[] | null = null) {
+  const d = dataOf(row), brand: Partial<Brand> = d.brandSnapshot || {}, color = /^#[0-9a-f]{6}$/i.test(brand.color!) ? brand.color : '#315b48';
+  const logo = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(brand.logo || '') ? brand.logo : '', confirmation = confirmedAdvances !== null;
+  const received = d.externalImport?.paymentDiscrepancy ? 'Bestätigter Zahlungseingang' : 'Zahlungseingang';
+  const advances = confirmedAdvances?.map(p => ({
+    date: p.date, description: (p.kind === 'refund' ? 'Rückzahlung zu Anzahlung ' : 'Verrechnete Anzahlung ') + p.number, amount: signed(p),
+  })) ?? (d.advances || []).map(a => ({ date: a.date, description: 'Verrechnete Anzahlung ' + a.number, amount: a.total }));
+  const direct = (row.payments || []).map((p: Row) => ({ date: p.date, description: p.kind === 'refund' ? 'Rückzahlung' : received, amount: signed(p) }));
+  const lines = [...advances, ...direct].sort((a, b) => a.date.localeCompare(b.date)), title = confirmation ? 'Zahlungsbestätigung' : 'Zahlungsübersicht';
+  const stand = new Date(created).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${title} zu ${esc(row.number)}</title><style>
+ @page{size:A4;margin:16mm}*{box-sizing:border-box}body{margin:0;color:#18181b;font:12px Arial,sans-serif;line-height:1.55}.top{display:flex;justify-content:space-between;align-items:center;gap:24px;padding-bottom:16px;border-bottom:2px solid ${color}}.logo{max-width:175px;max-height:70px;object-fit:contain}h1{font-size:28px;line-height:1.15;letter-spacing:-.6px;margin:0 0 6px}.right{text-align:right}.muted{color:#52525b}.parties{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:20px 0}.address{white-space:pre-line}.label{font-size:10px;font-weight:bold;color:#52525b;margin:0 0 6px}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;border-block:1px solid #d4d4d8;padding:14px 0;margin:14px 0}.meta strong{display:block}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e4e4e7}th{font-size:11px;background:#f4f4f5}.num{text-align:right;white-space:nowrap}.totals{margin:18px 0 16px auto;width:330px;max-width:100%;border-top:2px solid #18181b}.sum{display:flex;justify-content:space-between;gap:20px;padding:9px 0;border-bottom:1px solid #e4e4e7}.remaining{font-size:21px;font-weight:bold}.payment{background:#f4f4f5;border:1px solid #d4d4d8;padding:14px;margin:14px 0;white-space:pre-line}.footer{border-top:1px solid #d4d4d8;margin-top:18px;padding-top:14px;font-size:10px;color:#52525b}.note{font-size:11px;color:#52525b}tr,.payment,.totals{break-inside:avoid}h2{font-size:15px;margin-top:16px}</style></head><body>
+ <header class="top"><div>${logo?`<img class="logo" src="${esc(logo)}" alt="${esc(brand.name||d.sender)}">`:`<strong>${esc(brand.name||d.sender)}</strong>`}</div><div class="right"><h1>${title}</h1><div>zu Rechnung <strong>${esc(row.number)}</strong></div><div class="muted">Stand: ${esc(stand)}</div></div></header>
+ <section class="parties"><div><p class="label">EMPFÄNGER</p><strong>${esc(d.customer)}</strong><div class="address">${esc(d.customerAddress)}</div></div><div><p class="label">LEISTENDER UNTERNEHMER</p><strong>${esc(d.sender)}</strong><div class="address">${esc(d.address)}\n${esc(d.email)}</div></div></section>
+ <section class="meta"><div>Rechnungsdatum<strong>${date(d.date)}</strong></div><div>Leistungsdatum<strong>${date(d.serviceDate)}</strong></div><div>Zahlbar bis<strong>${date(d.dueDate)}</strong></div></section>
+ <p>${confirmation?'Wir bestätigen den vollständigen Zahlungseingang zur Rechnung':'Diese Übersicht zeigt den aktuellen Zahlungsstand zur Rechnung'} ${esc(row.number)}.</p>
+ <h2>Vereinbarte Leistung</h2><p>${d.items.map(i=>esc(i.description)).join('<br>')}</p>
+ <h2>Erfasste Zahlungen und Verrechnungen</h2><table><thead><tr><th>Datum</th><th>Art / Bezug</th><th class="num">Betrag</th></tr></thead><tbody>${lines.map(p=>`<tr><td>${date(p.date)}</td><td>${esc(p.description)}</td><td class="num">${eur(p.amount)}</td></tr>`).join('')||'<tr><td colspan="3">Noch keine Zahlung erfasst.</td></tr>'}</tbody></table>
+ <div class="totals"><div class="sum"><span>Rechnungsbetrag</span><strong>${eur(row.total)}</strong></div><div class="sum"><span>Erhalten / verrechnet</span><strong>${eur(row.paid_amount)}</strong></div><div class="sum remaining"><span>${row.remaining>0?'Offener Restbetrag':'Noch offen'}</span><span>${eur(row.remaining)}</span></div></div>
+ ${row.remaining>0?`<div class="payment"><strong>${brand.invoiceDesign===MEDIA_DESIGN?'Bitte begleichen Sie':'Bitte begleiche'} den offenen Restbetrag von ${eur(row.remaining)} bis zum ${date(d.dueDate)}.</strong>\n\nKontoinhaber: ${esc(d.sender)}\nIBAN: ${esc(d.iban)}\nVerwendungszweck: ${esc(row.number)}</div>`:'<p><strong>Der Rechnungsbetrag ist vollständig ausgeglichen.</strong></p>'}
+ <p class="note">Alle Beträge beziehen sich auf die bestehende Rechnung ${esc(row.number)}. Dieses Dokument stellt keine zusätzliche Rechnung oder weitere Forderung dar.${d.externalImport?.paymentDiscrepancy?' Die Zahlungsangaben der importierten Originalrechnung weichen von der erfassten Teilzahlung ab. Der aktuelle Zahlungsstand ist oben ausgewiesen.':''}</p>
+ <footer class="footer">${esc(d.sender)} · ${esc(d.address).replace(/\n/g,' · ')}<br>${esc(brand.name||'')} · ${esc(d.email)}<br>Steuernummer / USt-IdNr.: ${esc(d.taxId)}</footer></body></html>`;
+}

@@ -1,5 +1,4 @@
 // Bereiche und Bildschirme in der Reihenfolge der Navigation.
-// Die Namen sind zugleich die Sprungziele der alten Ansicht (alte-ansicht.js): /alt#seite=<name>.
 import type { ReactNode } from 'react';
 
 export type ScreenId =
@@ -28,48 +27,20 @@ const icons = {
   target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /></>
 };
 
+const items = (...list: [ScreenId, string, ReactNode][]): NavItem[] => list.map(([id, name, icon]) => ({ id, name, icon }));
 export const areas: Area[] = [
   {
     id: 'accounting', name: 'Buchhaltung', groups: [
-      [
-        { id: 'overview', name: 'Übersicht', icon: icons.overview },
-        { id: 'invoices', name: 'Rechnungen', icon: icons.invoices },
-        { id: 'entries', name: 'Buchungen', icon: icons.entries },
-        { id: 'receipts', name: 'Belege', icon: icons.receipts }
-      ],
-      [
-        { id: 'report', name: 'Jahresübersicht', icon: icons.report },
-        { id: 'month', name: 'Monatsbericht', icon: icons.month },
-        { id: 'taxes', name: 'Steuern', icon: icons.taxes },
-        { id: 'bank', name: 'Bankkonto', icon: icons.bank },
-        { id: 'ki', name: 'KI', icon: icons.ki }
-      ]
+      items(['overview', 'Übersicht', icons.overview], ['invoices', 'Rechnungen', icons.invoices], ['entries', 'Buchungen', icons.entries], ['receipts', 'Belege', icons.receipts]),
+      items(['report', 'Jahresübersicht', icons.report], ['month', 'Monatsbericht', icons.month], ['taxes', 'Steuern', icons.taxes], ['bank', 'Bankkonto', icons.bank], ['ki', 'KI', icons.ki])
     ]
   },
-  {
-    id: 'crm', name: 'CRM', groups: [[
-      { id: 'crm/leads', name: 'Leads', icon: icons.inbox },
-      { id: 'crm/customers', name: 'Kunden', icon: icons.people },
-      { id: 'crm/contracts', name: 'Verträge', icon: icons.invoices }
-    ]]
-  },
-  {
-    id: 'finance', name: 'Finanzen', groups: [[
-      { id: 'finance/overview', name: 'Überblick', icon: icons.overview },
-      { id: 'finance/fixed', name: 'Abos & feste Zahlungen', icon: icons.repeat },
-      { id: 'finance/plan', name: 'Planung', icon: icons.target },
-      { id: 'finance/tx', name: 'Umsätze', icon: icons.entries }
-    ]]
-  }
+  { id: 'crm', name: 'CRM', groups: [items(['crm/leads', 'Leads', icons.inbox], ['crm/customers', 'Kunden', icons.people], ['crm/contracts', 'Verträge', icons.invoices])] },
+  { id: 'finance', name: 'Finanzen', groups: [items(['finance/overview', 'Überblick', icons.overview], ['finance/fixed', 'Abos & feste Zahlungen', icons.repeat], ['finance/plan', 'Planung', icons.target], ['finance/tx', 'Umsätze', icons.entries])] }
 ];
 export const settingsItem: NavItem = { id: 'settings', name: 'Einstellungen', icon: icons.settings };
-
 /** Bildschirme ohne eigenen Platz in der Leiste. Am Handy stehen sie im Blatt „Mehr“, sonst sind sie über Berichte und Einstellungen verlinkt. */
-export const moreItems: NavItem[] = [
-  { id: 'history', name: 'Historie', icon: icons.month },
-  { id: 'assets', name: 'Anlagen', icon: icons.overview },
-  { id: 'guide', name: 'Anleitung', icon: icons.receipts }
-];
+export const moreItems = items(['history', 'Historie', icons.month], ['assets', 'Anlagen', icons.overview], ['guide', 'Anleitung', icons.receipts]);
 
 export const allItems = [...areas.flatMap(area => area.groups.flat()), settingsItem, ...moreItems];
 export const isScreen = (id: string): id is ScreenId => allItems.some(item => item.id === id);
@@ -84,7 +55,5 @@ export function routeOf(path: string): { screen: ScreenId | null; rest: string[]
 }
 /** Feste Plätze in der unteren Leiste am Handy: zwei links und einer rechts vom Scannen, daneben „Mehr“. Alles andere steht im Blatt „Mehr“. */
 export const mobileItems = (['overview', 'receipts', 'invoices'] as const).map(id => allItems.find(item => item.id === id)!);
-// Beim Entwickeln läuft die alte Ansicht auf dem Klarbuch-Server, sonst unter derselben Adresse (vite.config.ts).
-export const oldView = (id?: ScreenId) => OLD_VIEW_ORIGIN + '/alt' + (id ? '#seite=' + id : '');
 
 export const Icon = ({ children }: { children: ReactNode }) => <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;

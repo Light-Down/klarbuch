@@ -6,7 +6,7 @@ import { date, euro } from '../../lib/format';
 import { useReopen } from './booking';
 import { sentence } from './decision';
 import { BankDetails } from './OpenDialog';
-import { Amount, nameOf } from './parts';
+import { nameOf, Sum } from './parts';
 import type { Tx, TxDetail } from './types';
 
 /** Hängt eine Datei an die Buchung, alle anderen Angaben bleiben gleich. */
@@ -37,7 +37,7 @@ export function DoneDialog({ tx, detail, error, onClose, onReopened }: { tx: Tx;
   const reopen = useReopen(() => onReopened(tx.id)), entry = detail?.entry;
   return (
     <Dialog title={nameOf(tx)} onClose={onClose} busy={reopen.busy} footer={tx.status === 'ignored' && <Button busy={reopen.busy} onClick={() => void reopen.run(tx.id)}>Zurückholen</Button>}>
-      <div className="bank-sum"><strong><Amount tx={tx} /></strong><span className="ko-muted">{[tx.what, tx.via && 'über ' + tx.via, date(tx.date)].filter(Boolean).join(' · ')}</span></div>
+      <Sum tx={tx} />
       {detail ? <Outcome tx={tx} detail={detail} /> : error ? <Callout tone="bad">{error.message}</Callout> : <Skeleton lines={2} />}
       {tx.result?.invoiceId ? <div className="actions"><Link kind="secondary" to={'invoices/' + tx.result.invoiceId}>Rechnung öffnen</Link></div>
         : entry && <div className="actions"><Link kind="secondary" to={'entries?id=' + encodeURIComponent(entry.id)}>Buchung öffnen</Link>{entry.type === 'expense' && <Receipt key={entry.version} entry={entry} />}</div>}

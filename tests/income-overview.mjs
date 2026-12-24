@@ -1,17 +1,56 @@
-import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {incomeOverview,overviewCsv,overviewHtml,validateRange} from '../income-overview.mjs';import {createIncomeOverview} from '../local-income-overview.mjs';import {createStore} from '../local-storage.mjs';
-const temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-overview-test-')),store=createStore(path.resolve(import.meta.dirname,'..'),path.join(temp,'data')),db=store.sqlite;
-try{
- const sample=[{id:'x',date:'2026-03-01',amount:12345,description:'Paarshooting',type:'income',classification:'operating'},{id:'y',date:'2026-04-01',amount:20000,description:'Videodreh',type:'income',classification:'operating'}];
- let r=incomeOverview({entries:sample},'2026-01-01','2026-12-31');assert.equal(r.count,2);assert.equal(r.total,32345);
- assert.equal(incomeOverview({entries:sample},'2026-04-01','2026-04-01').total,20000);assert.equal(incomeOverview({entries:sample},'2027-01-01','2027-12-31').count,0);
- for(const range of [['2026-02-30','2026-03-01'],['2026-10-02','2026-10-01'],['','2026-10-01']])assert.throws(()=>validateRange(...range));
- const fixture=[{id:'a',date:'2026-01-01',amount:12345,description:'=HYPERLINK("x")',type:'income',classification:'operating'},{id:'b',date:'2026-01-01',amount:900,type:'expense'},{id:'c',date:'2026-01-01',amount:900,type:'income',classification:'private'},{id:'d',date:'2026-01-01',amount:900,type:'income',archived:1}];
- r=incomeOverview({entries:fixture},'2026-01-01','2026-01-01');assert.equal(r.total,12345);assert.equal(r.count,1);assert.match(overviewCsv(r),/"'=HYPERLINK/);assert.match(overviewCsv(r),/123,45/);assert.ok(overviewCsv(r).startsWith('\ufeff'));assert.ok(!overviewCsv(r).includes('Beleg'));
- assert.match(overviewHtml(r),/Erika Beispiel Fotografie/);assert.match(overviewHtml(r),/01\.01\.2026/);assert.match(overviewHtml(r),/123,45/);assert.match(overviewHtml({...r,rows:[{...r.rows[0],customer:'<script>x<\/script>'}]}),/&lt;script&gt;x&lt;\/script&gt;/);
- const service=createIncomeOverview({root:path.resolve(import.meta.dirname,'..'),environment:{testing:true},store:{sqlite:db}}),req=(p,opts)=>new Request('http://127.0.0.1:8789'+p,opts);
- const served=await service.route(req('/api/local/income-overview?from=2026-01-01&to=2026-12-31&format=csv'));assert.equal(served.headers.get('Content-Type'),'text/csv; charset=utf-8');assert.match(await served.text(),/Einnahme|Datum/);
- await assert.rejects(()=>service.route(req('/api/local/export-save-as',{method:'POST',headers:{Origin:'http://evil.invalid'},body:'{}'})),/akzeptiert/);
- const main=createIncomeOverview({environment:{testing:false},store:{sqlite:db}});assert.deepEqual(await(await main.route(req('/api/local/income-overview?from=2026-01-01&to=2026-12-31'))).json(),await(await service.route(req('/api/local/income-overview?from=2026-01-01&to=2026-12-31'))).json());
- console.log('PASS: Zeitraumgrenzen, Jahressummen, Zahlungswege/Leistungen, Anzahlungen/Trinkgeld, fehlendes Leistungsdatum, keine privaten/stornierten Buchungen, CSV-Formelschutz, read-only API und Umgebungs-/Origin-Schutz.');
-}finally{store.close();fs.rmSync(temp,{recursive:true,force:true});}
+// Einnahmenübersicht: Zeitraum, was mitzählt, CSV und Druckansicht, Aufrufe.
+import assert from 'node:assert/strict';
+import { incomeOverview, overviewCsv, overviewHtml, validateRange } from '../server/books/income-overview.ts';
+import { klarbuch } from './fixtures/klarbuch.mjs';
+
+const income = (id, date, amount, values) => ({
+  id,
+  date,
+  amount,
+  description: 'Paarshooting',
+  type: 'income',
+  classification: 'operating',
+  ...values,
+});
+const figures = (entries, from, to) => (({ count, total }) => [count, total])(incomeOverview({ entries }, from, to));
+const sample = [income('x', '2026-03-01', 12345), income('y', '2026-04-01', 20000)];
+assert.deepEqual(figures(sample, '2026-01-01', '2026-12-31'), [2, 32345]);
+assert.deepEqual(figures(sample, '2026-04-01', '2026-04-01'), [1, 20000]);
+assert.deepEqual(figures(sample, '2027-01-01', '2027-12-31'), [0, 0]);
+for (const range of [
+  ['2026-02-30', '2026-03-01'],
+  ['2026-10-02', '2026-10-01'],
+  ['', '2026-10-01'],
+])
+  assert.throws(() => validateRange(...range));
+
+// Ausgaben, Privates und Storniertes zählen nicht. Formeln aus Beschreibungen werden in der CSV entschärft.
+const day = '2026-01-01',
+  mixed = [
+    income('a', day, 12345, { description: '=HYPERLINK("x")' }),
+    income('b', day, 900, { type: 'expense' }),
+    income('c', day, 900, { classification: 'private' }),
+    income('d', day, 900, { archived: 1 }),
+  ];
+assert.deepEqual(figures(mixed, day, day), [1, 12345]);
+const report = incomeOverview({ entries: mixed }, day, day),
+  csv = overviewCsv(report);
+assert.match(csv, /^\ufeff[^]*"'=HYPERLINK[^]*/);
+assert.match(csv, /123,45/);
+assert.ok(!csv.includes('Beleg'));
+for (const text of [/Erika Beispiel Fotografie/, /01\.01\.2026/, /123,45/]) assert.match(overviewHtml(report), text);
+const script = overviewHtml({ ...report, rows: [{ ...report.rows[0], customer: '<script>x</script>' }] });
+assert.match(script, /&lt;script&gt;x&lt;\/script&gt;/);
+
+// Buchhaltung und Testumgebung antworten gleich, das Sichern verlangt die eigene Herkunft.
+const url = '/api/local/income-overview?from=2026-01-01&to=2026-12-31';
+const test = klarbuch({ name: 'overview' }),
+  main = klarbuch({ name: 'overview-main', environment: { id: 'main', label: 'Buchhaltung', testing: false } });
+const served = await test.send(url + '&format=csv');
+assert.equal(served.headers.get('Content-Type'), 'text/csv; charset=utf-8');
+assert.match(await served.text(), /Einnahme|Datum/);
+await assert.rejects(test.api('/api/local/export-save-as', {}, { headers: { Origin: 'http://evil.invalid' } }), /akzeptiert/);
+assert.deepEqual(await main.api(url), await test.api(url));
+test.close();
+main.close();
+console.log('Einnahmenübersicht: Zeiträume, Ausschlüsse, CSV-Formelschutz, Aufrufe und Herkunftsprüfung bestanden');

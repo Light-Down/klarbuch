@@ -1,5 +1,6 @@
-// Regeln der Belege-Seite ohne React. shortVendor und twins stammen unverändert aus receipt-ai.js (Vergleich im Test).
-import type { Draft, DraftFields } from './types';
+// Regeln der Belege-Seite ohne React.
+import type { Entry } from '../../api/types.ts';
+import type { Draft, DraftFields } from '../../../../server/receipts/types.ts';
 
 /** Anbieter kurz: Rechtsform und Länderzusatz weg, Klammerzusatz (z. B. „bunny.net“) bevorzugt. */
 export function shortVendor(name: string | null | undefined): string {
@@ -14,19 +15,17 @@ export function twins(list: Draft[]): Map<string, Draft> {
   const seen = new Map<string, Draft>(), out = new Map<string, Draft>();
   for (const item of list) {
     if (item.status !== 'ready' || !item.draft) continue;
-    const read = item.extraction ?? {}, key = [vendorKey(item.draft.vendor), item.draft.date, read.gross || item.draft.gross, read.currency].join('|'), first = seen.get(key);
+    const { vendor, date, gross } = item.draft, key = [vendorKey(vendor), date, item.extraction?.gross || gross, item.extraction?.currency].join('|'), first = seen.get(key);
     if (first) out.set(item.id, first); else seen.set(key, item);
   }
   return out;
 }
 
-export const bookable = (item: Draft) => item.status === 'ready' && !item.missing.length;
-
 export interface Groups { look: Draft[]; ready: Draft[]; waiting: Draft[]; accepted: Draft[]; twins: Map<string, Draft> }
 /** Teilt die Entwürfe auf: bitte ansehen, bereit, wartet auf die Abbuchung, heute übernommen. */
 export function groupDrafts(drafts: Draft[]): Groups {
   const open = drafts.filter(item => item.status !== 'accepted'), pairs = twins(open), active = open.filter(item => !item.waiting);
-  const ready = active.filter(item => bookable(item) && !pairs.has(item.id) && !item.duplicates.length);
+  const ready = active.filter(item => item.status === 'ready' && !item.missing.length && !pairs.has(item.id) && !item.duplicates.length);
   return { look: active.filter(item => !ready.includes(item)), ready, waiting: open.filter(item => item.waiting), accepted: drafts.filter(item => item.status === 'accepted'), twins: pairs };
 }
 
@@ -59,6 +58,11 @@ export function money(cent: number, currency = 'EUR') {
 
 /** Mit Vorzeichen: Ausgaben negativ. */
 export const signedAmount = (amount: number, type: 'income' | 'expense' | null | undefined) => type === 'income' ? amount : -amount;
+
+/** Geschäftliche Buchungen ohne Beleg, neueste zuerst. year: 'JJJJ' oder 'alle'. */
+export const withoutReceipt = (entries: Entry[], year: string) => entries
+  .filter(entry => (year === 'alle' || entry.date.startsWith(year)) && entry.classification !== 'private' && !entry.file_name)
+  .sort((a, b) => b.date.localeCompare(a.date));
 
 /** Nach Monat gruppiert, Reihenfolge der Liste bleibt. */
 export function byMonth<T extends { date: string }>(items: T[]): [month: string, items: T[]][] {

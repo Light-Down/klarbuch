@@ -1,24 +1,30 @@
 // Excel-Export der ELSTER-Hilfe und feste Regeln vom 10.12.2026 (zwei Tarife, Handy 20 %).
-import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
-import {readZip} from '../local-zip.mjs';import {obviousSuggestion,planSuggestion} from '../local-bank.mjs';
-const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-globalThis.window={};(0,eval)(fs.readFileSync(path.join(root,'tax-export.js'),'utf8'));
-const X=window.klarbuchTaxXlsx,b=(date,description,category,amount,note='')=>({kind:'booking',date,description,category,amount,note});
-assert.deepEqual(X.shareOf('Abbuchung · 1.042,98 €, davon 20 % geschäftlich',20860),{gross:104298,share:20});
-assert.deepEqual(X.shareOf('',500),{gross:500,share:100});
-const sw=[b('2026-10-03','Textbot Business · Okt','Software & Abos',1400),b('2026-11-03','Textbot Business · Nov','Software & Abos',1400)];
-const blob=X.build({year:2026,groups:[{form:'Anlage EÜR',lead:'x',items:[{line:51,field:'Laufende EDV-Kosten',amount:2800,hint:'',details:sw},{field:'Tagespauschale',amount:3600,hint:'',details:[{kind:'calc',label:'Homeoffice-Pauschale',calc:'6 Tage × 6 €',gross:3600,share:100,amount:3600}]}]}],expenses:sw.map(e=>({...e,field:'Laufende EDV-Kosten'})),flat:[],footer:''});
-const files=readZip(Buffer.from(await blob.arrayBuffer()));
-const names=[...files.keys()];for(const n of ['[Content_Types].xml','xl/workbook.xml','xl/styles.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml','xl/worksheets/sheet3.xml'])assert.ok(names.includes(n),n);
-const s1=Buffer.from(files.get('xl/worksheets/sheet1.xml')).toString();
-assert.match(s1,/outlineLevel="3" hidden="1"/,'Einzelbuchungen eingeklappt');assert.match(s1,/collapsed="1"/);assert.match(s1,/6 Tage × 6 €/);assert.match(s1,/Zeile 51: Laufende EDV-Kosten/);assert.match(Buffer.from(files.get('xl/worksheets/sheet2.xml')).toString(),/Laufende EDV-Kosten/);assert.match(s1,/<v>28<\/v>/,'Jahressumme je Anbieter');
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
+import { obviousSuggestion, planSuggestion } from '../server/bank/bank.ts';
+import { readZip } from '../server/store/zip-read.ts';
+import { buildTaxWorkbook, shareOf } from '../web/src/screens/taxes/excel.ts';
+import { root } from './fixtures/klarbuch.mjs';
+
+assert.deepEqual(shareOf('Abbuchung · 1.042,98 €, davon 20 % geschäftlich', 20860), { gross: 104298, share: 20 });
+assert.deepEqual(shareOf('', 500), { gross: 500, share: 100 });
+
+const field = 'Laufende EDV-Kosten', [october, november] = ['2026-10-03', '2026-11-03'].map((date, index) => ({ kind: 'booking', date, description: 'Textbot Business · ' + ['Okt', 'Nov'][index], category: 'Software & Abos', amount: 1400, note: '', field }));
+const allowance = { kind: 'calc', label: 'Homeoffice-Pauschale', calc: '6 Tage × 6 €', gross: 3600, share: 100, amount: 3600 };
+const items = [{ line: 51, field, amount: 2800, hint: '', details: [october, november] }, { field: 'Tagespauschale', amount: 3600, hint: '', details: [allowance] }];
+const workbook = buildTaxWorkbook({ year: 2026, groups: [{ form: 'Anlage EÜR', lead: 'x', items }], expenses: [october, november], flat: [], footer: '' });
+const files = readZip(await workbook.arrayBuffer()), sheet = number => String(files.get(`xl/worksheets/sheet${number}.xml`));
+for (const name of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', ...[1, 2, 3].map(number => `xl/worksheets/sheet${number}.xml`)]) assert.ok(files.has(name), name);
+// Einzelbuchungen eingeklappt, Rechenweg der Pauschale, Feld mit Zeile, Jahressumme je Anbieter
+for (const part of [/outlineLevel="3" hidden="1"/, /collapsed="1"/, /6 Tage × 6 €/, /Zeile 51: Laufende EDV-Kosten/, /<v>28<\/v>/]) assert.match(sheet(1), part);
+assert.match(sheet(2), /Laufende EDV-Kosten/);
+
 // Textbot: 11 € privat, 14 € geschäftlich, sonst offen lassen
-const tx=(amount,party='Textbot',text='TEXTBOT SUBSCR')=>({amount,party,text});
-assert.equal(obviousSuggestion(tx(-1100)).kind,'private');
-const biz=obviousSuggestion(tx(-1400));assert.equal(biz.kind,'expense');assert.equal(biz.share,100);assert.equal(biz.category,'Software & Abos');
-assert.equal(planSuggestion(tx(-2500)),null,'beide zusammen: nachfragen');
-assert.equal(planSuggestion(tx(1400)),null);assert.equal(planSuggestion(tx(-1400,'Adobe','CC')),null);
+const tx = (amount, party = 'Textbot', text = 'TEXTBOT SUBSCR') => ({ amount, party, text });
+assert.equal(obviousSuggestion(tx(-1100)).kind, 'private');
+const { kind, share, category } = obviousSuggestion(tx(-1400)); assert.deepEqual([kind, share, category], ['expense', 100, 'Software & Abos']);
+assert.equal(planSuggestion(tx(-2500)), null, 'beide zusammen: nachfragen');
+assert.equal(planSuggestion(tx(1400)), null); assert.equal(planSuggestion(tx(-1400, 'Adobe', 'CC')), null);
 // Handy/Internet: 20 % in Beleg- und Bank-KI
-assert.match(fs.readFileSync(path.join(root,'local-receipt-ai.mjs'),'utf8'),/20 für Handy-, Mobilfunk- und Internetverträge/);
-assert.doesNotMatch(fs.readFileSync(path.join(root,'local-receipt-ai.mjs'),'utf8'),/50 für Handy/);
+const prompt = fs.readFileSync(path.join(root, 'server/receipts/receipt-ai.ts'), 'utf8');
+assert.match(prompt, /20 für Handy-, Mobilfunk- und Internetverträge/); assert.doesNotMatch(prompt, /50 für Handy/);
 console.log('tax-export: ok');

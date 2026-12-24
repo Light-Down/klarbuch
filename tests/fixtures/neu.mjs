@@ -1,10 +1,14 @@
 // Gerüst für die Browser-Tests der neuen Oberfläche (tests/neu/*.mjs): eigener Server mit Wegwerf-Daten, Browser am
 // Rechner und am Handy, Prüfung auf Konsolenfehler und auf Inhalte, die über den Rand ragen.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import net from 'node:net';
 import { launchBrowser, seed, startServer } from './beispiel-server.mjs';
 
 const freePort = () => new Promise((resolve, reject) => { const s = net.createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+
+/** Kurzer Abdruck vieler Rechenergebnisse. Die Sollwerte stammen vom Dezember 2026, als dieselben Fälle noch gegen die frühere Oberfläche liefen. */
+export const abdruck = value => createHash('sha256').update(Buffer.isBuffer(value) ? value : JSON.stringify(value)).digest('hex').slice(0, 16);
 
 export const phoneSize = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 

@@ -1,7 +1,7 @@
 // Beim Öffnen einmal frische Daten holen, wie local.js: Mail-Abruf, Bank und Abgleich laufen im Hintergrund auf dem Server.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { api } from '../api/client';
+import { api } from '../api/client.ts';
 
 let asked: Promise<boolean> | null = null;
 /** true, wenn der Server etwas gestartet hat. Fehler sind hier egal: Den Zustand zeigen die Bereiche selbst. */

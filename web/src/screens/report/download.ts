@@ -1,5 +1,5 @@
 // Dateien vom Server holen und als Download anbieten. Über fetch statt Link, damit Fehler lesbar bleiben und der Knopf „arbeitet“ zeigt.
-import { request, useAction } from '../../api/client';
+import { request, useAction } from '../../api/client.ts';
 
 export function useDownload(success = 'Datei heruntergeladen.') {
   return useAction(async (path: string, name: string) => {

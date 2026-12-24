@@ -56,9 +56,5 @@
 
 .problem-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .problem-list strong { display: block; }
-.contract + .contract { border-top: 1px solid var(--border); }
-.contract { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); }
-.contract-head { display: flex; justify-content: space-between; align-items: start; gap: var(--space-3); }
-.contract ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); color: var(--text-muted); font-size: 13px; line-height: 18px; }
 .plain-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: none; }
 .plain-link:hover { text-decoration: underline; }

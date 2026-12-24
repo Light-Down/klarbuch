@@ -1,33 +1,30 @@
-// Excel-Datei der ELSTER-Hilfe (.xlsx, ohne Fremdbibliothek), aus tax-export.js übernommen: Jedes Feld lässt sich über
+// Excel-Datei der ELSTER-Hilfe (.xlsx, ohne Fremdbibliothek): Jedes Feld lässt sich über
 // die Gliederung (+/− am linken Rand) bis zur einzelnen Buchung aufklappen. Der Test vergleicht beide Dateien Byte für Byte.
-import type { Elster, ElsterBooking, ElsterDetail } from './types';
+import type { Elster, ElsterDetail } from '../../../../server/tax/model.ts';
 
 type Value = string | number | null;
-type Cell = Value | { v: Value; s: number };
-interface Row { cells: Cell[]; level?: number; hidden?: boolean; collapsed?: boolean; style?: number }
-interface Sheet { name: string; rows: Row[]; widths: number[] }
+type Styled = { v: Value; s: number };
+type Row = { cells: (Value | Styled)[]; level?: number; hidden?: boolean; collapsed?: boolean; style?: number };
+type Sheet = { name: string; rows: Row[]; widths: number[] };
 
-const encoder = new TextEncoder();
 const crcTable = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let i = 0; i < 8; i++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = (bytes: Uint8Array) => { let c = 0xffffffff; for (const byte of bytes) c = crcTable[(c ^ byte) & 255]! ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+/** Zahlen hintereinander, das kleinste Byte zuerst: je Zahl der Wert und seine Länge in Byte. */
+const packed = (...numbers: [value: number, size: 2 | 4][]) => Uint8Array.from(numbers.flatMap(([value, size]) => Array.from({ length: size }, (_, at) => (value >>> (at * 8)) & 255)));
 
 /** ZIP ohne Kompression: reicht für ein paar hundert KB XML. */
 function zip(files: [name: string, text: string][]): Blob {
-  const parts: Uint8Array<ArrayBuffer>[] = [], central: Uint8Array<ArrayBuffer>[] = [];
-  let offset = 0;
+  const parts: Uint8Array<ArrayBuffer>[] = [], central: Uint8Array<ArrayBuffer>[] = [], encoder = new TextEncoder();
+  const length = (list: Uint8Array[]) => list.reduce((sum, part) => sum + part.length, 0);
   for (const [name, text] of files) {
-    const title = encoder.encode(name), data = encoder.encode(text), crc = crc32(data);
-    const head = new DataView(new ArrayBuffer(30)), entry = new DataView(new ArrayBuffer(46));
-    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x800, true); head.setUint32(14, crc, true);
-    head.setUint32(18, data.length, true); head.setUint32(22, data.length, true); head.setUint16(26, title.length, true);
-    entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); entry.setUint16(6, 20, true); entry.setUint16(8, 0x800, true); entry.setUint32(16, crc, true);
-    entry.setUint32(20, data.length, true); entry.setUint32(24, data.length, true); entry.setUint16(28, title.length, true); entry.setUint32(42, offset, true);
-    parts.push(new Uint8Array(head.buffer), title, data); central.push(new Uint8Array(entry.buffer), title);
-    offset += 30 + title.length + data.length;
+    const title = encoder.encode(name), data = encoder.encode(text), offset = length(parts);
+    // Version, UTF-8-Namen, ohne Kompression und Uhrzeit, Prüfsumme, Größen: steht vor der Datei und noch einmal im Verzeichnis.
+    const about = packed([20, 2], [0x800, 2], [0, 2], [0, 4], [crc32(data), 4], [data.length, 4], [data.length, 4], [title.length, 2], [0, 2]);
+    parts.push(packed([0x04034b50, 4]), about, title, data);
+    central.push(packed([0x02014b50, 4], [20, 2]), about, packed([0, 4], [0, 2], [0, 4], [offset, 4]), title);
   }
-  const size = central.reduce((sum, part) => sum + part.length, 0), end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const end = packed([0x06054b50, 4], [0, 4], [files.length, 2], [files.length, 2], [length(central), 4], [length(parts), 4], [0, 2]);
+  return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
@@ -36,14 +33,14 @@ const header = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
 /** Nummern der Formate in `styles` (cellXfs). */
 const S = { text: 0, bold: 1, eur: 2, eurBold: 3, pct: 4, head: 5, section: 6, eurSection: 7, pctBold: 8, muted: 9 };
-const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="0.0\\ %"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF6B6B6B"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF315B48"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EFEA"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf fontId="2" fillId="2" applyFont="1" applyFill="1"/><xf fontId="1" fillId="3" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="1" fillId="3" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="165" fontId="1" applyNumberFormat="1" applyFont="1"/><xf fontId="3" applyFont="1"><alignment wrapText="0"/></xf></cellXfs></styleSheet>`;
+const styles = `${header}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="0.0\\ %"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF6B6B6B"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF315B48"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EFEA"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf fontId="2" fillId="2" applyFont="1" applyFill="1"/><xf fontId="1" fillId="3" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="1" fillId="3" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="165" fontId="1" applyNumberFormat="1" applyFont="1"/><xf fontId="3" applyFont="1"><alignment wrapText="0"/></xf></cellXfs></styleSheet>`;
 
 function sheetXml(rows: Row[], widths: number[]) {
   const max = Math.max(0, ...rows.map(row => row.level ?? 0));
   const body = rows.map((row, index) => {
     const attributes = [`r="${index + 1}"`, row.level && `outlineLevel="${row.level}"`, row.hidden && 'hidden="1"', row.collapsed && 'collapsed="1"'].filter(Boolean).join(' ');
     const cells = row.cells.map((cell, column) => {
-      const value = cell !== null && typeof cell === 'object' ? cell.v : cell, style = cell !== null && typeof cell === 'object' ? cell.s : row.style ?? 0;
+      const { v: value, s: style } = cell !== null && typeof cell === 'object' ? cell : { v: cell, s: row.style ?? 0 };
       if (value === null || value === '') return '';
       const ref = String.fromCharCode(65 + column) + (index + 1);
       return typeof value === 'number' && Number.isFinite(value) ? `<c r="${ref}" s="${style}"><v>${value}</v></c>` : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
@@ -62,11 +59,14 @@ function workbook(sheets: Sheet[]): Blob {
     ['xl/workbook.xml', `${header}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${each((sheet, n) => `<sheet name="${xml(sheet.name)}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${header}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${each((_, n) => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml', styles],
-    ...sheets.map((sheet, index): [string, string] => ['xl/worksheets/sheet' + (index + 1) + '.xml', sheetXml(sheet.rows, sheet.widths)])
+    ...sheets.map(({ rows, widths }, index): [string, string] => [`xl/worksheets/sheet${index + 1}.xml`, sheetXml(rows, widths)])
   ]);
 }
 
-const euros = (cent: number) => Math.round(cent) / 100, ratio = (part: number, whole: number) => whole ? part / whole : null;
+const euros = (cent: number | null, s = S.eur): Styled => ({ v: cent === null ? null : Math.round(cent) / 100, s });
+const ratio = (part: number, whole: number, s = S.pct): Styled => ({ v: whole ? part / whole : null, s });
+const muted = (v: string): Styled => ({ v, s: S.muted });
+const joined = (parts: (string | null)[], between: string) => parts.filter(Boolean).join(between);
 const day = (iso: string) => iso.split('-').reverse().join('.');
 const vendor = (description: string) => (description || 'Ohne Beschreibung').split(' · ')[0]!.trim() || 'Ohne Beschreibung';
 const count = (items: unknown[]) => items.length + (items.length === 1 ? ' Buchung' : ' Buchungen');
@@ -77,66 +77,77 @@ export function shareOf(note: string, amount: number) {
   const match = note.match(/([\d.]+,\d{2}) €, davon (\d{1,3}) % geschäftlich/);
   return match ? { gross: Math.round(Number(match[1]!.replace(/\./g, '').replace(',', '.')) * 100), share: Number(match[2]) } : { gross: amount, share: 100 };
 }
-const partsOf = (detail: ElsterDetail) => detail.kind === 'calc' ? { gross: detail.gross, share: detail.share } : shareOf(detail.note, detail.amount);
-
-/** Gruppen nach Summe, größte zuerst. */
-function grouped<T extends { amount: number }>(items: T[], key: (item: T) => string): [string, T[]][] {
-  const groups = new Map<string, T[]>();
-  for (const item of items) { const name = key(item), list = groups.get(name); if (list) list.push(item); else groups.set(name, [item]); }
-  return [...groups].sort((a, b) => total(b[1]) - total(a[1]));
+const partsOf = (detail: ElsterDetail) => detail.kind === 'calc' ? detail : shareOf(detail.note, detail.amount);
+const grossOf = (details: ElsterDetail[]) => details.reduce((sum, detail) => sum + partsOf(detail).gross, 0);
+/** Der gemeinsame Anteil einer Gruppe, sonst „gemischt“. */
+function shareCell(details: ElsterDetail[]) {
+  const shares = new Set(details.map(detail => partsOf(detail).share));
+  return shares.size === 1 ? ratio([...shares][0]!, 100) : 'gemischt';
 }
+/** Nach Datum, Pauschalen am Ende. */
+const byDate = (a: ElsterDetail, b: ElsterDetail) => a.kind === 'calc' ? Number(b.kind !== 'calc') : b.kind === 'calc' ? -1 : a.date.localeCompare(b.date);
 
-/** `year` und das übrige Modell kommen aus der Antwort des Servers (elster). */
-export function buildTaxWorkbook(model: Elster): Blob {
-  // Blatt 1: Felder, darunter je Anbieter mit Jahressumme, darunter die einzelnen Buchungen.
+function groups<T>(items: T[], key: (item: T) => string) {
+  const found = new Map<string, T[]>();
+  for (const item of items) found.set(key(item), [...found.get(key(item)) ?? [], item]);
+  return [...found];
+}
+/** Gruppen nach Summe, größte zuerst. */
+const largest = <T extends { amount: number }>(items: T[], key: (item: T) => string) => groups(items, key).sort((a, b) => total(b[1]) - total(a[1]));
+
+/** Blatt 1: Felder, darunter je Anbieter mit Jahressumme, darunter die einzelnen Buchungen. */
+function fieldRows({ groups: forms, footer }: Elster) {
   const rows: Row[] = [{ cells: ['Formular', 'Feld / Posten', 'Datum', 'Gesamtbetrag', 'Geschäftlich', 'Angesetzt', 'Anteil am Feld', 'Hinweis'], style: S.head }];
-  const note = (detail: ElsterDetail) => ({ v: detail.kind === 'calc' ? '' : [detail.category, detail.note].filter(Boolean).join(' · '), s: S.muted });
-  for (const group of model.groups) {
-    rows.push({ cells: [group.form, '', '', '', '', '', '', group.lead], style: S.section, level: 0 });
-    for (const item of group.items) {
-      const details = item.details ?? [], sum = total(details);
-      rows.push({ cells: ['', { v: (item.line ? `Zeile ${item.line}: ` : '') + item.field, s: item.sum ? S.bold : S.text }, '', '', '', { v: item.amount === null ? null : euros(item.amount), s: item.sum ? S.eurBold : S.eur }, '', { v: [item.amount === null ? item.entry : '', item.hint].filter(Boolean).join('. '), s: S.muted }], level: 1, collapsed: details.length > 0 });
-      const line = (name: string, detail: ElsterDetail, level: number): Row => {
-        const { gross, share } = partsOf(detail);
-        return { cells: ['', name, day(detail.kind === 'calc' ? '' : detail.date), { v: euros(gross), s: S.eur }, { v: share / 100, s: S.pct }, { v: euros(detail.amount), s: S.eur }, { v: ratio(detail.amount, sum), s: S.pct }, note(detail)], level, hidden: true };
+  for (const { form, lead, items } of forms) {
+    rows.push({ cells: [form, '', '', '', '', '', '', lead], style: S.section });
+    for (const { line, field, sum, amount, entry, hint, details } of items) {
+      const all = total(details), title = { v: (line ? `Zeile ${line}: ` : '') + field, s: sum ? S.bold : S.text };
+      rows.push({ cells: ['', title, '', '', '', euros(amount, sum ? S.eurBold : S.eur), '', muted(joined([amount === null ? entry : '', hint], '. '))], level: 1, collapsed: details.length > 0 });
+      const single = (name: string, detail: ElsterDetail, level: number) => {
+        const { gross, share } = partsOf(detail), [when, note] = detail.kind === 'calc' ? ['', ''] : [day(detail.date), joined([detail.category, detail.note], ' · ')];
+        rows.push({ cells: ['', name, when, euros(gross), ratio(share, 100), euros(detail.amount), ratio(detail.amount, all), muted(note)], level, hidden: true });
       };
-      for (const [name, list] of grouped(details, detail => detail.kind === 'calc' ? detail.label : vendor(detail.description))) {
-        const first = list[0]!, many = list.length > 1;
-        if (!many && first.kind === 'booking') { rows.push(line('   ' + first.description, first, 2)); continue; }
-        const shares = [...new Set(list.map(detail => partsOf(detail).share))], share = shares[0]!, amount = total(list);
-        const text = !many && first.kind === 'calc' ? first.calc : count(list) + (shares.length === 1 && share < 100 ? ', je ' + share + ' % geschäftlich' : '');
-        rows.push({ cells: ['', '   ' + name, '', { v: euros(list.reduce((all, detail) => all + partsOf(detail).gross, 0)), s: S.eur }, shares.length === 1 ? { v: share / 100, s: S.pct } : 'gemischt', { v: euros(amount), s: S.eur }, { v: ratio(amount, sum), s: S.pct }, text], level: 2, hidden: true, collapsed: many });
-        if (many) for (const detail of [...list].sort((a, b) => String(a.kind === 'calc' ? undefined : a.date).localeCompare(String(b.kind === 'calc' ? undefined : b.date)))) rows.push(line('      ' + (detail.kind === 'calc' ? detail.calc : detail.description), detail, 3));
+      for (const [name, list] of largest(details, detail => detail.kind === 'calc' ? detail.label : vendor(detail.description))) {
+        const first = list[0]!, many = list.length > 1, share = shareCell(list), part = partsOf(first).share;
+        if (!many && first.kind === 'booking') { single('   ' + first.description, first, 2); continue; }
+        const text = !many && first.kind === 'calc' ? first.calc : count(list) + (share !== 'gemischt' && part < 100 ? `, je ${part} % geschäftlich` : '');
+        rows.push({ cells: ['', '   ' + name, '', euros(grossOf(list)), share, euros(total(list)), ratio(total(list), all), text], level: 2, hidden: true, collapsed: many });
+        if (many) for (const detail of list.sort(byDate)) single('      ' + (detail.kind === 'calc' ? detail.calc : detail.description), detail, 3);
       }
     }
   }
-  rows.push({ cells: [] }, { cells: ['', { v: 'Aufklappen: in Excel auf + am linken Rand klicken oder oben links die Gliederungsstufe 2, 3 oder 4 wählen. ' + model.footer, s: S.muted }] });
-
-  // Blatt 2: Ausgaben nach Kategorie mit Jahressumme und Prozent aller Ausgaben.
-  const { expenses } = model, all = total(expenses);
-  const categories: Row[] = [{ cells: ['Kategorie', 'Anbieter / Posten', 'Buchungen', 'Summe im Jahr', 'Anteil an allen Ausgaben', 'ELSTER-Feld'], style: S.head }];
-  for (const [name, list] of grouped(expenses, item => item.category || 'Sonstiges')) {
-    categories.push({ cells: [name, '', list.length, { v: euros(total(list)), s: S.eurSection }, { v: ratio(total(list), all), s: S.pctBold }, [...new Set(list.map(item => item.field).filter(Boolean))].join(' / ')], style: S.section, collapsed: true });
-    for (const [party, items] of grouped(list, item => vendor(item.description))) categories.push({ cells: ['', '   ' + party, items.length, { v: euros(total(items)), s: S.eur }, { v: ratio(total(items), all), s: S.pct }, ''], level: 1, hidden: true });
-  }
-  categories.push({ cells: ['Alle Ausgaben', '', expenses.length, { v: euros(all), s: S.eurBold }, { v: all ? 1 : null, s: S.pctBold }, ''], style: S.bold });
-
-  // Blatt 3: alles, was nur anteilig zählt, und die Pauschalen.
-  const partial: Row[] = [{ cells: ['Posten', 'Datum', 'Gesamtbetrag', 'Geschäftlich', 'Angesetzt', 'Rechnung'], style: S.head }];
-  for (const item of model.flat) partial.push({ cells: [item.label, '', { v: euros(item.gross), s: S.eur }, item.share === null ? '' : { v: item.share / 100, s: S.pct }, { v: euros(item.amount), s: S.eurBold }, item.calc], style: S.bold });
-  const mixed = new Map<string, (ElsterBooking & { gross: number; share: number })[]>();
-  for (const item of expenses) { const parts = shareOf(item.note, item.amount); if (parts.share < 100) mixed.set(vendor(item.description), [...mixed.get(vendor(item.description)) ?? [], { ...item, ...parts }]); }
-  for (const [name, list] of mixed) {
-    const shares = [...new Set(list.map(item => item.share))];
-    partial.push({ cells: [name, '', { v: euros(list.reduce((sum, item) => sum + item.gross, 0)), s: S.eurSection }, shares.length === 1 ? { v: shares[0]! / 100, s: S.pct } : 'gemischt', { v: euros(total(list)), s: S.eurSection }, count(list)], style: S.section, collapsed: true });
-    for (const item of [...list].sort((a, b) => a.date.localeCompare(b.date))) partial.push({ cells: ['   ' + item.description, day(item.date), { v: euros(item.gross), s: S.eur }, { v: item.share / 100, s: S.pct }, { v: euros(item.amount), s: S.eur }, { v: item.note, s: S.muted }], level: 1, hidden: true });
-  }
-  if (partial.length === 1) partial.push({ cells: ['Keine anteiligen Kosten und keine Pauschalen eingetragen.'] });
-  partial.push({ cells: [] }, { cells: [{ v: 'Gebucht ist immer nur der geschäftliche Teil. „Gesamtbetrag“ ist der Betrag laut Beleg oder Konto.', s: S.muted }] });
-
-  return workbook([
-    { name: 'ELSTER ' + model.year, rows, widths: [22, 58, 12, 15, 13, 14, 14, 70] },
-    { name: 'Ausgaben nach Kategorie', rows: categories, widths: [26, 44, 11, 16, 22, 48] },
-    { name: 'Anteile und Pauschalen', rows: partial, widths: [44, 12, 15, 13, 14, 60] }
-  ]);
+  rows.push({ cells: [] }, { cells: ['', muted('Aufklappen: in Excel auf + am linken Rand klicken oder oben links die Gliederungsstufe 2, 3 oder 4 wählen. ' + footer)] });
+  return rows;
 }
+
+/** Blatt 2: Ausgaben nach Kategorie mit Jahressumme und Prozent aller Ausgaben. */
+function categoryRows({ expenses }: Elster) {
+  const all = total(expenses), rows: Row[] = [{ cells: ['Kategorie', 'Anbieter / Posten', 'Buchungen', 'Summe im Jahr', 'Anteil an allen Ausgaben', 'ELSTER-Feld'], style: S.head }];
+  for (const [name, list] of largest(expenses, item => item.category || 'Sonstiges')) {
+    const fields = joined([...new Set(list.map(item => item.field))], ' / ');
+    rows.push({ cells: [name, '', list.length, euros(total(list), S.eurSection), ratio(total(list), all, S.pctBold), fields], style: S.section, collapsed: true });
+    for (const [party, items] of largest(list, item => vendor(item.description))) rows.push({ cells: ['', '   ' + party, items.length, euros(total(items)), ratio(total(items), all), ''], level: 1, hidden: true });
+  }
+  rows.push({ cells: ['Alle Ausgaben', '', expenses.length, euros(all, S.eurBold), ratio(all, all, S.pctBold), ''], style: S.bold });
+  return rows;
+}
+
+/** Blatt 3: alles, was nur anteilig zählt, und die Pauschalen. */
+function partialRows({ expenses, flat }: Elster) {
+  const rows: Row[] = [{ cells: ['Posten', 'Datum', 'Gesamtbetrag', 'Geschäftlich', 'Angesetzt', 'Rechnung'], style: S.head }];
+  for (const { label, gross, share, amount, calc } of flat) rows.push({ cells: [label, '', euros(gross), share === null ? '' : ratio(share, 100), euros(amount, S.eurBold), calc], style: S.bold });
+  for (const [name, list] of groups(expenses.filter(item => partsOf(item).share < 100), item => vendor(item.description))) {
+    rows.push({ cells: [name, '', euros(grossOf(list), S.eurSection), shareCell(list), euros(total(list), S.eurSection), count(list)], style: S.section, collapsed: true });
+    for (const item of list.sort(byDate)) rows.push({ cells: ['   ' + item.description, day(item.date), euros(grossOf([item])), shareCell([item]), euros(item.amount), muted(item.note)], level: 1, hidden: true });
+  }
+  if (rows.length === 1) rows.push({ cells: ['Keine anteiligen Kosten und keine Pauschalen eingetragen.'] });
+  rows.push({ cells: [] }, { cells: [muted('Gebucht ist immer nur der geschäftliche Teil. „Gesamtbetrag“ ist der Betrag laut Beleg oder Konto.')] });
+  return rows;
+}
+
+/** Das Modell kommt aus der Antwort des Servers (elster). */
+export const buildTaxWorkbook = (model: Elster) => workbook([
+  { name: 'ELSTER ' + model.year, rows: fieldRows(model), widths: [22, 58, 12, 15, 13, 14, 14, 70] },
+  { name: 'Ausgaben nach Kategorie', rows: categoryRows(model), widths: [26, 44, 11, 16, 22, 48] },
+  { name: 'Anteile und Pauschalen', rows: partialRows(model), widths: [44, 12, 15, 13, 14, 60] },
+]);

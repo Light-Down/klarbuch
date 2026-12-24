@@ -18,10 +18,9 @@ const areas: Record<string, SettingsArea> = {
   grenzen: { title: 'Kleinunternehmer-Grenzen', lead: 'Dein Umsatz nach § 19 UStG im Vergleich zur Grenze und deine eigene Steuerplanung.', View: lazy(() => import('./Limits')) },
   stripe: { title: environment.testing ? 'Stripe-Sandbox' : 'Stripe', lead: environment.testing ? 'Testzahlungen prüfen und in diese Testumgebung übernehmen. Deine echte Buchhaltung bleibt getrennt.' : 'Zahlungen und Gebühren prüfen und in deine Buchhaltung übernehmen.', View: lazy(() => import('./Stripe')) },
   vertraege: { title: 'Verträge von der Website', lead: 'Abgeschlossene Verträge erscheinen von selbst als Rechnungsentwurf.', View: lazy(() => import('./Contracts')), onlyIn: 'main' },
-  online: { title: 'Online-Abrechnung', lead: 'Verträge, Anzahlungen und Bestätigungen im Zusammenhang. Abgeglichene Unterlagen bleiben auch ohne Internet verfügbar.', View: lazy(() => import('./Online')), onlyIn: 'test' },
   sicherung: { title: 'Ablage & Sicherung', lead: 'Klarbuch sichert nach Änderungen, beim Start und täglich.', View: lazy(() => import('./Backup')) },
   daten: { title: 'Echte Daten übernehmen', lead: 'Holt den Stand deiner Buchhaltung in diese Testumgebung.', View: lazy(() => import('./LiveCopy')), onlyIn: 'test' },
-  darstellung: { title: 'Darstellung', lead: 'Gilt für dieses Gerät, auch in der alten Ansicht.', View: lazy(() => import('./Appearance')) },
+  darstellung: { title: 'Darstellung', lead: 'Gilt für dieses Gerät.', View: lazy(() => import('./Appearance')) },
   umgebung: { title: 'Umgebung wechseln', lead: 'Jede Umgebung hat eigene Daten, Dokumente und Sicherungen.', View: lazy(() => import('./Environments')) }
 };
 

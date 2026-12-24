@@ -1,21 +1,24 @@
-// Kennzahlen der Steuerseite, unverändert aus income-tax.js übernommen. Die Steuer selbst rechnet der Server.
-import type { Scenario, TaxParts, TaxResult } from './types';
-
-/** Freibetrag der Gewerbesteuer für Einzelunternehmer. */
-export const TRADE_TAX_ALLOWANCE = 2450000;
+// Kennzahlen der Steuerseite. Die Steuer selbst rechnet der Server.
+import type { Scenario, TaxParts, TaxResult } from '../../../../server/tax/model.ts';
 
 const sumParts = (parts: TaxParts) => parts.incomeTax + parts.churchTax + parts.soli;
 export const pickScenario = (result: TaxResult, id: string): Scenario => result.scenarios.find(item => item.id === id) ?? result.scenarios[0]!;
 
+/** Kleinste und größte Nachzahlung aller Varianten, solange der Minijob ungeklärt ist. */
+export function owedRange({ scenarios }: TaxResult) {
+  const owed = scenarios.map(item => item.owed);
+  return { low: Math.min(...owed), high: Math.max(...owed) };
+}
+
 export function summarize(result: TaxResult, scenario: Scenario) {
-  const range = result.scenarios.map(item => item.owed), paid = sumParts(scenario.expectedPaid), tax = scenario.withBusiness.total;
-  return { low: Math.min(...range), high: Math.max(...range), owed: scenario.owed, paid, tax, cover: tax ? Math.min(100, Math.round(paid / tax * 100)) : 100, missing: Math.max(0, tax - paid) };
+  const paid = sumParts(scenario.expectedPaid), tax = scenario.withBusiness.total;
+  return { ...owedRange(result), paid, tax, cover: tax ? Math.min(100, Math.round(paid / tax * 100)) : 100, missing: Math.max(0, tax - paid) };
 }
 
 /** Zusätzliche Steuer auf den Mehrgewinn, mit dem `more` gerechnet wurde. */
 export const marginalTax = (now: TaxResult, more: TaxResult, id: string) => Math.max(0, pickScenario(more, id).withBusiness.total - pickScenario(now, id).withBusiness.total);
 
-export interface LedgerLine { label: string; amount: number; kind?: 'minus' | 'sum' | 'total' }
+type LedgerLine = { label: string; amount: number; kind?: 'minus' | 'sum' | 'total' };
 /** Der Weg von Lohn und Gewinn bis zur Nachzahlung. Abzüge sind negativ. */
 export function ledger(result: TaxResult, scenario: Scenario): LedgerLine[] {
   const { withBusiness: tax, owed } = scenario, lines: (LedgerLine | false)[] = [

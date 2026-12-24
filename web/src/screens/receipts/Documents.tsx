@@ -2,31 +2,31 @@
 import { useState } from 'react';
 import { api, useAction } from '../../api/client';
 import { today } from '../../lib/format';
-import { Button, Card, Dialog, Empty, FileButton, Loaded, Select } from '../../ui';
+import { Button, Card, FormDialog, Empty, FileButton, Loaded, Select } from '../../ui';
 import { prepareFile, receiptTypes } from './image';
 import { useLibrary } from './Library';
-import { DropZone } from './parts';
+import { DropZone, More, step } from './parts';
 import { Tiles } from './Tiles';
-import type { LibraryItem } from './types';
+import type { LibraryItem } from '../../../../server/receipts/types.ts';
 
-const kinds = ['Beleg', 'E-Rechnung', 'Kontoauszug', 'Vertrag'].map(name => [name, name] as const), step = 50;
+const kinds = ['Beleg', 'E-Rechnung', 'Kontoauszug', 'Vertrag'].map(name => [name, name] as const);
 
 function Upload({ first, onClose }: { first: File | null; onClose: () => void }) {
   const [kind, setKind] = useState(first && /\.xml$/i.test(first.name) ? 'E-Rechnung' : 'Beleg'), [file, setFile] = useState(first);
   const save = useAction(async () => { const form = new FormData(); form.set('kind', kind); form.set('file', await prepareFile(file!)); await api('documents', { body: form }); }, { success: 'Dokument gespeichert', onDone: onClose });
   const pick = (files: File[]) => { const next = files[0]; if (!next) return; setFile(next); if (/\.xml$/i.test(next.name)) setKind('E-Rechnung'); };
   return (
-    <Dialog title="Dokument hochladen" onClose={onClose} busy={save.busy} onSubmit={() => { if (file) void save.run(); }} footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button type="submit" kind="primary" busy={save.busy} disabled={!file}>Speichern</Button></>}>
+    <FormDialog title="Dokument hochladen" onClose={onClose} busy={save.busy} onSubmit={() => void save.run()} action="Speichern" valid={!!file}>
       <Select label="Art" value={kind} onValue={setKind} options={kinds} />
       <DropZone onFiles={pick} disabled={save.busy} className="attach-zone">{file && <p className="file-name"><strong>{file.name}</strong></p>}<FileButton accept={receiptTypes} onFiles={pick}>{file ? 'Andere Datei wählen' : 'Datei wählen'}</FileButton><p className="ko-muted only-desktop">Oder die Datei hierher ziehen</p></DropZone>
       {file && /\.xml$/i.test(file.name) && <p className="ko-muted">Klarbuch bewahrt die E-Rechnung im Original auf, prüft sie aber nicht technisch oder steuerlich. Lesen kannst du sie mit dem ELSTER-Viewer für E-Rechnungen.</p>}
-    </Dialog>
+    </FormDialog>
   );
 }
 
 function Group({ title, items, configured, empty }: { title: string; items: LibraryItem[]; configured: boolean; empty: string }) {
   const [limit, setLimit] = useState(step);
-  return <section><h2 className="ko-day">{title}</h2>{items.length ? <Tiles items={items.slice(0, limit)} configured={configured} /> : <Card><Empty title={empty} /></Card>}{items.length > limit && <div className="actions"><Button onClick={() => setLimit(limit + step)}>Mehr anzeigen</Button></div>}</section>;
+  return <section><h2 className="ko-day">{title}</h2>{items.length ? <Tiles items={items.slice(0, limit)} configured={configured} /> : <Card><Empty title={empty} /></Card>}<More limit={limit} total={items.length} onLimit={setLimit} /></section>;
 }
 
 export default function Documents() {

@@ -1,7 +1,6 @@
-// Regeln der Rechnungsliste ohne React, unverändert aus der alten Ansicht (invoice-list.js, invoice.js, invoice-pay2.js).
-// tests/neu/rechnungen-liste.mjs vergleicht die Summen mit der alten Ansicht auf den Cent.
-import type { Invoice, InvoiceData, Payment } from '../../api/types';
-import { date, daysBetween, euro } from '../../lib/format';
+// Regeln der Rechnungsliste ohne React (Test: tests/neu/rechnungen-liste.mjs).
+import type { Invoice, InvoiceData, Payment } from '../../api/types.ts';
+import { date, daysBetween, euro } from '../../lib/format.ts';
 
 /** Stornorechnungen kommen vom Server mit dem Zustand „issued“. */
 export type Row = Omit<Invoice, 'status'> & { status: Invoice['status'] | 'issued' };
@@ -16,6 +15,10 @@ export interface Data extends Omit<InvoiceData, 'historical'> {
   externalImport?: { paymentDiscrepancy?: boolean };
   historical?: { reference: string; evidence: string };
 }
+
+/** Weg oder Adresse einer Rechnung: „invoices/<id>[/aktion]“. */
+export const invoicePath = (id: string, action = '') => 'invoices/' + encodeURIComponent(id) + (action && '/' + action);
+export const isEmail = (text: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text);
 
 export type Group = 'draft' | 'open' | 'paid' | 'cancelled';
 export type State = 'draft' | 'open' | 'partial' | 'paid' | 'cancelled' | 'overdue';
@@ -123,4 +126,4 @@ export function paymentEffect(row: Pick<Row, 'remaining' | 'direct_paid'>, actio
 
 export const paymentName = (payment: Payment) => payment.kind === 'refund' ? 'Rückzahlung' : 'Zahlung';
 
-export { giroCode } from '../../../../qr-code.mjs';
+export { giroCode, qrCode } from '../../../../server/invoices/qr-code.ts';

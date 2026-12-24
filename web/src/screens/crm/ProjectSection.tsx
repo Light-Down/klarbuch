@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, useAction } from '../../api/client';
 import { addDays, dateShort, dateTime, euro, today } from '../../lib/format';
 import { navigate } from '../../lib/router';
-import { Button, Card, DateField, Dialog, Link, Menu, Select, TextArea, TextField, toast } from '../../ui';
+import { Button, Card, DateField, FormDialog, Link, Menu, Select, TextArea, TextField, toast } from '../../ui';
 import { kindNames, sourceNames, stageNames, stages, type Crm, type CrmInvoice, type MailEvent, type Project, type Stage } from './crm';
 import { ContractDialog } from './ContractDialog';
 import { ContractRow } from './ContractRow';
@@ -24,8 +24,8 @@ function State({ project, onDirty }: { project: Project; onDirty: OnDirty }) {
   // Nur geänderte Felder merken: Kommt nebenbei ein neuer Stand vom Server, bleibt die Eingabe stehen.
   const [draft, setDraft] = useState<Partial<Pick<Project, 'stage' | 'nextDate' | 'nextStep'>>>({}), save = useSaveProject('Vorgang gespeichert.');
   const now = { stage: project.stage, nextDate: project.nextDate ?? '', nextStep: project.nextStep ?? '' }, shown = { ...now, ...draft };
-  const dirty = shown.stage !== now.stage || shown.nextDate !== now.nextDate || shown.nextStep !== now.nextStep, set = (changes: typeof draft) => setDraft(old => ({ ...old, ...changes }));
-  const changed = { ...(shown.stage !== now.stage && { stage: shown.stage }), ...(shown.nextDate !== now.nextDate && { nextDate: shown.nextDate }), ...(shown.nextStep !== now.nextStep && { nextStep: shown.nextStep }) };
+  const changed: typeof draft = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== now[key as keyof typeof now]));
+  const dirty = Object.keys(changed).length > 0, set = (changes: typeof draft) => setDraft(old => ({ ...old, ...changes }));
   useReportDirty(project.id + '/state', dirty, onDirty);
   return (
     <Card title="Status und Wiedervorlage">
@@ -46,10 +46,10 @@ function AssignInvoice({ crm, project, candidates, onClose }: { crm: Crm; projec
   const [id, setId] = useState(''), names = new Map(crm.projects.map(item => [item.id, item.name]));
   const assign = useAction(() => api('local/crm/assign-invoice', { body: { id, projectId: project.id } }), { success: 'Rechnung zugeordnet.', onDone: onClose });
   return (
-    <Dialog title="Bestehende Rechnung zuordnen" onClose={onClose} busy={assign.busy} onSubmit={() => void assign.run()} footer={<><Button onClick={onClose} disabled={assign.busy}>Abbrechen</Button><Button type="submit" kind="primary" busy={assign.busy} disabled={!id}>Zuordnen</Button></>}>
+    <FormDialog title="Bestehende Rechnung zuordnen" onClose={onClose} busy={assign.busy} onSubmit={() => void assign.run()} action="Zuordnen" valid={!!id}>
       <p>Die Rechnung erscheint danach in diesem Vorgang von {project.name}. An der Rechnung selbst ändert sich nichts.</p>
       <Select label="Rechnung" required value={id} onValue={setId} options={[['', 'Bitte auswählen'], ...candidates.map(invoice => [invoice.id, [invoice.number ?? 'Entwurf', names.get(invoice.projectId), euro(invoice.amount)].filter(Boolean).join(' · ')] as const)]} />
-    </Dialog>
+    </FormDialog>
   );
 }
 

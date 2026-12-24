@@ -10,7 +10,7 @@ import { ThemeSwitch } from './ThemeSwitch';
 
 export const scanIcon = <Icon><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16" /></Icon>;
 
-export function MoreSheet({ onClose, link, old }: { onClose: () => void; link: (item: NavItem, onFollow: () => void) => ReactNode; old: ReactNode }) {
+export function MoreSheet({ onClose, link }: { onClose: () => void; link: (item: NavItem, onFollow: () => void) => ReactNode }) {
   const box = useRef<HTMLDialogElement>(null), fixed: NavItem[] = mobileItems;
   useModal(box, onClose);
   const create = (to: string, name: string, icon: ReactNode) => <a className="quick" href={pathOf(to)} onClick={event => { followLink(event); onClose(); }}>{icon}<span>{name}</span></a>;
@@ -29,7 +29,6 @@ export function MoreSheet({ onClose, link, old }: { onClose: () => void; link: (
         </div>
         {groups.map(group => <section key={group.name} aria-label={group.name}><h3>{group.name}</h3><div className="sheet-links">{group.items.map(item => link(item, onClose))}</div></section>)}
         <ThemeSwitch />
-        {old}
       </div>
     </dialog>
   );

@@ -1,7 +1,7 @@
 // Bekannte Absender ohne KI, Beispiele für Jev und die Decisions-Anfrage mit zweiter Frage (geschäftlich/privat/anteilig).
 import assert from 'node:assert/strict';
-import { senderKey, deriveRules, ruleFor, examplesFrom } from '../local-mail-rules.mjs';
-import { decisionBody, readAnswers } from '../local-ai-stage.mjs';
+import { senderKey, deriveRules, ruleFor, examplesFrom } from '../server/receipts/mail-rules.ts';
+import { decisionBody, readAnswers } from '../server/ai/stage.ts';
 
 assert.equal(senderKey('Rechnungsstelle Host <noreply@mail.host.de>', 'Ihre Rechnung ist da'), 'host.de');
 assert.equal(senderKey('PayPal <service@paypal.de>', 'Beleg für Ihre Zahlung an Beispiel GmbH...'), 'paypal.de|beispiel gmbh');

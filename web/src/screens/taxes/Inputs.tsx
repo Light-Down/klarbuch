@@ -5,13 +5,14 @@ import { setQuery } from '../../lib/router';
 import { Button, Card, MoneyField, Select, TextField, Toggle } from '../../ui';
 import { HomeOffice } from './HomeOffice';
 import type { View } from './screen';
-import type { AnnualField, Suggestions, TaxData, TaxInput } from './types';
+import type { AnnualField, Suggestions, TaxData, TaxInput } from '../../../../server/tax/model.ts';
 import { Wages } from './Wages';
 
 export type Change = (update: (input: TaxInput) => TaxInput) => void;
-interface Props { view: View; input: TaxInput; data: TaxData; change: Change; open: string | null }
+type Props = { view: View; input: TaxInput; data: TaxData; change: Change; open: string | null };
 
-const extraFields: [AnnualField, string][] = [
+const extraFields: [field: AnnualField, label: string, hint?: string][] = [
+  ['employmentExpenses', 'Werbungskosten Hauptjob', 'Unter 1.230 € zählt die Pauschale'], ['unionDues', 'Gewerkschaftsbeitrag im Jahr'],
   ['otherSpecial', 'Weitere Sonderausgaben, z. B. Spenden'], ['otherDeductions', 'Weitere bestätigte Abzüge'], ['otherInsurance', 'Weitere Versicherungsbeiträge'],
   ['extraChurchPaid', 'Zusätzlich gezahlte Kirchensteuer'], ['churchRefunds', 'Erstattete Kirchensteuer'],
   ['advanceIncomeTax', 'Einkommensteuer-Vorauszahlungen'], ['advanceChurchTax', 'Kirchensteuer-Vorauszahlungen'], ['advanceSoli', 'Soli-Vorauszahlungen']
@@ -19,9 +20,10 @@ const extraFields: [AnnualField, string][] = [
 
 export function Inputs({ view: { result }, input, data, change, open }: Props) {
   const set = (values: Partial<TaxInput>) => change(now => ({ ...now, ...values }));
-  const money = (field: AnnualField, label: string, hint?: string) => <Amount key={field} label={label} hint={hint} value={input[field]} onValue={cent => set({ [field]: cent })} />;
+  // Leer bedeutet 0 €. So muss am Handy niemand erst „0,00“ löschen.
+  const money = (field: AnnualField | 'sharedMonthly', label: string, hint?: string) => <MoneyField key={field} label={label} hint={hint} value={input[field] || null} onValue={cent => set({ [field]: cent ?? 0 })} />;
   const months = (state: string) => input.months.filter(month => month.state === state).length, missing = months('missing');
-  const extras = extraFields.filter(([field]) => input[field] > 0).length + (input.employmentExpenses > 0 ? 1 : 0) + (input.unionDues ? 1 : 0);
+  const extras = extraFields.filter(([field]) => input[field] > 0).length;
 
   const steps: { id: string; title: string; state: string; content: ReactNode }[] = [
     {
@@ -41,7 +43,7 @@ export function Inputs({ view: { result }, input, data, change, open }: Props) {
       id: 'handy', title: 'Handy und Internet', state: result.allowances.shared ? euro(result.allowances.shared) + ' geschäftlich' : 'Keine Pauschale eingetragen', content: <>
         <p className="ko-muted">Nur ausfüllen, wenn du Handy und Internet nicht schon als Buchungen erfasst hast. Sonst zählen die Kosten doppelt.</p>
         <div className="form-grid">
-          <Amount label="Handy und Internet im Monat" hint="Zusammen, z. B. Handyvertrag plus Internet" value={input.sharedMonthly} onValue={sharedMonthly => set({ sharedMonthly })} />
+          {money('sharedMonthly', 'Handy und Internet im Monat', 'Zusammen, z. B. Handyvertrag plus Internet')}
           <Count label="Davon geschäftlich in %" hint="Ehrlich schätzen und kurz notieren, warum" max={100} value={input.sharedPercent} onValue={sharedPercent => set({ sharedPercent })} />
           <Count label="Für wie viele Monate" hint="Seit du das Geschäft betreibst" max={12} value={input.sharedMonths} onValue={sharedMonths => set({ sharedMonths })} />
         </div>
@@ -53,9 +55,7 @@ export function Inputs({ view: { result }, input, data, change, open }: Props) {
         <Toggle checked={input.church} onValue={church => set({ church })}>Kirchensteuer (Hessen, 9 %)</Toggle>
         <div className="form-grid">
           <Select label="Krankenversicherung" value={input.insurance} onValue={insurance => set({ insurance: insurance as TaxInput['insurance'] })} options={[['statutorySickpay', 'Gesetzlich versichert mit Krankengeld'], ['statutoryNoSickpay', 'Gesetzlich ohne Krankengeld'], ['privateBasic', 'Privat, nur Basisanteil']]} />
-          {money('employmentExpenses', 'Werbungskosten Hauptjob', 'Unter 1.230 € zählt die Pauschale')}
-          {input.unionDues !== undefined && <Amount label="Gewerkschaftsbeitrag im Jahr" value={input.unionDues} onValue={unionDues => set({ unionDues })} />}
-          {extraFields.map(([field, label]) => money(field, label))}
+          {extraFields.map(field => money(...field))}
           <MoneyField label="Arbeitgeberanteil Rente (optional)" placeholder="wie dein Anteil" value={input.employerPension} onValue={employerPension => set({ employerPension })} />
         </div>
       </>
@@ -82,11 +82,6 @@ function Step({ number, title, state, open, onToggle, children }: { number: numb
       {open && <div className="tax-step-body">{children}</div>}
     </section>
   );
-}
-
-/** Jahresbetrag: Leer bedeutet 0 €. So muss am Handy niemand erst „0,00“ löschen. */
-function Amount({ label, hint, value, onValue }: { label: string; hint?: string | undefined; value: number; onValue: (cent: number) => void }) {
-  return <MoneyField label={label} hint={hint} value={value || null} onValue={cent => onValue(cent ?? 0)} />;
 }
 
 export function Count({ label, hint, max, value, onValue }: { label: string; hint?: string; max: number; value: number; onValue: (value: number) => void }) {

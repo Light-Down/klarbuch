@@ -1,11 +1,12 @@
 // Antworten der Einstellungs-Wege. Beträge in Cent.
-import type { LocalStatus } from '../../api/types';
+import type { LocalStatus } from '../../api/types.ts';
 
 export interface FullStatus extends LocalStatus {
   archiveRoot: string;
   dataRoot: string;
   driveRoot: string | null;
   driveCopy?: { at: string } | null;
+  yearArchive?: { last: { year: string; at: string } | null; next: string; due: string | null; error: string | null };
   driveArchive?: { copied: number; pending: number; error?: string | null; label?: string } | null;
   automations?: { paymentConfirmations: { state: string; error?: string }[]; feeEvidence: { state: string; error?: string }[] };
 }
@@ -43,7 +44,6 @@ export interface Mailbox { id: string; from: string; smtp: Smtp; passwordConfigu
 export interface Mailboxes { mailboxes: Mailbox[] }
 export interface Brands { profiles: Brand[]; archiveBcc: string; sender: Partial<SenderData> }
 
-
 export interface StripeStatus {
   configured: boolean;
   account: string | null;
@@ -71,8 +71,6 @@ export interface LinkStatus { configured: boolean; listener: string; syncError: 
 
 export interface ContractStatus { enabled: boolean; running?: boolean; error?: string | null; lastSync?: { at: string; total: number } | null }
 
-export interface OnlineObject { key: string; id: string; [field: string]: unknown }
-export interface OnlineStatus { enabled: boolean; lastSync: { at: string; sequence: number } | null; error: string | null; objects: OnlineObject[]; conflicts: { reason?: string; message?: string; type?: string }[] }
 
 export interface LiveCopyStatus { available: boolean; running?: boolean; reason?: string; sourceAt?: string; info: { sourceAt: string; invoices: number; entries: number; bank: number; secretError?: string } | null }
 export interface MailStatus { enabled: boolean; passwordStored: boolean; lastError: string | null; inbox: boolean; folder: string; lastRun: string | null }

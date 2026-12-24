@@ -1,6 +1,6 @@
 // Gemeinsames aller Fenster über der Seite (Dialog, Blatt „Mehr“, „Frag Klarbuch“): öffnen, Zurück-Taste, Fokus.
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { addLayer } from '../lib/router';
+import { addLayer } from '../lib/router.ts';
 
 let open: HTMLDialogElement[] = [];
 const listeners = new Set<() => void>(), set = (next: typeof open) => { open = next; listeners.forEach(listener => listener()); };

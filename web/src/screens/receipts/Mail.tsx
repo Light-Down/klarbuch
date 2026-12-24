@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { dateTime, plural } from '../../lib/format';
-import { Button, Callout, Card, Dialog, Loaded, Status, TextField, Toggle } from '../../ui';
-import type { MailState } from './types';
+import { Button, Callout, Card, FormDialog, Loaded, Status, TextField, Toggle } from '../../ui';
+import type { MailState } from '../../../../server/receipts/types.ts';
 
 const settingsPath = 'local/mail-receipts/settings', start = () => api('local/mail-receipts/run', { body: {} });
 
@@ -13,7 +13,7 @@ function Setup({ state, onClose }: { state: MailState; onClose: () => void }) {
   const save = useAction(async () => { await api(settingsPath, { body: { user: user.trim(), folder: folder.trim(), enabled: true, ...(password && { password }) } }); await start(); }, { success: 'Gespeichert. Belege werden abgeholt.', onDone: onClose, onError: () => true });
   const dirty = user !== (state.user ?? '') || folder !== (state.folder || 'Klarbuch') || !!password;
   return (
-    <Dialog title="Belege aus Gmail" onClose={onClose} busy={save.busy} dirty={dirty} onSubmit={() => void save.run()} footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button type="submit" kind="primary" busy={save.busy}>Speichern und abholen</Button></>}>
+    <FormDialog title="Belege aus Gmail" onClose={onClose} busy={save.busy} dirty={dirty} onSubmit={() => void save.run()} action="Speichern und abholen">
       {first && <ol className="steps">
         <li>Lege in Gmail das Label <strong>Klarbuch</strong> an und sortiere Rechnungen dorthin, am einfachsten mit einem Filter.</li>
         <li>Erstelle unter <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> ein App-Passwort. Dafür muss die Bestätigung in zwei Schritten an sein.</li>
@@ -23,7 +23,7 @@ function Setup({ state, onClose }: { state: MailState; onClose: () => void }) {
       <TextField label="Gmail-Adresse" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" required value={user} onValue={setUser} placeholder="name@gmail.com" />
       <TextField label="Label" required value={folder} onValue={setFolder} />
       <TextField label="App-Passwort" type="password" autoComplete="new-password" required={first} value={password} onValue={setPassword} placeholder={first ? '16 Buchstaben' : ''} hint={first ? undefined : 'Gespeichert. Nur ausfüllen, wenn du es ändern willst.'} />
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -40,11 +40,11 @@ export function Mail() {
         const last = state.lastResult, inbox = state.inboxResult;
         return (
           <div className="stack tight">
-            <p aria-live="polite">{state.running ? <Status tone="ai">Wird gerade abgeholt …</Status> : state.lastRun ? <>Zuletzt {dateTime(state.lastRun)}{last && <>: {plural(last.mails, 'neue E-Mail', 'neue E-Mails')}, {plural(last.imported, 'Beleg', 'Belege')}{last.skipped > 0 && ', ' + last.skipped + ' aussortiert'}</>}</> : 'Noch nicht abgeholt.'}</p>
+            <p aria-live="polite">{state.running ? <Status tone="ai">Wird gerade abgeholt …</Status> : state.lastRun ? <>Zuletzt {dateTime(state.lastRun)}{last && <>: {plural(last.mails, 'neue E-Mail', 'neue E-Mails')}, {plural(last.imported, 'Beleg', 'Belege')}{!!last.skipped && ', ' + last.skipped + ' aussortiert'}</>}</> : 'Noch nicht abgeholt.'}</p>
             {state.lastError && <Callout tone="bad"><p>{state.lastError}</p></Callout>}
             <p className="ko-muted">Klarbuch schaut alle {state.everyMinutes >= 120 && state.everyMinutes % 60 === 0 ? state.everyMinutes / 60 + ' Stunden' : state.everyMinutes + ' Minuten'} ins Label „{state.folder}“{state.inbox && ' und in den Posteingang'} von {state.user}.</p>
             <Toggle checked={state.inbox} disabled={change.busy} onValue={on => void change.run({ inbox: on })}>Auch den ganzen Posteingang durchsuchen</Toggle>
-            {state.inbox && inbox && <p className="ko-muted">Posteingang zuletzt: {plural(inbox.checked, 'E-Mail', 'E-Mails')} angesehen, {plural(inbox.imported, 'Beleg', 'Belege')} eingelesen{inbox.aiSkipped > 0 && ', ' + inbox.aiSkipped + ' von der KI aussortiert'}.{inbox.postponed > 0 && ' Das Tageslimit der KI ist erreicht, der Rest kommt morgen dran.'}</p>}
+            {state.inbox && inbox && <p className="ko-muted">Posteingang zuletzt: {plural(inbox.checked, 'E-Mail', 'E-Mails')} angesehen, {plural(inbox.imported, 'Beleg', 'Belege')} eingelesen{inbox.aiSkipped > 0 && ', ' + inbox.aiSkipped + ' von der KI aussortiert'}.{inbox.postponed && ' Das Tageslimit der KI ist erreicht, der Rest kommt morgen dran.'}</p>}
             {!!last?.skippedList?.length && <details className="fold-plain"><summary>Aussortiert, weil kein Beleg</summary><ul>{last.skippedList.map((item, index) => <li key={index}>{item.subject || '(ohne Betreff)'} · {item.from}{item.reason && ' · ' + item.reason}</li>)}</ul><p className="ko-muted">War doch ein Beleg dabei? Speichere die E-Mail als PDF und lade sie oben hoch.</p></details>}
             <div className="actions"><Button busy={run.busy || state.running} disabled={!state.enabled} onClick={() => void run.run()}>Jetzt abholen</Button><Button kind="ghost" onClick={() => setSetup(true)}>Einstellungen ändern</Button></div>
           </div>

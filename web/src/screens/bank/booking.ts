@@ -1,8 +1,8 @@
 // Umsätze buchen, aussortieren und zurückholen.
-import { api, ApiError, useAction } from '../../api/client';
+import { api, ApiError, useAction } from '../../api/client.ts';
 import { toast } from '../../ui';
-import type { Decision } from './decision';
-import type { BookResult, Tx } from './types';
+import type { Decision } from './decision.ts';
+import type { BookResult, Tx } from './types.ts';
 
 export interface Item { tx: Tx; decision: Decision | { kind: 'private'; reason: string } }
 

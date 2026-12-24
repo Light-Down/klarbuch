@@ -1,7 +1,7 @@
 // Findet die vier Ecken eines Belegs im Foto. Ein kleines neuronales Netz (scanic, MIT) rechnet dafür direkt im Browser:
 // Das Foto geht dafür nirgendwohin, Fuji hat keine Arbeit damit. Geladen wird es erst beim Scannen, danach bleibt es im Browser.
 import weights from 'scanic-ml/dist/doccornernet_lean.bin?url';
-import { usable, widen, type Corners } from './geometry';
+import { usable, widen, type Corners } from './geometry.ts';
 
 const patience = 10_000, options = { modelUrl: weights, numThreads: 1 };
 // Nur der Teil mit dem Netz. Der Haupteinstieg von scanic brächte 150 KB mit, die hier niemand braucht.

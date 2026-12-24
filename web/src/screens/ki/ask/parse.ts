@@ -1,4 +1,4 @@
-// Zerlegt eine Antwort von „Frag Klarbuch“ in Kernzahl, Sätze, Liste, Quelle und Folgefragen (Form: siehe local-ask.mjs).
+// Zerlegt eine Antwort von „Frag Klarbuch“ in Kernzahl, Sätze, Liste, Quelle und Folgefragen (Form: siehe server/ai/ask.ts).
 export type Block =
   | { kind: 'big'; text: string }
   | { kind: 'text'; text: string }

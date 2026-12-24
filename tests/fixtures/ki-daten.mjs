@@ -38,7 +38,7 @@ export function seedKi({ dataDir }) {
   db.close();
 }
 
-/** Antwort in der Form, die local-ask.mjs vom Modell verlangt. */
+/** Antwort in der Form, die server/ai/ask.ts vom Modell verlangt. */
 export const sampleAnswer = number => `**589,00 €**
 Zwei Rechnungen sind offen, eine davon ist seit drei Wochen überfällig.
 

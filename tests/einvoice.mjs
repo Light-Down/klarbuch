@@ -1,5 +1,5 @@
 // E-Rechnung: CII-Inhalt für Kleinunternehmer, Anzahlungen, deterministische Einbettung in die PDF.
-import assert from 'node:assert/strict';import {ciiXml,embedFacturX,splitAddress} from '../einvoice.mjs';
+import assert from 'node:assert/strict';import {ciiXml,embedFacturX,splitAddress} from '../server/invoices/einvoice.ts';
 const row={number:'RE-2026-0013',kind:'final',data:JSON.stringify({sender:'Erika Beispiel',address:'Musterstraße 1\n60311, Frankfurt',taxId:'0000/000/00000',iban:'DE89 3704 0044 0532 0130 00',email:'mark@example.org',customer:'Kunde & Co <x>',customerAddress:'Beispielallee 5\n60311 Frankfurt am Main',date:'2026-12-09',serviceDate:'2026-12-01',dueDate:'2026-12-23',items:[{description:'Fotos',quantity:2,unit:'Stunde',price:5000,amount:10000},{description:'Paket',quantity:1,unit:'Paket',price:334,amount:334}],advances:[{number:'RE-2026-0012',total:100,date:'2026-12-09'}]})};
 const xml=ciiXml(row);
 assert.deepEqual(splitAddress('Musterstraße 1\n60311, Frankfurt'),{postcode:'60311',city:'Frankfurt',lines:['Musterstraße 1']});

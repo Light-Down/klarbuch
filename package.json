@@ -2,18 +2,13 @@
   "name": "klarbuch",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs && node scripts/build-web.mjs",
-    "build:server": "node build.mjs",
-    "build:web": "node scripts/build-web.mjs",
+    "build": "node scripts/build-web.mjs",
     "db:generate": "drizzle-kit generate",
     "dev": "npm run build && node local-server.mjs",
     "dev:web": "npm --prefix web run dev",
-    "fotos:alt": "npm run build && node scripts/fotos-alte-ansicht.mjs",
     "probe": "node scripts/probe-lokal.mjs",
-    "test:flows": "npm run build && node tests/finance-flows.mjs",
-    "test:local": "npm run build && node tests/local-flows.mjs && node tests/local-server.mjs && node tests/local-environments.mjs && node tests/stripe-sandbox.mjs && node tests/invoice-delivery.mjs && node tests/invoice-delivery.mjs --live && node tests/live-mode.mjs && node tests/smtp-delivery.mjs && node tests/draft-trash.mjs && node tests/payment-confirmation.mjs && node tests/true-love.mjs && node tests/historical-invoices.mjs && node tests/ersatz.mjs",
-    "test:all": "npm run build && node scripts/run-tests.mjs offline",
-    "test:online": "npm run build && KLARBUCH_ONLINE_REQUIRED=1 node scripts/run-tests.mjs online"
+    "typecheck": "node web/node_modules/typescript/bin/tsc -p server && npm --prefix web run typecheck",
+    "test:all": "npm run build && node scripts/run-tests.mjs"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.0",

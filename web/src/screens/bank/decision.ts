@@ -1,5 +1,6 @@
-// Was mit einem Umsatz passieren soll. Ohne React, damit der Test es direkt laden kann. Regeln wie in der alten Ansicht (bank.js).
-import type { BankState, Kind, OpenInvoice, Tx } from './types';
+// Was mit einem Umsatz passieren soll. Ohne React, damit der Test es direkt laden kann.
+import { businessPart, matchesSearch } from '../../../../server/bank/shared.ts';
+import type { BankState, Kind, OpenInvoice, Tx } from './types.ts';
 
 export interface Decision { kind: Kind; invoiceId: string; description: string; category: string; share: number }
 
@@ -32,7 +33,7 @@ export function withKind(d: Decision, kind: Kind, categories: BankState['categor
 }
 
 /** Kommt nicht in die Buchhaltung. 0 % geschäftlich behandelt der Server als privat. */
-export const isIgnored = (d: Decision) => d.kind === 'private' || d.kind === 'skip' || (d.kind === 'expense' && d.share === 0);
+export const isIgnored = (d: { kind: Kind; share?: number }) => d.kind === 'private' || d.kind === 'skip' || (d.kind === 'expense' && d.share === 0);
 export const actionName = (d: Decision) => isIgnored(d) ? 'Aussortieren' : 'Buchen';
 
 /** Was noch fehlt, bevor gebucht werden kann. null, wenn alles da ist. */
@@ -42,9 +43,6 @@ export function missing(d: Decision): string | null {
   return null;
 }
 
-/** Geschäftlicher Teil einer Ausgabe in Cent, gerundet wie beim Buchen auf dem Server. */
-export const businessPart = (tx: Tx, share: number) => Math.round(Math.abs(tx.amount) * share / 100);
-
 /** Offene Rechnungen für einen Eingang: genau passender Rest zuerst, zu kleine Reste zuletzt. */
 export function rankInvoices(invoices: OpenInvoice[], tx: Tx) {
   const rank = (invoice: OpenInvoice) => invoice.id === tx.suggestion?.invoiceId ? 0 : invoice.remaining === tx.amount ? 1 : invoice.remaining > tx.amount ? 2 : 3;
@@ -53,8 +51,6 @@ export function rankInvoices(invoices: OpenInvoice[], tx: Tx) {
 
 export const sentence = (text: string | undefined) => { const t = (text ?? '').trim(); return t && !/[.!?]$/.test(t) ? t + '.' : t; };
 
-/** Alle Wörter müssen vorkommen, auch im Betrag („12,50“). Gleiche Regel wie auf dem Server für erledigte Umsätze. */
-export function matches(tx: Tx, search: string) {
-  const hay = [tx.title, tx.what, tx.party, tx.text, tx.suggestion?.description, tx.suggestion?.category, tx.suggestion?.number, (Math.abs(tx.amount) / 100).toFixed(2).replace('.', ','), tx.date.split('-').reverse().join('.')].filter(Boolean).join(' ').toLowerCase();
-  return search.toLowerCase().split(/\s+/).every(word => hay.includes(word));
-}
+export { businessPart };
+export const matches = (tx: Tx, search: string) =>
+  matchesSearch(search, tx, [tx.title, tx.what, tx.party, tx.text, tx.suggestion?.description, tx.suggestion?.category, tx.suggestion?.number]);

@@ -7,7 +7,7 @@ import { Limits } from './Limits';
 import { headline } from './Result';
 import type { View } from './screen';
 import { ledger, pickScenario, summarize } from './summary';
-import type { ForeignService, Reserve, TaxInput, TaxResult } from './types';
+import type { ForeignService, Reserve, TaxInput, TaxResult } from '../../../../server/tax/model.ts';
 
 const scenarioName = { flat: 'Minijob pauschal', individual: 'Minijob über Steuerklasse' };
 

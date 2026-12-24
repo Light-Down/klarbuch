@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, useAction, useApi, useRead } from '../../../api/client';
 import type { Invoice, LocalStatus } from '../../../api/types';
 import { environment } from '../../../lib/environment';
@@ -6,8 +6,10 @@ import { dateTime, euro } from '../../../lib/format';
 import { Button, Callout, Dialog, Link, Select, Skeleton, TextArea, TextField, toast, Toggle } from '../../../ui';
 import { useBrands } from '../editor/brands';
 import { PaperFrame } from '../editor/PaperFrame';
+import { invoicePath, isEmail } from '../logic';
+import { emailField, focusProblem } from '../parts';
 import { History } from './History';
-import { canConfirmPayment, documentChoices, downloads, isEmail, mailData, suggestion, type Delivery, type DocumentKind, type Duplicate, type MailPreview } from './mail';
+import { canConfirmPayment, documentChoices, downloads, mailData, suggestion, type Delivery, type DocumentKind, type Duplicate, type MailPreview } from './mail';
 import './send.css';
 
 const testing = environment.testing, mailName = testing ? 'Test-E-Mail' : 'E-Mail';
@@ -26,7 +28,7 @@ const warningOf = (item: Duplicate) => item.state === 'sent'
 export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice: Invoice; onClose: () => void; /** Vorausgewähltes Dokument, z. B. 'receipt' für die Zahlungsbestätigung. Gibt es das nicht, gilt die Rechnung. */ document?: DocumentKind }) {
   const list = useRead('invoices'), listed = list.data?.find(row => row.id === invoice.id);
   // Direkt nach dem Ausstellen kennt die Liste die Nummer vielleicht noch nicht.
-  const row = listed?.number ? listed : invoice, data = mailData(row), path = 'local/invoices/' + encodeURIComponent(row.id);
+  const row = listed?.number ? listed : invoice, data = mailData(row), path = 'local/' + invoicePath(row.id);
   const brandList = useBrands(), history = useApi<{ history: Delivery[] }>(path + '/delivery/history'), status = useApi<LocalStatus & { driveArchive?: { label?: string } }>('local/status');
   const pdf = useApi<{ repairAvailable: boolean; corrected: boolean }>(path + '/pdf-display');
 
@@ -61,14 +63,11 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
     return api<MailPreview>(path + '/delivery/preview', { body: { profileId: brandId, to: to.trim(), to2: to2.trim(), subject, text, mode: stripe ? 'stripe-email' : 'pdf-email', documentKind: kind } });
   }, { onDone: result => { setPreview(result); setOutcome(null); top(); }, onError: fail });
 
-  const openPreview = async () => {
+  const openPreview = () => {
     setProblem(null);
-    if (Object.values(problems).some(Boolean)) {
-      setChecked(true);
-      requestAnimationFrame(() => { const field = body.current?.querySelector<HTMLElement>('[aria-invalid=true]'); field?.focus({ preventScroll: true }); field?.scrollIntoView({ block: 'center' }); });
-      return;
-    }
-    await prepare.run();
+    if (!Object.values(problems).some(Boolean)) { void prepare.run(); return; }
+    setChecked(true);
+    focusProblem(body.current);
   };
 
   /** Steht dieser Versand schon im Verlauf? Der Verlauf ist die Wahrheit, wenn die Antwort fehlt. */
@@ -93,12 +92,11 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
     if (!checking || !token) return;
     let stopped = false, tries = 0, timer = 0;
     const ask = async () => {
-      let found: Delivery | null | undefined;
-      try { found = await lookUp(token); } catch { found = undefined; }
+      const found = await lookUp(token).catch(() => undefined);
       if (stopped) return;
-      if (found && !running(found)) { setOutcome({ step: 'done', delivery: found }); void history.refetch(); return; }
-      if (++tries >= 12) { setOutcome({ step: 'unclear', found: !!found }); void history.refetch(); return; }
-      timer = window.setTimeout(() => void ask(), tries < 4 ? 2500 : 6000);
+      const done = found && !running(found);
+      if (!done && ++tries < 12) { timer = window.setTimeout(() => void ask(), tries < 4 ? 2500 : 6000); return; }
+      setOutcome(done ? { step: 'done', delivery: found } : { step: 'unclear', found: !!found }); void history.refetch();
     };
     timer = window.setTimeout(() => void ask(), 1500);
     return () => { stopped = true; clearTimeout(timer); };
@@ -108,16 +106,16 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
   const busy = prepare.busy || send.busy, sent = outcome?.step === 'done' && outcome.delivery.state === 'sent';
   const title = preview ? outcome ? 'Versand' : mailName + ' prüfen' : 'Rechnung senden';
 
-  let footer: ReactNode;
-  if (!preview) footer = <><Button onClick={onClose} disabled={busy}>Abbrechen</Button><Button kind="primary" busy={prepare.busy} disabled={busy || (stripe && links.data?.configured === false)} onClick={() => void openPreview()}>{prepare.busy ? 'Wird vorbereitet …' : 'Vorschau öffnen'}</Button></>;
-  else if (!outcome) footer = <>
-    <Button disabled={busy} onClick={back}>Zurück</Button>
-    <Button kind="primary" busy={send.busy} onClick={() => void send.run(preview.token, false)}>{send.busy ? 'Wird gesendet …' : mailName + ' jetzt senden'}</Button>
-  </>;
   // Nach dem Senden steht an der Stelle des Senden-Knopfs immer „Schließen“: Ein hastiger zweiter Druck kann nichts auslösen.
-  else footer = <>
+  const footer = outcome ? <>
     {!sent && !checking && <Button disabled={busy} onClick={back}>Angaben ändern</Button>}
     <Button kind="primary" disabled={busy} onClick={onClose}>Schließen</Button>
+  </> : preview ? <>
+    <Button disabled={busy} onClick={back}>Zurück</Button>
+    <Button kind="primary" busy={send.busy} onClick={() => void send.run(preview.token, false)}>{send.busy ? 'Wird gesendet …' : mailName + ' jetzt senden'}</Button>
+  </> : <>
+    <Button onClick={onClose} disabled={busy}>Abbrechen</Button>
+    <Button kind="primary" busy={prepare.busy} disabled={busy || (stripe && links.data?.configured === false)} onClick={openPreview}>{prepare.busy ? 'Wird vorbereitet …' : 'Vorschau öffnen'}</Button>
   </>;
 
   return (
@@ -134,18 +132,19 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
 
           {brandList.data === undefined && !brandList.error ? <Skeleton lines={4} /> : <>
             {brandList.error && !brandList.data && <Callout tone="bad"><p>Die Postfächer laden gerade nicht.</p><Button small busy={brandList.isFetching} onClick={() => void brandList.refetch()}>Erneut versuchen</Button></Callout>}
-            {brandList.data && !brands.length && <Callout tone="warn"><p>Zum Versenden brauchst du eine Marke mit verbundenem Postfach.</p><Link to="settings?bereich=marken" kind="secondary" small>Marke einrichten</Link></Callout>}
+            {brandList.data && !brands.length && <Missing to="marken" action="Marke einrichten">Zum Versenden brauchst du eine Marke mit verbundenem Postfach.</Missing>}
             {!!brands.length && <Select label="Absender" value={brandId} onValue={setBrand} options={[...(brand ? [] : [['', 'Bitte wählen'] as const]), ...brands.map(item => [item.id, item.name] as const)]} hint={brand && 'Von ' + brand.from} error={shown?.brand} />}
-            {brand && !brand.passwordConfigured && <Callout tone="warn"><p>Das Postfach {brand.from} ist noch nicht verbunden. Bis dahin kannst du das PDF herunterladen.</p><Link to="settings?bereich=marken" kind="secondary" small>Postfach verbinden</Link></Callout>}
+            {brand && !brand.passwordConfigured && <Missing to="marken" action="Postfach verbinden">Das Postfach {brand.from} ist noch nicht verbunden. Bis dahin kannst du das PDF herunterladen.</Missing>}
           </>}
-          <TextField label="Empfänger" type="email" inputMode="email" autoCapitalize="off" autoComplete="off" maxLength={250} value={to} onValue={setTo} error={shown?.to} />
-          <TextField label="Zweiter Empfänger (optional)" type="email" inputMode="email" autoCapitalize="off" autoComplete="off" maxLength={250} value={to2} onValue={setTo2} error={shown?.to2} />
+          <TextField label="Empfänger" {...emailField} maxLength={250} value={to} onValue={setTo} error={shown?.to} />
+          <TextField label="Zweiter Empfänger (optional)" {...emailField} maxLength={250} value={to2} onValue={setTo2} error={shown?.to2} />
           <TextField label="Betreff" maxLength={240} value={subject} onValue={setSubject} error={shown?.subject} />
           <TextArea label="Nachricht" rows={7} maxLength={5000} value={text} onValue={setText} error={shown?.text} hint={ownText !== null ? <button type="button" className="text-button" onClick={() => setText(null)}>Vorschlag wiederherstellen</button> : 'Das Dokument hängt als PDF an.'} />
           {canStripe && <div className="send-stripe">
             <Toggle checked={stripe} onValue={setStripe}>{testing ? 'Stripe-Testzahlungslink mitschicken' : 'Zahlungslink von Stripe mitschicken'}</Toggle>
-            {stripe && links.data?.configured === false && <Callout tone="warn"><p>Für Zahlungslinks fehlt noch der {testing ? 'Sandbox-Link-Schlüssel' : 'Live-Link-Schlüssel'} von Stripe.</p><Link to="settings?bereich=stripe" kind="secondary" small>Stripe verbinden</Link></Callout>}
-            {stripe && links.data?.configured !== false && <p className="ko-muted">Der Kunde kann {euro(row.remaining)} direkt aus der E-Mail bezahlen.{row.kind !== 'final' && ' Nach der geprüften Zahlung schickt Klarbuch automatisch eine Bestätigung mit der Rechnung an dieselben Adressen.'}</p>}
+            {stripe && (links.data?.configured === false
+              ? <Missing to="stripe" action="Stripe verbinden">Für Zahlungslinks fehlt noch der {testing ? 'Sandbox-Link-Schlüssel' : 'Live-Link-Schlüssel'} von Stripe.</Missing>
+              : <p className="ko-muted">Der Kunde kann {euro(row.remaining)} direkt aus der E-Mail bezahlen.{row.kind !== 'final' && ' Nach der geprüften Zahlung schickt Klarbuch automatisch eine Bestätigung mit der Rechnung an dieselben Adressen.'}</p>)}
           </div>}
           {row.kind === 'final' && !canConfirmPayment(row) && <p className="ko-muted">Eine Zahlungsbestätigung kannst du verschicken, sobald die Schlussrechnung vollständig bezahlt ist.</p>}
           <details className="send-more"><summary>Versandverlauf{history.data?.history.length ? ' (' + history.data.history.length + ')' : ''}</summary>
@@ -157,14 +156,9 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
         {preview && !outcome && <>
           {send.busy && <SendingNote />}
           {preview.recentDelivery && !send.busy && <Callout tone="warn"><strong>Achtung, schon einmal verschickt</strong><p>{warningOf(preview.recentDelivery)}</p></Callout>}
-          <dl className="mail-facts">
-            <dt>An</dt><dd>{[preview.to, preview.to2].filter(Boolean).join(', ')}</dd>
-            <dt>Von</dt><dd>{preview.from}</dd>
-            {preview.bcc && <><dt>Kopie</dt><dd>{preview.bcc}</dd></>}
-            <dt>Betreff</dt><dd>{preview.subject}</dd>
-            <dt>Anhang</dt><dd>{preview.attachment}</dd>
-            <dt>Offen</dt><dd className="num">{euro(preview.remaining)}</dd>
-          </dl>
+          <dl className="mail-facts">{[
+            ['An', [preview.to, preview.to2].filter(Boolean).join(', ')], ['Von', preview.from], ['Kopie', preview.bcc], ['Betreff', preview.subject], ['Anhang', preview.attachment], ['Offen', euro(preview.remaining)]
+          ].map(([name, value]) => value && <Fragment key={name}><dt>{name}</dt><dd className={name === 'Offen' ? 'num' : undefined}>{value}</dd></Fragment>)}</dl>
           {preview.automaticConfirmation && <p className="ko-muted">Nach der geprüften {testing ? 'Stripe-Testzahlung' : 'Stripe-Zahlung'} geht automatisch eine Bestätigung mit der Rechnung an diese Adressen. Klarbuch muss dafür laufen.</p>}
           {preview.linkUrl && <PayLink url={preview.linkUrl} />}
           <div className="mail-paper"><PaperFrame html={preview.html} title={'Vorschau der ' + mailName} /></div>
@@ -177,23 +171,39 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
   );
 }
 
+const Missing = ({ to, action, children }: { to: string; action: string; children: ReactNode }) => (
+  <Callout tone="warn"><p>{children}</p><Link to={'settings?bereich=' + to} kind="secondary" small>{action}</Link></Callout>
+);
+
+/** Meldung zum Versand. quiet: Zwischenstand oder Erfolg, sonst liest ein Bildschirmleser sie sofort vor. */
+const Note = ({ tone, title, quiet, more, children }: { tone: 'info' | 'warn' | 'bad' | 'ok'; title: ReactNode; quiet?: boolean; more?: ReactNode; children: ReactNode }) => (
+  <div role={quiet ? 'status' : 'alert'}><Callout tone={tone}><strong>{title}</strong>{children}</Callout>{more}</div>
+);
+
 /** Sofort sichtbar nach dem Druck auf „Senden“. Dauert es länger, sagt sie das. */
 function SendingNote() {
   const [slow, setSlow] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setSlow(true), 12000); return () => clearTimeout(timer); }, []);
-  return <div role="status"><Callout tone="info"><strong>Die {mailName} wird gerade verschickt.</strong><p>{slow ? 'Der Mailserver braucht länger als sonst. Bitte noch kurz warten, es wird nichts doppelt verschickt.' : 'Das dauert meist nur ein paar Sekunden.'}</p></Callout></div>;
+  return <Note quiet tone="info" title={'Die ' + mailName + ' wird gerade verschickt.'}><p>{slow ? 'Der Mailserver braucht länger als sonst. Bitte noch kurz warten, es wird nichts doppelt verschickt.' : 'Das dauert meist nur ein paar Sekunden.'}</p></Note>;
 }
+
+const Unclear = ({ text, children }: { text: string; children?: ReactNode }) => (
+  <Note tone="warn" title="Es ist unklar, ob die E-Mail raus ist"><p>{text} Sieh bitte im Postfach unter „Gesendet“ nach, bevor du noch einmal sendest.</p>{children}</Note>
+);
 
 function Result({ outcome, busy, onResend, onAgain }: { outcome: Outcome; busy: boolean; onResend: () => void; onAgain: () => void }) {
   if (busy) return <SendingNote />;
-  if (outcome.step === 'checking') return <div role="status"><Callout tone="warn"><strong><span className="ko-spinner" aria-hidden="true" /> Klarbuch hat nicht geantwortet</strong><p>Die E-Mail ist vielleicht trotzdem unterwegs. Klarbuch sieht gerade im Versandverlauf nach. Bitte nicht noch einmal senden.</p></Callout></div>;
-  if (outcome.step === 'unclear') return <div role="alert"><Callout tone="warn"><strong>Es ist unklar, ob die E-Mail raus ist</strong><p>{outcome.found ? 'Der Versand ist verzeichnet, aber noch ohne Ergebnis.' : 'Im Versandverlauf steht dazu bisher nichts.'} Sieh bitte im Postfach unter „Gesendet“ nach, bevor du noch einmal sendest.</p><Button onClick={onAgain}>Noch einmal nachsehen</Button></Callout></div>;
-  if (outcome.step === 'refused') return <div role="alert"><Callout tone="bad"><strong>Es wurde nichts verschickt</strong><p>{outcome.text}</p></Callout></div>;
-  if (outcome.step === 'duplicate') return <div role="alert"><Callout tone="warn"><strong>{outcome.duplicate.state === 'sent' ? 'Schon verschickt' : 'Ein Versand läuft schon oder ist unklar'}</strong><p>{warningOf(outcome.duplicate)}</p><p>Es wurde nichts erneut verschickt. Der Kunde bekommt sonst eine zweite E-Mail.</p><Button kind="danger" onClick={onResend}>Trotzdem erneut senden</Button></Callout></div>;
-  const { delivery } = outcome, notes = [delivery.recipientWarning, delivery.archiveWarning, delivery.backupWarning].filter(Boolean);
-  if (delivery.state === 'sent') return <div role="status"><Callout tone="ok"><strong>{mailName} verschickt</strong><p>Der Mailserver hat die Nachricht an {[delivery.to, delivery.to2].filter(Boolean).join(' und ')} angenommen.</p></Callout>{notes.map(note => <Callout key={note} tone="warn"><p>{note}</p></Callout>)}</div>;
-  if (delivery.state === 'failed') return <div role="alert"><Callout tone="bad"><strong>Die E-Mail wurde nicht verschickt</strong><p>{delivery.error ?? 'Der Mailserver hat sie nicht angenommen.'}</p></Callout></div>;
-  return <div role="alert"><Callout tone="warn"><strong>Es ist unklar, ob die E-Mail raus ist</strong><p>{delivery.error ?? 'Der Mailserver hat kein Ergebnis gemeldet.'} Sieh bitte im Postfach unter „Gesendet“ nach, bevor du noch einmal sendest.</p></Callout></div>;
+  if (outcome.step === 'checking') return <Note quiet tone="warn" title={<><span className="ko-spinner" aria-hidden="true" /> Klarbuch hat nicht geantwortet</>}><p>Die E-Mail ist vielleicht trotzdem unterwegs. Klarbuch sieht gerade im Versandverlauf nach. Bitte nicht noch einmal senden.</p></Note>;
+  if (outcome.step === 'unclear') return <Unclear text={outcome.found ? 'Der Versand ist verzeichnet, aber noch ohne Ergebnis.' : 'Im Versandverlauf steht dazu bisher nichts.'}><Button onClick={onAgain}>Noch einmal nachsehen</Button></Unclear>;
+  if (outcome.step === 'refused') return <Note tone="bad" title="Es wurde nichts verschickt"><p>{outcome.text}</p></Note>;
+  if (outcome.step === 'duplicate') return <Note tone="warn" title={outcome.duplicate.state === 'sent' ? 'Schon verschickt' : 'Ein Versand läuft schon oder ist unklar'}>
+    <p>{warningOf(outcome.duplicate)}</p><p>Es wurde nichts erneut verschickt. Der Kunde bekommt sonst eine zweite E-Mail.</p><Button kind="danger" onClick={onResend}>Trotzdem erneut senden</Button>
+  </Note>;
+  const { state, to, to2, error, recipientWarning, archiveWarning, backupWarning } = outcome.delivery;
+  if (state === 'failed') return <Note tone="bad" title="Die E-Mail wurde nicht verschickt"><p>{error ?? 'Der Mailserver hat sie nicht angenommen.'}</p></Note>;
+  if (state !== 'sent') return <Unclear text={error ?? 'Der Mailserver hat kein Ergebnis gemeldet.'} />;
+  const warnings = [recipientWarning, archiveWarning, backupWarning].filter(Boolean).map(note => <Callout key={note} tone="warn"><p>{note}</p></Callout>);
+  return <Note quiet tone="ok" title={mailName + ' verschickt'} more={warnings}><p>Der Mailserver hat die Nachricht an {[to, to2].filter(Boolean).join(' und ')} angenommen.</p></Note>;
 }
 
 function PayLink({ url }: { url: string }) {

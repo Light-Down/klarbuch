@@ -4,7 +4,7 @@ import { useApi } from '../../api/client';
 import { euro, plural } from '../../lib/format';
 import { setQuery } from '../../lib/router';
 import type { ScreenProps } from '..';
-import { Button, Callout, Card, confirm, Dialog, Empty, Loaded, PageHead, Row, SearchField, Segment, Skeleton, toast } from '../../ui';
+import { Button, Callout, Card, confirm, Dialog, Empty, Loaded, PageHead, Row, Segment, Skeleton, toast } from '../../ui';
 import './bank.css';
 import { useBook, useReopen, type Item } from './booking';
 import { ManageDialog, Setup, StatusCard } from './Connection';
@@ -12,7 +12,7 @@ import { isChanged, isIgnored, isSure, matches, missing, suggested, type Decisio
 import { Receipt, DoneDialog } from './DoneDialog';
 import { DoneRow, DoneTab } from './DoneTab';
 import { OpenDialog } from './OpenDialog';
-import { Amount, dayName, initial, nameOf, shortPlan } from './parts';
+import { Amount, dayName, Filter, initial, nameOf, shortPlan } from './parts';
 import { TxCard } from './TxCard';
 import type { BankState, BookResult, Tx, TxDetail } from './types';
 
@@ -21,7 +21,7 @@ const filters = [['alle', 'Alle'], ['ausgaben', 'Ausgaben'], ['eingaenge', 'Eing
 
 /** Was beim Durchgehen zuletzt passiert ist, mit dem passenden nächsten Schritt. */
 function LastStep({ item, onUndo, undoing }: { item: Item; onUndo: (id: string) => void; undoing: boolean }) {
-  const ignored = !('category' in item.decision) || isIgnored(item.decision);
+  const ignored = isIgnored(item.decision);
   const detail = useApi<TxDetail>('local/bank/umsatz/' + item.tx.id, { enabled: !ignored }), entry = detail.data?.entry;
   return (
     <div className="bank-last" role="status"><span>{nameOf(item.tx)}: {ignored ? 'aussortiert' : 'gebucht'}</span>
@@ -67,7 +67,7 @@ function Screen({ state, query }: { state: BankState; query: URLSearchParams }) 
   const reopen = useReopen();
   const undo = (txId: string) => void reopen.run(txId).then(() => setWalk(now => now && now.last?.tx.id === txId ? { ...now, last: null } : now));
   const announce = ({ tx, decision }: Item) => {
-    if (!('category' in decision) || isIgnored(decision)) toast(nameOf(tx) + ' aussortiert.', 'ok', { name: 'Rückgängig', run: () => undo(tx.id) });
+    if (isIgnored(decision)) toast(nameOf(tx) + ' aussortiert.', 'ok', { name: 'Rückgängig', run: () => undo(tx.id) });
     else toast(nameOf(tx) + ' gebucht.', 'ok', { name: decision.kind === 'expense' ? 'Beleg anhängen' : 'Ansehen', run: () => setQuery({ id: tx.id }) });
   };
   const booked = (items: Item[], result: BookResult) => {
@@ -102,10 +102,7 @@ function Screen({ state, query }: { state: BankState; query: URLSearchParams }) 
           {done ? <DoneTab search={search} kind={query.get('art') ?? 'alle'} /> : !open.length
             ? <Card><Empty title="Nichts zu klären."><span>{!ready ? 'Sobald Umsätze da sind, erscheinen sie hier.' : state.mirrored ? 'Neue Umsätze kommen mit dem nächsten Abgleich aus der Buchhaltung.' : 'Die Bank wird mehrmals täglich abgerufen. Neues erscheint hier.'}</span></Empty></Card>
             : <>
-              {(open.length > 5 || filtered) && <div className="bank-filter">
-                <Segment label="Richtung" value={kind} options={filters} onValue={art => setQuery({ art: art === 'alle' ? null : art })} />
-                <SearchField label="Offene Umsätze durchsuchen" placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
-              </div>}
+              {(open.length > 5 || filtered) && <Filter label="Richtung" kinds={filters} kind={kind} searchLabel="Offene Umsätze durchsuchen" search={search} />}
               {!shown.length && <Card><Empty title="Nichts gefunden."><Button onClick={() => setQuery({ q: null, art: null })}>Filter zurücksetzen</Button></Empty></Card>}
               {check.length > 0 && <section className="bank-group" aria-labelledby="bank-check">
                 <div className="bank-group-head"><div><h2 id="bank-check">Bitte ansehen <span className="ko-count">{check.length}</span></h2><p className="ko-muted">Hier ist sich Klarbuch nicht sicher.</p></div>{check.length > 1 && <Button onClick={start}>Nacheinander prüfen</Button>}</div>
