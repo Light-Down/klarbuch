@@ -11,7 +11,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { zipStream } from './zip-write.ts';
 import { readZip } from './zip-read.ts';
-import { berlinDate, readJson, sha, stamp, type Row, type Store } from './storage.ts';
+import { berlinDate, hasTable, readJson, sha, stamp, type Row, type Store } from './storage.ts';
 import { fileSha, listFiles } from './files.ts';
 import type { BackupInfo } from './archive.ts';
 import { errorInfo } from '../app/common.ts';
@@ -98,8 +98,6 @@ export function createYearArchive({
   const runtime = runtimeState(store.dataRoot, 'jahresarchiv'),
     label = environment.testing ? 'Klarbuch-Test' : 'Klarbuch';
   const all = (sql: string, ...args: string[]): Row[] => store.sqlite.prepare(sql).all(...args);
-  const hasTable = (name: string) =>
-    !!store.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
 
   // Alles, was zum Jahr gehört. Rechnungen zählen nach Rechnungsdatum, Zahlungen nach Zahltag. Das Protokoll reicht vom
   // Jahresbeginn bis heute, damit spätere Korrekturen am alten Jahr nachvollziehbar bleiben.
@@ -118,7 +116,7 @@ export function createYearArchive({
       // Anschaffungen früherer Jahre werden weiter abgeschrieben und gehören deshalb dazu.
       Anschaffungen: all('SELECT * FROM assets WHERE date <= ? ORDER BY date,id', year + '-12-31'),
       Dokumente: all('SELECT * FROM documents WHERE created LIKE ? ORDER BY created,id', like),
-      Kontoumsaetze: hasTable('bank_transactions')
+      Kontoumsaetze: hasTable(store.sqlite, 'bank_transactions')
         ? all('SELECT * FROM bank_transactions WHERE date LIKE ? ORDER BY date,id', like)
         : [],
     };

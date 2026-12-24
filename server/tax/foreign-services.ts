@@ -2,6 +2,7 @@
 // außer sie schulden die Steuer für Leistungen ausländischer Unternehmer selbst (§ 18 Abs. 4a UStG). Klarbuch sagt deshalb,
 // welche Anbieter Umsatzsteuer ausweisen, welche nicht und bei welchen der Beleg das noch nicht zeigt. Es entscheidet nichts.
 import { grossOf } from '../bank/match.ts';
+import { hasTable } from '../store/storage.ts';
 import type { ForeignService } from './model.ts';
 
 const FOREIGN: [vendor: string, pattern: RegExp][] = [
@@ -21,7 +22,7 @@ type Reader = { prepare(sql: string): { all(...values: any[]): any[]; get(...val
 export function foreignServices(db: Reader, year: number): ForeignService[] {
   const rows = db.prepare("SELECT id,description,amount,note FROM entries WHERE archived=0 AND type='expense' AND COALESCE(classification,'operating')='operating' AND category IN ('Software & Abos','Werbung','Sonstiges') AND date LIKE ?").all(`${year}-%`);
   /** Buchung → weist der Beleg Umsatzsteuer aus? */
-  const vat = new Map<string, boolean>(), drafts = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipt_drafts'").get();
+  const vat = new Map<string, boolean>(), drafts = hasTable(db, 'receipt_drafts');
   for (const r of drafts ? db.prepare("SELECT entry_id,extraction,file_name FROM receipt_drafts WHERE status='accepted' AND entry_id IS NOT NULL").all() : []) {
     try {
       const x = JSON.parse(r.extraction), has = x && (x.vat > 0 || x.vatRate > 0);

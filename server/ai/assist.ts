@@ -9,7 +9,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { checkOrigin, errorInfo, fail, json } from '../app/common.ts';
 import { settingsStore } from '../store/secrets.ts';
-import { berlinDate, currentDb, type Row, type Store } from '../store/storage.ts';
+import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/storage.ts';
 import { grossOf } from '../bank/match.ts';
 import { cachedSystem } from './knowledge.ts';
 import { learnedMailRows, deriveRules, ruleFor, pdfText, pdfPart } from '../receipts/mail-rules.ts';
@@ -20,8 +20,6 @@ export const ASSIST_MODEL = 'claude-haiku-5-5';
 const DAILY_LIMIT = 300, RULES_KEY = 'bank/learned-rules', DAY = 864e5;
 
 // ---------- Kleinteile, auch für die anderen KI-Module ----------
-export const hasTable = (db: ReturnType<typeof currentDb>, name: string) =>
-  !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
 export function parseJson(text: unknown): Row | null {
   try { return JSON.parse(String(text)); } catch { return null; }
 }

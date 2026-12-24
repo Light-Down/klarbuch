@@ -4,10 +4,10 @@
 // Neues Werkzeug? Nur, wenn es nichts schreibt: Jeder Aufruf läuft auf der Leseverbindung (store.readOnly).
 import type Anthropic from '@anthropic-ai/sdk';
 import { fail } from '../app/common.ts';
-import { currentDb, berlinDate, type Row, type Store } from '../store/storage.ts';
+import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/storage.ts';
 import { CATEGORIES, INTERVALS, merchantOf, perMonth } from '../finance/finance.ts';
 import { grossOf } from '../bank/match.ts';
-import { hasTable, parseJson } from './assist.ts';
+import { parseJson } from './assist.ts';
 
 const MAX_ROWS = 40, MAX_GROUPS = 25;
 const number = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });

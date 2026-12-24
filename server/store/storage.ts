@@ -115,6 +115,9 @@ export const currentDb = (store: { readonly sqlite: DatabaseSync }) => ({
   exec: (sql: string) => store.sqlite.exec(sql),
 });
 
+export const hasTable = (db: { prepare(sql: string): { get(...values: any[]): unknown } }, name: string) =>
+  !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+
 export function createStore(root: string, dataRoot: string) {
   const folder = (...parts: string[]) => {
     const dir = path.join(...parts);
