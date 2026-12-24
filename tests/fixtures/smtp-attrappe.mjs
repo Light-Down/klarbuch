@@ -8,12 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * env gehört in neuTest({ env }). mails: angenommene Nachrichten. behaviour steuert den nächsten Versand:
- * delay (ms bis zur Annahme), reject (Mailserver lehnt ab), drop (Verbindung bricht nach dem Inhalt ab, Ergebnis unklar).
+ * delay (ms bis zur Annahme), reject (Mailserver lehnt ab), drop (Verbindung bricht nach dem Inhalt ab, Ergebnis unklar),
+ * denyLogin (Anmeldung wird abgelehnt).
  */
 export async function startSmtp() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-smtp-')), key = path.join(temp, 'key.pem'), cert = path.join(temp, 'cert.pem');
   execFileSync('/usr/bin/openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], { stdio: 'ignore' });
-  const mails = [], sockets = new Set(), behaviour = { delay: 0, reject: false, drop: false };
+  const mails = [], sockets = new Set(), behaviour = { delay: 0, reject: false, drop: false, denyLogin: false };
   const server = tls.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, socket => {
     sockets.add(socket); socket.on('error', () => {}); socket.on('close', () => sockets.delete(socket));
     let buffer = '', message = null;
@@ -29,7 +30,7 @@ export async function startSmtp() {
           if (behaviour.drop) { socket.destroy(); return; }
           setTimeout(() => { mails.push(text); say('250 2.0.0 Accepted'); }, behaviour.delay);
         } else if (/^EHLO/.test(line)) say('250-localhost\r\n250-AUTH PLAIN\r\n250 SIZE 15000000');
-        else if (/^AUTH/.test(line)) say('235 2.7.0 Authenticated');
+        else if (/^AUTH/.test(line)) say(behaviour.denyLogin ? '535 5.7.8 Authentication failed' : '235 2.7.0 Authenticated');
         else if (/^RCPT/.test(line)) say(behaviour.reject ? '550 5.1.1 Unknown recipient' : '250 2.1.0 OK');
         else if (line === 'DATA') { message = ''; say('354 End with dot'); }
         else if (line === 'QUIT') socket.end('221 Bye\r\n');

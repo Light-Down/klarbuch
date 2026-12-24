@@ -48,7 +48,7 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
 
 await neuTest('Einstellungen: Übersicht, Absender, Grenzen, Marken', async ({ api, open, phone }) => {
   const page = await phone('settings'); await page.locator('.setting-ok, .setting-warn').first().waitFor(); await checkLayout(page);
-  assert.equal(await page.locator('.setting').count(), 16);
+  assert.equal(await page.locator('.setting').count(), 17);
   for (const target of ['bank', 'receipts', 'ki', 'history', 'assets', 'guide', 'invoices?nachtragen=1']) assert.equal(await page.locator(`main a[href="/neu/${target}"]`).count(), 1, target);
 
   // Absender: speichern, Rückfrage bei ungespeicherten Eingaben, Zurück.
@@ -70,7 +70,7 @@ await neuTest('Einstellungen: Übersicht, Absender, Grenzen, Marken', async ({ a
 
   // Marke anlegen: Logo, Vorlagen, Passwort
   const desk = await open('settings?bereich=marken'); await desk.getByRole('link', { name: 'Marke anlegen' }).click(); await checkLayout(desk);
-  assert.equal(await desk.locator('.setting').count(), 16, 'am Rechner bleibt die Liste daneben');
+  assert.equal(await desk.locator('.setting').count(), 17, 'am Rechner bleibt die Liste daneben');
   await desk.getByLabel('Name der Marke').fill('Studio Beispiel');
   await desk.locator('input[type=file]:not([hidden])').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png }); await desk.getByAltText('Logo Studio Beispiel').waitFor();
   await desk.getByLabel('Design', { exact: true }).selectOption('matchmaker-v1'); await desk.getByLabel('Markenfarbe als Code').fill('#123abc');
