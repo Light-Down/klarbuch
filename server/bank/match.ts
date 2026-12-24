@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Abgleich Beleg ↔ Bankumsatz ↔ Buchung: gehört zusammen, was denselben Kauf meint?
 // Ein Kauf kommt in Klarbuch bis zu dreimal an: als Rechnung/Quittung per E-Mail (sofort), als Abbuchung
 // auf dem Konto (bei PayPal-Lastschrift meist ein bis drei Tage später) und als Buchung. Dieser Abgleich
@@ -9,318 +8,442 @@
 // Das Konto ist die Quelle der Wahrheit (Marks Vorgabe vom 11.12.2026): Belege aus E-Mails werden nur abgelegt und
 // warten im Hintergrund, bis die Abbuchung da ist. Erst dann wird gebucht. Bei Belegen in Fremdwährung kommt der
 // Euro-Betrag aus der Abbuchung.
-// Verglichen werden Anbieter, Bruttobetrag (auch wenn nur ein Anteil gebucht ist), Datum und gemeinsame
-// Nummern (Rechnungs-, Beleg-, Transaktionsnummer). Nur eindeutige Fälle werden erledigt; bleibt ein Beleg
-// mehrere Tage ohne Abbuchung, bekommt Mark genau eine Frage.
+// Nur eindeutige Fälle werden erledigt; bleibt ein Beleg mehrere Tage ohne Abbuchung, bekommt Mark genau eine Frage.
+// Wann zwei Dinge denselben Kauf meinen, steht in compare.ts.
+import { errorInfo } from '../app/common.ts';
 import { merchantOf } from '../finance/finance.ts';
-import { vendorWords, bookingFor, missingFor, fxCandidates } from '../receipts/receipt-ai.ts';
-import { berlinDate, currentDb } from '../store/storage.ts';
+import { bookingFor, fxCandidates, missingFor } from '../receipts/receipt-ai.ts';
+import type { DraftFields as Draft, Extraction, Origin } from '../receipts/types.ts';
+import { settingsStore } from '../store/secrets.ts';
+import { berlinDate, currentDb, type Store } from '../store/storage.ts';
+import {
+  findBankForDraft,
+  findEntryForDraft,
+  findEntryForTx,
+  grossOf,
+  MATCH_DAYS,
+  vendorIn,
+  type EntryHit,
+} from './compare.ts';
+import { bookedReason, mixedSuggestion } from './suggest.ts';
+import { bankNotes, txMover } from './rows.ts';
+import type { OwnerRule } from './rules.ts';
+import {
+  addDays,
+  amountText,
+  DAY,
+  dayMs,
+  euro,
+  germanDate,
+  parseJson,
+  type BankTx,
+  type Entry,
+  type Suggestion,
+  type TxRow,
+} from './shared.ts';
 
-const DAY = 864e5;
-// So lange darf eine Abbuchung nach dem Rechnungsdatum kommen (Vodafone bucht z. B. erst nach ~12 Tagen ab).
-export const MATCH_DAYS = 21;
+export { grossOf } from './compare.ts';
+
 // Ältere Barbelege bucht der Abgleich nicht von allein, die sieht Mark sich an.
 const CASH_DAYS = 60;
-const day = d => Date.parse(d + 'T12:00:00Z');
-const de = d => String(d || '').split('-').reverse().join('.');
-const euro = c => (Math.abs(c) / 100).toFixed(2).replace('.', ',') + ' €';
-const flat = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
-const GENERIC = new Set(['paypal', 'unbekannt', 'software', 'services', 'service', 'galerie', 'bild', 'buchhaltungs', 'europe', 'payments', 'online', 'shop', 'store', 'kontofuhrung', 'entgelte', 'bahn']);
+const BY_HAND = 'Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.';
 
-// Bruttobetrag und geschäftlicher Anteil einer Buchung. Bei anteiligen Buchungen steht beides im Vermerk
-// („87,56 €, davon 80 % geschäftlich“), sonst ist der gebuchte Betrag der Bruttobetrag.
-export function grossOf(entry) {
-  const m = String(entry?.note || '').match(/(\d[\d.]*),(\d{2}) €, davon (\d{1,3}) % geschäftlich/);
-  if (m) { const gross = Number(m[1].replaceAll('.', '')) * 100 + Number(m[2]), share = Number(m[3]); if (share > 0 && share <= 100 && Math.abs(Math.round(gross * share / 100) - entry.amount) <= 1) return { gross, share }; }
-  return { gross: entry.amount, share: 100 };
+/** Was die KI vom Beleg gelesen hat, dazu passende Regel und Kommentar zum Scan. */
+type Reading = Omit<Extraction, 'rule'> & { rule?: OwnerRule };
+/** Wartender Beleg: d Entwurf, x Auslesung, from Herkunft. */
+interface Waiting {
+  id: string;
+  created: string;
+  file_name: string;
+  version: number;
+  d: Draft;
+  x: Reading;
+  from: Partial<NonNullable<Origin>>;
+}
+interface ReceiptInbox {
+  attachTo(id: string, entryId: string, reason: string): Promise<Entry>;
+  accept(id: string): Promise<string>;
+  discard(id: string): boolean;
+  filePrivate(id: string, reason: string): boolean;
+}
+interface Options {
+  store: Store;
+  receiptAi: ReceiptInbox;
+  reconcile?: () => Promise<unknown>;
+  today?: () => string;
+  now?: () => number;
 }
 
-// Nummern, an denen sich ein Kauf wiedererkennen lässt: Rechnungs-, Beleg-, Bestell- und Transaktionsnummern.
-// Mandatsreferenz und Gläubiger-ID gehören zum Händler, nicht zum einzelnen Kauf, und zählen deshalb nicht.
-export function refsOf(...texts) {
-  const out = new Set();
-  for (const t of texts) {
-    const text = String(t || '').replace(/(Mandatsref\w*|Gl[äa]ubiger-ID|Kundenreferenz)\.?\s*:?\s*\S+/gi, ' ').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{12,30}\b/g, ' ');
-    for (const raw of text.split(/[\s,;:·#()„“"'/]+/)) {
-      const token = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '').replace(/\.(pdf|png|jpe?g|xml)$/i, '');
-      const digits = token.replace(/\D/g, '').length;
-      if (digits < 5 || /^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(token) || /^\d{4}-\d{2}-\d{2}/.test(token) || /^\d+[.,]\d{2}$/.test(token)) continue;
-      // „Invoice-9BF0758D-19628014“ → auch ohne das vorangestellte Wort.
-      const parts = token.split(/[-_.]/), start = parts.findIndex(p => /\d/.test(p));
-      const core = flat(parts.slice(start).join(''));
-      if (core.length >= 6) out.add(core);
+export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = Date.now }: Options) {
+  const db = currentDb(store),
+    settings = settingsStore(store),
+    stamp = () => new Date(now()).toISOString(),
+    notes = bankNotes(db, stamp),
+    moveTx = txMover(db, stamp);
+  const nothing = { attached: 0, discarded: 0, booked: 0, linked: 0, questions: 0, private: 0 };
+  let summary = { ...nothing };
+
+  const hasTable = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+  const bankRows = (where: string, ...values: string[]) =>
+    db.prepare('SELECT * FROM bank_transactions WHERE ' + where).all(...values) as unknown as TxRow[];
+  const entriesNear = (date: string, before: number, after: number) =>
+    db
+      .prepare(
+        `SELECT id,date,description,type,amount,category,note,file_key,file_name,archived FROM entries
+      WHERE archived=0 AND type='expense' AND date BETWEEN ? AND ? AND id NOT LIKE 'invpay:%' AND id NOT LIKE 'payment:%'`,
+      )
+      .all(addDays(date, -before), addDays(date, after)) as unknown as Entry[];
+  function saveDraft(r: Waiting, draft: Draft) {
+    const saved =
+      db
+        .prepare("UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status='ready'")
+        .run(JSON.stringify(draft), stamp(), r.id, r.version).changes === 1;
+    if (saved) {
+      r.d = draft;
+      r.version++;
     }
+    return saved;
   }
-  return out;
-}
-export const sharedRef = (a, b) => { for (const x of a) if (b.has(x)) return x; return null; };
-
-const hay = (...s) => flat(s.join(' '));
-// Wörter, an denen der Händler eines Kontoumsatzes in einer Buchung wiederzufinden ist.
-export function merchantWords(tx) {
-  const m = merchantOf(tx);
-  return String(m.name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !GENERIC.has(w));
-}
-const vendorIn = (vendor, text) => { const h = flat(text); return vendorWords(vendor).some(w => !GENERIC.has(w) && h.includes(w)); };
-const nearest = (list, date) => [...list].sort((a, b) => Math.abs(day(a.date) - day(date)) - Math.abs(day(b.date) - day(date)) || a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))[0];
-
-// Belegangaben für den Vergleich: Nummern aus Rechnungsnummer, Dateiname und Mail-Betreff.
-export const draftRefs = (d, meta = {}) => refsOf(d.invoiceNumber, meta.fileName, meta.subject);
-const entryRefs = e => refsOf(e.note, e.description, e.file_name);
-
-// 1. Gibt es zu diesem Beleg schon eine Buchung? (gleicher Anbieter, gleicher Bruttobetrag, Buchung 5 Tage vor
-//    bis 12 Tage nach dem Belegdatum; eine gemeinsame Nummer schlägt alles andere.)
-export function findEntryForDraft(d, entries, meta = {}) {
-  if (d.type !== 'expense' || !(d.gross > 0) || !d.date) return null;
-  const refs = draftRefs(d, meta), from = day(d.date) - 5 * DAY, to = day(d.date) + (MATCH_DAYS + 2) * DAY;
-  const list = entries.filter(e => e.type === 'expense' && !e.archived && day(e.date) >= from && day(e.date) <= to && (grossOf(e).gross === d.gross || e.amount === d.gross));
-  const byRef = list.filter(e => sharedRef(refs, entryRefs(e)));
-  if (byRef.length) return { entry: nearest(byRef, d.date), same: true };
-  const named = list.filter(e => vendorIn(d.vendor, e.description + ' ' + (e.note || '')));
-  const free = named.filter(e => !e.file_key);
-  if (free.length) return { entry: nearest(free, d.date), same: false };
-  // Buchung mit Beleg, aber ohne gemeinsame Nummer: kann derselbe Kauf sein (Rechnung und Quittung) oder ein
-  // zweiter gleicher Kauf. Das entscheidet der Abgleich nicht selbst.
-  return named.length ? { entry: nearest(named, d.date), same: false, taken: true } : null;
-}
-
-// 2. Offene Abbuchung zu diesem Beleg: gleicher Betrag, Händler im Bankumsatz, 3 Tage vor bis 21 Tage nach dem Belegdatum
-//    (Lastschriften kommen oft erst ein, zwei Wochen nach dem Rechnungsdatum).
-export function findBankForDraft(d, txs) {
-  if (d.type !== 'expense' || !(d.gross > 0) || !d.date) return null;
-  const from = day(d.date) - 3 * DAY, to = day(d.date) + MATCH_DAYS * DAY;
-  const list = txs.filter(t => t.status === 'open' && t.amount === -d.gross && day(t.date) >= from && day(t.date) <= to && vendorIn(d.vendor, t.party + ' ' + t.text));
-  return list.length ? nearest(list, d.date) : null;
-}
-
-// 3. Buchung zu einer offenen Abbuchung: gleicher Bruttobetrag, Händler in der Buchung, Buchung 21 Tage vor bis
-//    3 Tage nach der Abbuchung, und noch mit keinem anderen Bankumsatz verbunden. openTxs: alle offenen Umsätze,
-//    damit zwei gleiche Käufe (zwei Abbuchungen, zwei Buchungen) nicht als Doppelbuchung gelten.
-export function findEntryForTx(tx, entries, linked = new Set(), openTxs = [tx]) {
-  if (!(tx.amount < 0)) return null;
-  const words = merchantWords(tx); if (!words.length) return null;
-  const amount = -tx.amount, from = day(tx.date) - MATCH_DAYS * DAY, to = day(tx.date) + 3 * DAY;
-  const list = entries.filter(e => e.type === 'expense' && !e.archived && !linked.has(e.id) && day(e.date) >= from && day(e.date) <= to && grossOf(e).gross === amount && words.some(w => hay(e.description, e.note).includes(w)));
-  if (!list.length) return null;
-  const key = merchantOf(tx).key;
-  const siblings = openTxs.filter(t => t.amount === tx.amount && Math.abs(day(t.date) - day(tx.date)) <= 3 * DAY && merchantOf(t).key === key).length || 1;
-  // Mehr passende Buchungen als Abbuchungen: wahrscheinlich doppelt gebucht. Nicht selbst entscheiden.
-  if (list.length > siblings) return { entries: list, double: true, debits: siblings };
-  return { entry: nearest(list, tx.date) };
-}
-
-// Wie Mark diesen Händler zuletzt gebucht hat (aus erledigten Bankumsätzen). Daraus wird ein Vorschlag,
-// damit die KI nicht noch einmal fragt, was Mark schon entschieden hat.
-export function historySuggestion(tx, past) {
-  const key = merchantOf(tx).key;
-  if (!key || GENERIC.has(key) || tx.amount >= 0) return null;
-  const same = past.filter(p => p.amount < 0 && p.decision && ['expense', 'private'].includes(p.decision.kind) && merchantOf(p).key === key).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
-  if (!same.length) return null;
-  const sig = p => p.decision.kind === 'private' ? 'private' : 'expense|' + p.decision.category + '|' + p.decision.share;
-  if (new Set(same.map(sig)).size !== 1) return null;
-  const last = same[0], n = same.length, when = n === 1 ? 'Wie am ' + de(last.date) + ' gebucht' : 'Wie die letzten ' + n + ' Male gebucht';
-  if (last.decision.kind === 'private') return { kind: 'private', reason: when + ': privat.', confidence: 'hoch', source: 'verlauf' };
-  return { kind: 'expense', description: String(last.decision.description || '').slice(0, 150), category: last.decision.category, share: last.decision.share, reason: when + ' (' + last.decision.share + ' % geschäftlich).', confidence: 'hoch', source: 'verlauf' };
-}
-
-// Sätze der KI über ein Buchungsdatum „nach heute“ sind kein Hinweis: Die Bank meldet Lastschriften oft mit dem
-// Buchungstag von morgen oder übermorgen. Solche Sätze fliegen aus der Notiz, solange das Datum plausibel ist.
-export function dropDateRemark(note, txDate, today) {
-  if (!note || !txDate || day(txDate) - day(today) > 5 * DAY || day(txDate) <= day(today)) return note || '';
-  const iso = txDate, german = de(txDate), short = german.slice(0, 6);
-  return String(note).split(/(?<=[.!?])\s+/).filter(s => !(/(datum|gebucht|buchung|wertstellung)/i.test(s) && (/(nach heute|zukunft|künftig|noch nicht|morgen|später als heute|vorausdatiert|vordatiert)/i.test(s) || s.includes(iso) || s.includes(german) || s.includes(short)))).join(' ').replace(/^(Außerdem|Zudem|Und)\s+/i, '').trim();
-}
-
-// Vorschlag für den Umsatz eines Kaufhauses, sobald der Beleg die Ware nennt. Nie automatisch.
-export const mixedSuggestion = (d, rule) => rule.work
-  ? { kind: 'expense', description: String(d.description || d.vendor).slice(0, 80), category: d.category || 'Material & Waren', share: d.share > 0 ? d.share : 100, reason: rule.reason + '. Bitte selbst entscheiden (sonst privat).', confidence: 'niedrig', source: 'regel', auto: false, ask: true }
-  : { kind: 'private', reason: rule.reason + (d.description ? ': ' + String(d.description).slice(0, 120) : '') + '. Vermutlich privat, bitte kurz prüfen.', confidence: 'niedrig', source: 'regel', auto: false, ask: true };
-
-export function createMatcher({ store, receiptAi, reconcile = async () => {}, today = berlinDate, now = () => Date.now(), waitDays = MATCH_DAYS }) {
-  const db = currentDb(store);
-  const has = t => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
-  const stamp = () => new Date(now()).toISOString();
-  const addNote = (kind, title, text, txId = null) => db.prepare('INSERT INTO ai_notes (id,created,kind,title,text,tx_id,status,updated) VALUES (?,?,?,?,?,?,?,?)').run([...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''), stamp(), kind, String(title).slice(0, 160), String(text).slice(0, 1500), txId, kind === 'frage' ? 'open' : 'done', stamp());
-  const closeNotes = txId => db.prepare("UPDATE ai_notes SET status='done',updated=? WHERE tx_id=? AND status='open'").run(stamp(), txId);
-  const entriesNear = (date, before, after) => db.prepare("SELECT id,date,description,type,amount,category,note,file_key,file_name,archived FROM entries WHERE archived=0 AND type='expense' AND date BETWEEN ? AND ? AND id NOT LIKE 'invpay:%' AND id NOT LIKE 'payment:%'").all(new Date(day(date) - before * DAY).toISOString().slice(0, 10), new Date(day(date) + after * DAY).toISOString().slice(0, 10));
-  const parse = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
-  // Buchungen, die schon an einem Bankumsatz hängen (gebucht oder als „schon gebucht“ verbunden).
-  function linkedEntries() {
-    const out = new Set();
-    for (const r of db.prepare("SELECT decision,result FROM bank_transactions WHERE status IN ('booked','ignored')").all()) { const a = parse(r.result)?.entryId, b = parse(r.decision)?.entryId; if (a) out.add(a); if (b) out.add(b); }
-    return out;
+  /** Dieselbe Frage kommt nur einmal, auch wenn sie unbeantwortet bleibt. */
+  function askOnce(topic: string, title: string, text: string, txId: string | null = null) {
+    const key = 'abgleich/gefragt/' + topic;
+    if (settings.get(key)) return false;
+    settings.set(key, { at: stamp() });
+    notes.add('frage', title, text, txId);
+    summary.questions++;
+    return true;
   }
-  const asked = new Set();
-  const askOnce = (key, title, text, txId = null) => {
-    const k = 'abgleich/gefragt/' + key;
-    if (asked.has(k) || db.prepare('SELECT 1 FROM settings WHERE key=?').get(k)) return false;
-    asked.add(k);
-    try { db.prepare('INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)').run(k, JSON.stringify({ at: stamp() })); } catch {}
-    addNote('frage', title, text, txId); return true;
-  };
+  const nameOf = (r: Waiting) => r.d.vendor || r.file_name;
+  const purchase = (d: Draft) => euro(d.gross) + ' vom ' + germanDate(d.date);
+  const joined = (...parts: unknown[]) => parts.filter(Boolean).join(' · ').slice(0, 300);
 
-  // Wie hoch war der geschäftliche Anteil bei diesem Anbieter zuletzt? Maßgeblich ist die jüngste Buchung, egal
-  // ob sie aus der Bank, aus einem Beleg oder von Hand kam.
-  function lastShare(vendor) {
-    const rows = db.prepare("SELECT description,note,amount FROM entries WHERE archived=0 AND type='expense' AND date>=? ORDER BY date DESC, created DESC LIMIT 800").all(new Date(day(today()) - 400 * DAY).toISOString().slice(0, 10));
-    const e = rows.find(x => vendorIn(vendor, x.description + ' ' + (x.note || '')));
-    return e ? grossOf(e).share : null;
+  /** Geschäftlicher Anteil der jüngsten Buchung bei diesem Anbieter, egal ob sie aus der Bank, aus einem Beleg oder von Hand kam. */
+  function lastShare(vendor: string) {
+    const rows = db
+      .prepare(
+        `SELECT description,note,amount FROM entries WHERE archived=0 AND type='expense' AND date>=?
+      ORDER BY date DESC, created DESC LIMIT 800`,
+      )
+      .all(addDays(today(), -400)) as unknown as Entry[];
+    const entry = rows.find(e => vendorIn(vendor, e.description + ' ' + (e.note || '')));
+    return entry ? grossOf(entry).share : null;
+  }
+  /** Anteil fürs Buchen: Marks Wort zum Scan, sonst feste Regel, sonst wie zuletzt bei diesem Anbieter, sonst der Vorschlag. */
+  function shareFor({ d, x, from }: Waiting) {
+    if (x.shareFromComment || from.shareByHand) return d.share;
+    return x.rule?.kind === 'business' ? x.rule.share : (lastShare(d.vendor) ?? d.share);
   }
 
   // Belege aus E-Mails mit 0 % geschäftlich werden nicht gebucht, sondern als „privat“ abgelegt (zurückholbar).
-  // Ausnahme: Beim selben Anbieter wurde bisher ein geschäftlicher Anteil gebucht. Dann entscheidet Mark.
   // Belege, die Mark von Hand hochlädt oder zurückgeholt hat, bleiben stehen.
   // Ein Scan wird nur abgelegt, wenn der Kommentar ausdrücklich „privat“ sagt.
-  const fileable = r => r.d?.type === 'expense' && r.d.share === 0 && (r.from.kind === 'mail' || (r.from.kind === 'scan' && r.x?.shareFromComment)) && !r.from.restored && !r.x?.rule?.mixed;
-  // Anteil fürs Buchen: Marks Wort zum Scan, sonst feste Regel, sonst wie zuletzt bei diesem Anbieter, sonst der Vorschlag.
-  const shareFor = (r, d) => r.x.shareFromComment || r.from.shareByHand ? d.share : r.x.rule?.kind === 'business' ? r.x.rule.share : lastShare(d.vendor) ?? d.share;
-  function fileZero(r, summary) {
-    const hist = r.x?.rule?.kind === 'private' || r.x?.shareFromComment ? null : lastShare(r.d.vendor);
-    if (hist > 0) {
-      if (askOnce('privat-oder-nicht/' + r.id, 'Privat oder geschäftlich: ' + (r.d.vendor || r.file_name), 'Die KI hält „' + (r.d.description || r.file_name) + '“ (' + euro(r.d.gross) + ') für privat, bei diesem Anbieter hast du zuletzt aber ' + hist + ' % geschäftlich gebucht. Der Beleg liegt unter Belege → Einlesen.')) summary.questions++;
+  const isPrivate = ({ d, x, from }: Waiting) =>
+    d?.type === 'expense' &&
+    d.share === 0 &&
+    !from.restored &&
+    !(x?.rule?.kind === 'ask' && x.rule.mixed) &&
+    (from.kind === 'mail' || (from.kind === 'scan' && !!x?.shareFromComment));
+  const putAway = (id: string, reason: string) => {
+    if (receiptAi.filePrivate(id, reason)) summary.private++;
+  };
+  /** Ausnahme: Beim selben Anbieter wurde bisher ein geschäftlicher Anteil gebucht. Dann entscheidet Mark (Rückgabe false). */
+  function filePrivate(r: Waiting) {
+    const rule = r.x?.rule?.kind === 'private' ? r.x.rule : null,
+      share = rule || r.x?.shareFromComment ? null : lastShare(r.d.vendor);
+    if (share) {
+      askOnce(
+        'privat-oder-nicht/' + r.id,
+        'Privat oder geschäftlich: ' + nameOf(r),
+        `Die KI hält „${r.d.description || r.file_name}“ (${euro(r.d.gross)}) für privat, bei diesem Anbieter hast du zuletzt aber ${share} % geschäftlich gebucht. Der Beleg liegt unter Belege → Einlesen.`,
+      );
       return false;
     }
-    const reason = r.x?.rule?.kind === 'private' ? 'Privat laut deiner Regel: ' + r.x.rule.reason + '. Nicht gebucht.' : r.x?.shareFromComment ? 'Privat laut deinem Kommentar. Nicht gebucht.' : 'Privat (0 % geschäftlich), nicht gebucht.' + (r.x?.shareReason ? ' ' + r.x.shareReason : '');
-    if (receiptAi.filePrivate(r.id, reason)) summary.private++;
+    putAway(
+      r.id,
+      rule
+        ? `Privat laut deiner Regel: ${rule.reason}. Nicht gebucht.`
+        : r.x?.shareFromComment
+          ? 'Privat laut deinem Kommentar. Nicht gebucht.'
+          : 'Privat (0 % geschäftlich), nicht gebucht.' + (r.x?.shareReason ? ' ' + r.x.shareReason : ''),
+    );
     return true;
   }
 
-  async function drafts(summary) {
-    const all = db.prepare("SELECT id,created,file_name,extraction,draft,origin,version FROM receipt_drafts WHERE status='ready' ORDER BY created").all()
-      .map(r => ({ ...r, d: parse(r.draft), x: parse(r.extraction), from: parse(r.origin) || {} }));
-    const bookable = r => r.d && r.x?.isReceipt && r.d.type === 'expense' && r.d.date && (r.d.gross > 0 || (r.x.currency && r.x.currency !== 'EUR' && r.x.gross > 0));
-    // Kein Beleg, kein Betrag oder kein Datum: lässt sich ohnehin nicht buchen. Bei 0 % gleich ablegen.
-    for (const r of all) if (!bookable(r) && fileable(r)) fileZero(r, summary);
-    const rows = all.filter(bookable)
-      // Die Rechnung zuerst, die Quittung zum selben Kauf wird danach als Zweitbeleg erkannt.
-      .sort((a, b) => (/quittung/i.test(a.x.documentType || '') ? 1 : 0) - (/quittung/i.test(b.x.documentType || '') ? 1 : 0) || a.created.localeCompare(b.created));
-    for (const r of rows) {
-      let { d } = r; const meta = { fileName: r.file_name, subject: r.from.subject };
-      try {
-        // Fremdwährung: Der Euro-Betrag ist das, was wirklich abgebucht wurde. Genau eine passende Abbuchung → übernehmen.
-        if (!(d.gross > 0)) {
-          const near = has('bank_transactions') ? db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE date BETWEEN date(?, '-3 day') AND date(?, '+11 day')").all(d.date, d.date) : [];
-          const hits = fxCandidates(d, r.x, near); if (hits.length !== 1) continue;
-          const filled = { ...d, gross: hits[0].amount, note: ('Euro-Betrag vom Kontoumsatz am ' + de(hits[0].date) + ' (Beleg: ' + (r.x.gross / 100).toFixed(2).replace('.', ',') + ' ' + r.x.currency + ')' + (d.note ? ' · ' + d.note : '')).slice(0, 300) };
-          if (db.prepare("UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status='ready'").run(JSON.stringify(filled), stamp(), r.id, r.version).changes !== 1) continue;
-          d = filled; r.version++;
-        }
-        const hit = findEntryForDraft(d, entriesNear(d.date, 5, MATCH_DAYS + 2), meta);
-        if (hit && !hit.entry.file_key) {
-          const e = await receiptAi.attachTo(r.id, hit.entry.id, 'Beleg automatisch angehängt: gleicher Anbieter und Betrag' + (hit.same ? ', gleiche Nummer' : ''));
-          addNote('gebucht', 'Beleg angehängt: ' + e.description, (d.vendor || 'Beleg') + ' ' + euro(d.gross) + ' vom ' + de(d.date) + ' gehört zur Buchung vom ' + de(e.date) + (grossOf(e).share < 100 ? ' (gebucht sind ' + grossOf(e).share + ' %, also ' + euro(e.amount) + ')' : '') + '. Die Buchung hat jetzt ihren Beleg.');
-          summary.attached++; continue;
-        }
-        if (hit?.same) {
-          receiptAi.discard(r.id);
-          addNote('gebucht', 'Zweitbeleg aussortiert: ' + (d.vendor || r.file_name), '„' + r.file_name + '“ gehört zum selben Kauf wie die Buchung „' + hit.entry.description + '“ vom ' + de(hit.entry.date) + ', die schon einen Beleg hat. Nichts doppelt gebucht.');
-          summary.discarded++; continue;
-        }
-        if (fileable(r) && fileZero(r, summary)) continue;
-        // Bar bezahlt (nur Scans): Auf dem Konto kommt nie etwas an, also gleich buchen. Nicht bei unsicher gelesenen oder
-        // alten Belegen und nicht, wenn es rund um den Tag schon eine Buchung über denselben Betrag gibt.
-        if (r.x.paidCash) {
-          const share = shareFor(r, d), draft = { ...d, share, note: ['Bar bezahlt', d.note].filter(Boolean).join(' · ').slice(0, 300) }, amount = bookingFor(draft).amount;
-          const sure = r.x.confidence === 'hoch' && r.x.rule?.kind !== 'ask' && share > 0 && !missingFor(draft).length && day(today()) - day(d.date) <= CASH_DAYS * DAY;
-          if (!sure || hit || entriesNear(d.date, 4, 4).some(e => e.amount === amount || grossOf(e).gross === d.gross)) continue;
-          if (db.prepare('UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status=?').run(JSON.stringify(draft), stamp(), r.id, r.version, 'ready').changes !== 1) continue;
-          await receiptAi.accept(r.id);
-          addNote('gebucht', (d.vendor || 'Beleg') + ': ' + euro(amount) + ' bar gebucht', 'Gescannter Beleg vom ' + de(d.date) + ' über ' + euro(d.gross) + ', bar bezahlt' + (share < 100 ? ', ' + share + ' % geschäftlich' : '') + '. Falls das nicht stimmt: Buchung unter Buchungen ändern.');
-          summary.booked++; continue;
-        }
-        // Buchung mit anderem Beleg (hit.taken): Das kann ein zweiter gleicher Kauf sein. Dann gibt es dazu eine eigene Abbuchung.
-        let tx = has('bank_transactions') ? findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0").all()) : null;
-        // Der Kontoumsatz eines Kaufhauses wurde schon als privat aussortiert, bevor der Beleg das Arbeitsmittel gezeigt hat:
-        // wieder öffnen und einmal fragen. Selbst entschiedene Umsätze (ohne Regel) bleiben, wie sie sind.
-        if (!tx && r.x.rule?.mixed && has('bank_transactions')) {
-          const old = findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,suggestion,'open' status FROM bank_transactions WHERE status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private' AND json_extract(suggestion,'$.source')='regel'").all());
-          // Mark hat den Umsatz als privat bestätigt oder nichts spricht dagegen: dann ist auch der Beleg erledigt.
-          if (old && (parse(old.suggestion)?.ask || !r.x.rule.work)) { if (receiptAi.filePrivate(r.id, 'Die Abbuchung ist als privat erledigt. Nicht gebucht.')) summary.private++; continue; }
-          if (old && askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': ' + (d.description || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Die Abbuchung hatte ich als privat aussortiert. Ich habe sie wieder geöffnet, weil der Kauf nach Arbeitsmaterial aussieht. Geschäftlich oder privat?', old.id)) {
-            db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,suggestion=?,updated=?,version=version+1 WHERE id=? AND status='ignored'").run(JSON.stringify(mixedSuggestion(d, r.x.rule)), stamp(), old.id); summary.questions++;
-          }
-          if (old) continue;
-        }
-        // Die Abbuchung liegt schon als privat aussortiert da, der Kommentar zum Scan sagt aber geschäftlich: Marks Wort gilt.
-        if (!tx && r.x.shareFromComment && d.share > 0 && r.x.confidence === 'hoch' && !missingFor(d).length && has('bank_transactions')) {
-          const old = findBankForDraft(d, db.prepare("SELECT id,date,amount,party,text,'open' status FROM bank_transactions WHERE status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private'").all());
-          if (old && db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,updated=?,version=version+1 WHERE id=? AND status='ignored'").run(stamp(), old.id).changes === 1) tx = old;
-        }
-        if (tx) {
-          // Kaufhaus: Der Beleg nennt die Ware, also steht sie auch beim offenen Umsatz. Ohne Arbeitsmittel reicht das.
-          if (r.x.rule?.mixed) {
-            const next = JSON.stringify(mixedSuggestion(d, r.x.rule));
-            db.prepare("UPDATE bank_transactions SET suggestion=?,updated=?,version=version+1 WHERE id=? AND status='open' AND suggestion IS NOT ?").run(next, stamp(), tx.id, next);
-            if (!r.x.rule.work) continue;
-          }
-          // Kamera, Technik u. Ä.: nie von allein buchen, einmal nachfragen.
-          if (r.x.rule?.kind === 'ask') { if (askOnce('rueckfrage/' + r.id, r.x.rule.reason + ': geschäftlich? ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Die Abbuchung ist da. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.', tx.id)) summary.questions++; continue; }
-          if ((r.x.confidence !== 'hoch' && r.x.rule?.kind !== 'business') || missingFor(d).length) continue;
-          const share = shareFor(r, d);
-          if (!(share > 0)) continue;
-          const draft = { ...d, share, note: [/Kontoumsatz am/.test(d.note || '') ? '' : 'Bankumsatz ' + de(tx.date), merchantOf(tx).via ? 'über ' + merchantOf(tx).via : '', d.note].filter(Boolean).join(' · ').slice(0, 300) };
-          if (db.prepare('UPDATE receipt_drafts SET draft=?,updated=?,version=version+1 WHERE id=? AND version=? AND status=?').run(JSON.stringify(draft), stamp(), r.id, r.version, 'ready').changes !== 1) continue;
-          // Erst den Bankumsatz reservieren, dann buchen: so kann derselbe Umsatz nicht zweimal gebucht werden.
-          const decision = { kind: 'expense', description: draft.description, category: draft.category, share, via: 'beleg' };
-          if (db.prepare("UPDATE bank_transactions SET status='booking',decision=?,updated=?,version=version+1 WHERE id=? AND status='open'").run(JSON.stringify(decision), stamp(), tx.id).changes !== 1) continue;
-          let entryId;
-          try { entryId = await receiptAi.accept(r.id); }
-          catch (e) { db.prepare("UPDATE bank_transactions SET status='open',decision=NULL,updated=?,version=version+1 WHERE id=? AND status='booking'").run(stamp(), tx.id); throw e; }
-          db.prepare("UPDATE bank_transactions SET status='booked',result=?,updated=?,version=version+1 WHERE id=?").run(JSON.stringify({ entryId, amount: bookingFor(draft).amount, draftId: r.id }), stamp(), tx.id);
-          closeNotes(tx.id);
-          addNote('gebucht', (d.vendor || 'Beleg') + ': ' + euro(bookingFor(draft).amount) + ' gebucht', 'Beleg vom ' + de(d.date) + ' und Abbuchung vom ' + de(tx.date) + ' über ' + euro(d.gross) + ' gehören zusammen. Einmal gebucht als „' + draft.description + '“' + (share < 100 ? ', ' + share + ' % geschäftlich' + (r.x.shareFromComment ? ' laut deinem Kommentar' : r.from.shareByHand ? '' : ' wie zuletzt bei diesem Anbieter') : '') + ', der Beleg hängt dran. Falls das nicht stimmt: Buchung unter Buchungen ändern.', tx.id);
-          summary.booked++; continue;
-        }
-        // Mit Guthaben bezahlt: Auf dem Konto kommt nie etwas an. Gleich einmal fragen statt drei Wochen zu warten.
-        if (r.x.paidFromBalance) {
-          if (askOnce('guthaben/' + r.id, 'Mit Guthaben bezahlt: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + ' („' + (d.description || r.file_name) + '“). Dazu kommt keine Abbuchung aufs Konto. Wenn es fürs Geschäft ist, unter Belege → Einlesen buchen, sonst dort „Privat ablegen“.')) summary.questions++;
-          continue;
-        }
-        // Noch keine Abbuchung: normal in den ersten Tagen. Erst danach genau einmal fragen.
-        if (['mail', 'scan'].includes(r.from.kind) && now() - Date.parse(r.created) > waitDays * DAY && day(today()) - day(d.date) > waitDays * DAY)
-          if (askOnce('beleg/' + r.id, 'Beleg ohne Abbuchung: ' + (d.vendor || r.file_name), euro(d.gross) + ' vom ' + de(d.date) + '. Auch nach ' + waitDays + ' Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du bar oder mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.')) summary.questions++;
-      } catch (e) { console.error('Abgleich Beleg:', r.file_name, e?.message || e); }
+  /** Fremdwährung: Der Euro-Betrag ist das, was wirklich abgebucht wurde. Nur bei genau einer passenden Abbuchung. */
+  function fillEuro(r: Waiting) {
+    const { d, x } = r,
+      hits = fxCandidates(d, x, bankRows("date BETWEEN date(?, '-3 day') AND date(?, '+11 day')", d.date, d.date));
+    if (hits.length !== 1) return false;
+    const source = `Euro-Betrag vom Kontoumsatz am ${germanDate(hits[0].date)} (Beleg: ${amountText(x.gross!)} ${x.currency})`;
+    return saveDraft(r, { ...d, gross: hits[0].amount, note: joined(source, d.note) });
+  }
+  async function attach(r: Waiting, hit: EntryHit) {
+    const e = await receiptAi.attachTo(
+      r.id,
+      hit.entry.id,
+      'Beleg automatisch angehängt: gleicher Anbieter und Betrag' + (hit.same ? ', gleiche Nummer' : ''),
+    );
+    const { share } = grossOf(e),
+      part = share < 100 ? ` (gebucht sind ${share} %, also ${euro(e.amount)})` : '';
+    notes.add(
+      'gebucht',
+      'Beleg angehängt: ' + e.description,
+      `${r.d.vendor || 'Beleg'} ${purchase(r.d)} gehört zur Buchung vom ${germanDate(e.date)}${part}. Die Buchung hat jetzt ihren Beleg.`,
+    );
+    summary.attached++;
+  }
+  function discardSecond(r: Waiting, e: Entry) {
+    receiptAi.discard(r.id);
+    notes.add(
+      'gebucht',
+      'Zweitbeleg aussortiert: ' + nameOf(r),
+      `„${r.file_name}“ gehört zum selben Kauf wie die Buchung „${e.description}“ vom ${germanDate(e.date)}, die schon einen Beleg hat. Nichts doppelt gebucht.`,
+    );
+    summary.discarded++;
+  }
+  /**
+   * Bar bezahlt (nur Scans): Auf dem Konto kommt nie etwas an, also gleich buchen. Nicht bei unsicher gelesenen oder
+   * alten Belegen und nicht, wenn es rund um den Tag schon eine Buchung über denselben Betrag gibt.
+   */
+  async function bookCash(r: Waiting) {
+    const { d, x } = r,
+      share = shareFor(r),
+      draft = { ...d, share, note: joined('Bar bezahlt', d.note) },
+      { amount } = bookingFor(draft);
+    const sure =
+      x.confidence === 'hoch' &&
+      x.rule?.kind !== 'ask' &&
+      share > 0 &&
+      !missingFor(draft).length &&
+      dayMs(today()) - dayMs(d.date) <= CASH_DAYS * DAY;
+    if (!sure || entriesNear(d.date, 4, 4).some(e => e.amount === amount || grossOf(e).gross === d.gross) || !saveDraft(r, draft)) return;
+    await receiptAi.accept(r.id);
+    notes.add(
+      'gebucht',
+      `${d.vendor || 'Beleg'}: ${euro(amount)} bar gebucht`,
+      `Gescannter Beleg vom ${germanDate(d.date)} über ${euro(d.gross)}, bar bezahlt${share < 100 ? `, ${share} % geschäftlich` : ''}. Falls das nicht stimmt: Buchung unter Buchungen ändern.`,
+    );
+    summary.booked++;
+  }
+  /**
+   * Der Kontoumsatz eines Kaufhauses wurde schon als privat aussortiert, bevor der Beleg das Arbeitsmittel gezeigt hat:
+   * wieder öffnen und einmal fragen. Selbst entschiedene Umsätze (ohne Regel) bleiben, wie sie sind.
+   */
+  function reopenMixed(r: Waiting, rule: Extract<OwnerRule, { kind: 'ask' }>) {
+    const privateByRule =
+      "status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private' AND json_extract(suggestion,'$.source')='regel'";
+    const old = findBankForDraft(r.d, bankRows(privateByRule));
+    if (!old) return false;
+    // Mark hat den Umsatz als privat bestätigt oder nichts spricht dagegen: dann ist auch der Beleg erledigt.
+    if ((parseJson(old.suggestion) as Suggestion).ask || !rule.work) putAway(r.id, 'Die Abbuchung ist als privat erledigt. Nicht gebucht.');
+    else if (
+      askOnce(
+        'rueckfrage/' + r.id,
+        rule.reason + ': ' + (r.d.description || r.file_name),
+        purchase(r.d) +
+          '. Die Abbuchung hatte ich als privat aussortiert. Ich habe sie wieder geöffnet, weil der Kauf nach Arbeitsmaterial aussieht. Geschäftlich oder privat?',
+        old.id,
+      )
+    )
+      moveTx(old.id, 'ignored', 'open', { decision: null, suggestion: mixedSuggestion(r.d, rule) });
+    return true;
+  }
+  /** Die Abbuchung liegt schon als privat aussortiert da, der Kommentar zum Scan sagt aber geschäftlich: Marks Wort gilt. */
+  function reopenForComment({ d, x }: Waiting) {
+    if (!x.shareFromComment || !(d.share > 0) || x.confidence !== 'hoch' || missingFor(d).length) return null;
+    const old = findBankForDraft(d, bankRows("status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private'"));
+    return old && moveTx(old.id, 'ignored', 'open', { decision: null }) ? old : null;
+  }
+  async function bookWithDebit(r: Waiting, tx: TxRow) {
+    const { x } = r,
+      rule = x.rule;
+    // Kaufhaus: Der Beleg nennt die Ware, also steht sie auch beim offenen Umsatz. Ohne Arbeitsmittel reicht das.
+    if (rule?.kind === 'ask' && rule.mixed) {
+      const suggestion = mixedSuggestion(r.d, rule);
+      if (JSON.stringify(suggestion) !== tx.suggestion) moveTx(tx.id, 'open', 'open', { suggestion });
+      if (!rule.work) return;
     }
+    // Kamera, Technik u. Ä.: nie von allein buchen, einmal nachfragen.
+    if (rule?.kind === 'ask') {
+      askOnce(
+        'rueckfrage/' + r.id,
+        rule.reason + ': geschäftlich? ' + nameOf(r),
+        `${purchase(r.d)} („${r.d.description || r.file_name}“). Die Abbuchung ist da. ${BY_HAND}`,
+        tx.id,
+      );
+      return;
+    }
+    const share = shareFor(r),
+      via = merchantOf(tx).via;
+    if ((x.confidence !== 'hoch' && rule?.kind !== 'business') || missingFor(r.d).length || !(share > 0)) return;
+    const source = /Kontoumsatz am/.test(r.d.note || '') ? '' : 'Bankumsatz ' + germanDate(tx.date);
+    const draft = { ...r.d, share, note: joined(source, via && 'über ' + via, r.d.note) },
+      { amount } = bookingFor(draft);
+    if (!saveDraft(r, draft)) return;
+    // Erst den Bankumsatz reservieren, dann buchen: so kann derselbe Umsatz nicht zweimal gebucht werden.
+    const decision = { kind: 'expense', description: draft.description, category: draft.category, share, via: 'beleg' };
+    if (!moveTx(tx.id, 'open', 'booking', { decision })) return;
+    let entryId: string;
+    try {
+      entryId = await receiptAi.accept(r.id);
+    } catch (e) {
+      moveTx(tx.id, 'booking', 'open', { decision: null });
+      throw e;
+    }
+    moveTx(tx.id, 'booking', 'booked', { result: { entryId, amount, draftId: r.id } });
+    notes.close(tx.id);
+    const why = x.shareFromComment ? ' laut deinem Kommentar' : r.from.shareByHand ? '' : ' wie zuletzt bei diesem Anbieter';
+    notes.add(
+      'gebucht',
+      `${draft.vendor || 'Beleg'}: ${euro(amount)} gebucht`,
+      `Beleg vom ${germanDate(draft.date)} und Abbuchung vom ${germanDate(tx.date)} über ${euro(draft.gross)} gehören zusammen. Einmal gebucht als „${draft.description}“${share < 100 ? `, ${share} % geschäftlich${why}` : ''}, der Beleg hängt dran. Falls das nicht stimmt: Buchung unter Buchungen ändern.`,
+      tx.id,
+    );
+    summary.booked++;
+  }
+  function askAboutDebit(r: Waiting) {
+    // Mit Guthaben bezahlt: Auf dem Konto kommt nie etwas an. Gleich einmal fragen statt drei Wochen zu warten.
+    if (r.x.paidFromBalance) {
+      askOnce(
+        'guthaben/' + r.id,
+        'Mit Guthaben bezahlt: ' + nameOf(r),
+        `${purchase(r.d)} („${r.d.description || r.file_name}“). Dazu kommt keine Abbuchung aufs Konto. ${BY_HAND}`,
+      );
+      return;
+    }
+    // Noch keine Abbuchung: normal in den ersten Tagen. Erst danach genau einmal fragen.
+    const wait = MATCH_DAYS * DAY,
+      late = now() - Date.parse(r.created) > wait && dayMs(today()) - dayMs(r.d.date) > wait;
+    if (late && ['mail', 'scan'].includes(r.from.kind!))
+      askOnce(
+        'beleg/' + r.id,
+        'Beleg ohne Abbuchung: ' + nameOf(r),
+        `${purchase(r.d)}. Auch nach ${MATCH_DAYS} Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du bar oder mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.`,
+      );
   }
 
-  function transactions(summary) {
-    if (!has('bank_transactions')) return;
-    const linked = linkedEntries(), open = db.prepare("SELECT id,date,amount,party,text,status FROM bank_transactions WHERE status='open' AND amount<0 ORDER BY date").all(), done = new Set();
-    for (const t of open) {
-      const hit = findEntryForTx(t, entriesNear(t.date, MATCH_DAYS, 3), linked, open.filter(o => !done.has(o.id)));
-      if (!hit) continue;
-      if (hit.double) {
-        const n = hit.entries.length, k = hit.debits, names = hit.entries.map(e => '„' + e.description + '“ vom ' + de(e.date) + ' (' + euro(e.amount) + (e.file_key ? ', mit Beleg' : ', ohne Beleg') + ')').join('; ');
-        if (askOnce('doppelt/' + hit.entries.map(e => e.id).sort().join('+'), 'Vielleicht doppelt gebucht: ' + merchantOf(t).name + ' ' + euro(t.amount), 'Auf dem Konto sehe ich ' + (k === 1 ? 'eine Abbuchung' : k + ' Abbuchungen') + ' über ' + euro(t.amount) + ' um den ' + de(t.date) + ', in den Buchungen stehen dazu aber ' + n + ': ' + names + '. Bitte ' + (n - k === 1 ? 'eine davon' : (n - k) + ' davon') + ' unter Buchungen löschen' + (hit.entries.some(e => !e.file_key) && hit.entries.some(e => e.file_key) ? ', am besten die ohne Beleg.' : '.'), t.id)) summary.questions++;
-        continue;
+  async function settleDraft(r: Waiting) {
+    if (!(r.d.gross > 0) && !fillEuro(r)) return;
+    const hit = findEntryForDraft(r.d, entriesNear(r.d.date, 5, MATCH_DAYS + 2), { fileName: r.file_name, subject: r.from.subject });
+    if (hit && !hit.entry.file_key) return attach(r, hit);
+    if (hit?.same) return discardSecond(r, hit.entry);
+    if (isPrivate(r) && filePrivate(r)) return;
+    if (r.x.paidCash) return hit ? undefined : bookCash(r);
+    // Buchung mit anderem Beleg (hit.taken): Das kann ein zweiter gleicher Kauf sein. Dann gibt es dazu eine eigene Abbuchung.
+    const rule = r.x.rule,
+      tx = findBankForDraft(r.d, bankRows("status='open' AND amount<0"));
+    if (!tx && rule?.kind === 'ask' && rule.mixed && reopenMixed(r, rule)) return;
+    const debit = tx ?? reopenForComment(r);
+    return debit ? bookWithDebit(r, debit) : askAboutDebit(r);
+  }
+  async function drafts() {
+    const all = db
+      .prepare("SELECT id,created,file_name,extraction,draft,origin,version FROM receipt_drafts WHERE status='ready' ORDER BY created")
+      .all()
+      .map(
+        ({ draft, extraction, origin, ...row }) =>
+          ({
+            ...row,
+            d: parseJson(draft as string),
+            x: parseJson(extraction as string),
+            from: parseJson(origin as string) || {},
+          }) as unknown as Waiting,
+      );
+    const foreign = (x: Extraction) => !!x.currency && x.currency !== 'EUR' && x.gross! > 0;
+    const bookable = ({ d, x }: Waiting) => d && x?.isReceipt && d.type === 'expense' && d.date && (d.gross > 0 || foreign(x));
+    // Kein Beleg, kein Betrag oder kein Datum: lässt sich ohnehin nicht buchen. Bei 0 % gleich ablegen.
+    for (const r of all) if (!bookable(r) && isPrivate(r)) filePrivate(r);
+    // Die Rechnung zuerst, die Quittung zum selben Kauf wird danach als Zweitbeleg erkannt.
+    const isSlip = (r: Waiting) => Number(/quittung/i.test(r.x.documentType || ''));
+    for (const r of all.filter(bookable).sort((a, b) => isSlip(a) - isSlip(b) || a.created.localeCompare(b.created)))
+      try {
+        await settleDraft(r);
+      } catch (e) {
+        console.error('Abgleich Beleg:', r.file_name, errorInfo(e).message || e);
       }
-      const e = hit.entry, g = grossOf(e);
-      const decision = { kind: 'skip', reason: 'Schon gebucht: „' + e.description + '“ am ' + de(e.date) + '.', entryId: e.id, auto: true };
-      if (db.prepare("UPDATE bank_transactions SET status='ignored',decision=?,suggestion=?,updated=?,version=version+1 WHERE id=? AND status='open'").run(JSON.stringify(decision), JSON.stringify({ kind: 'skip', reason: decision.reason, confidence: 'hoch', source: 'abgleich', entryId: e.id }), stamp(), t.id).changes !== 1) continue;
-      linked.add(e.id); done.add(t.id); closeNotes(t.id);
-      addNote('gebucht', merchantOf(t).name + ': Abbuchung ' + euro(t.amount) + ' war schon gebucht', 'Die Abbuchung vom ' + de(t.date) + ' gehört zur Buchung „' + e.description + '“ vom ' + de(e.date) + (g.share < 100 ? ' (' + g.share + ' % geschäftlich, ' + euro(e.amount) + ')' : '') + '. Nichts doppelt gebucht, nichts zu tun.', t.id);
+  }
+
+  /** Buchungen, die schon an einem Bankumsatz hängen (gebucht oder als „schon gebucht“ verbunden). */
+  const linkedEntries = () =>
+    new Set<string>(
+      db
+        .prepare("SELECT decision,result FROM bank_transactions WHERE status IN ('booked','ignored')")
+        .all()
+        .flatMap(row => [row.result, row.decision])
+        .map(text => parseJson(text as string)?.entryId)
+        .filter(Boolean),
+    );
+  function askAboutDouble(tx: BankTx, { entries, debits }: { entries: Entry[]; debits: number }) {
+    const extra = entries.length - debits,
+      withReceipt = entries.filter(e => e.file_key).length;
+    const names = entries
+      .map(e => `„${e.description}“ vom ${germanDate(e.date)} (${euro(e.amount)}, ${e.file_key ? 'mit' : 'ohne'} Beleg)`)
+      .join('; ');
+    askOnce(
+      'doppelt/' +
+        entries
+          .map(e => e.id)
+          .sort()
+          .join('+'),
+      `Vielleicht doppelt gebucht: ${merchantOf(tx).name} ${euro(-tx.amount)}`,
+      `Auf dem Konto sehe ich ${debits === 1 ? 'eine Abbuchung' : debits + ' Abbuchungen'} über ${euro(-tx.amount)} um den ${germanDate(tx.date)}, in den Buchungen stehen dazu aber ${entries.length}: ${names}. Bitte ${extra === 1 ? 'eine' : extra} davon unter Buchungen löschen${withReceipt && withReceipt < entries.length ? ', am besten die ohne Beleg' : ''}.`,
+      tx.id,
+    );
+  }
+  function transactions() {
+    const linked = linkedEntries(),
+      open = new Set(bankRows("status='open' AND amount<0 ORDER BY date"));
+    for (const tx of open) {
+      const hit = findEntryForTx(tx, entriesNear(tx.date, MATCH_DAYS, 3), linked, [...open]);
+      if (hit?.double) askAboutDouble(tx, hit);
+      if (!hit || hit.double) continue;
+      const e = hit.entry,
+        { share } = grossOf(e),
+        done = { kind: 'skip', reason: bookedReason(e), entryId: e.id };
+      if (
+        !moveTx(tx.id, 'open', 'ignored', {
+          decision: { ...done, auto: true },
+          suggestion: { ...done, confidence: 'hoch', source: 'abgleich' },
+        })
+      )
+        continue;
+      linked.add(e.id);
+      open.delete(tx);
+      notes.close(tx.id);
+      notes.add(
+        'gebucht',
+        `${merchantOf(tx).name}: Abbuchung ${euro(-tx.amount)} war schon gebucht`,
+        `Die Abbuchung vom ${germanDate(tx.date)} gehört zur Buchung „${e.description}“ vom ${germanDate(e.date)}${share < 100 ? ` (${share} % geschäftlich, ${euro(e.amount)})` : ''}. Nichts doppelt gebucht, nichts zu tun.`,
+        tx.id,
+      );
       summary.linked++;
     }
   }
 
-  // Fragen zu Umsätzen, die inzwischen erledigt sind, sind keine offenen Fragen mehr.
-  function staleNotes() {
-    if (!has('bank_transactions') || !has('ai_notes')) return 0;
-    return db.prepare("UPDATE ai_notes SET status='done',updated=? WHERE status='open' AND tx_id IS NOT NULL AND tx_id IN (SELECT id FROM bank_transactions WHERE status IN ('booked','ignored'))").run(stamp()).changes;
+  let queue: Promise<unknown> = Promise.resolve();
+  /** Abgleiche laufen nacheinander, damit zwei nie denselben Beleg oder Umsatz anfassen. */
+  function run() {
+    const next = queue.then(async () => {
+      summary = { ...nothing };
+      try {
+        if (!['receipt_drafts', 'bank_transactions', 'ai_notes'].every(hasTable)) return summary;
+        await drafts();
+        transactions();
+        notes.closeSettled();
+        if (summary.attached || summary.booked) await reconcile().catch(() => {});
+      } catch (e) {
+        console.error('Abgleich fehlgeschlagen:', errorInfo(e).message || e);
+      }
+      return summary;
+    });
+    queue = next;
+    return next;
   }
-
-  let queue = Promise.resolve();
-  const run = () => (queue = queue.then(async () => {
-    const summary = { attached: 0, discarded: 0, booked: 0, linked: 0, questions: 0, closed: 0, private: 0 };
-    try {
-      if (has('receipt_drafts')) await drafts(summary);
-      transactions(summary);
-      summary.closed = staleNotes();
-      if (summary.attached || summary.booked) await reconcile().catch(() => {});
-    } catch (e) { console.error('Abgleich fehlgeschlagen:', e?.message || e); }
-    return summary;
-  }));
-  // Für Aufrufe „nebenbei“ (nach dem Buchen von Hand): Fehler bleiben im Protokoll, die Antwort wartet nicht.
-  const schedule = () => { run().catch(() => {}); };
-  return { run, schedule, staleNotes };
+  // schedule: für Aufrufe „nebenbei“ (nach dem Buchen von Hand). Fehler bleiben im Protokoll, die Antwort wartet nicht.
+  return {
+    run,
+    schedule: () => {
+      void run();
+    },
+  };
 }

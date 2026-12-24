@@ -11,8 +11,10 @@ import { checkOrigin, errorInfo, fail, json } from '../app/common.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/storage.ts';
 import { grossOf } from '../bank/match.ts';
+import { euro, germanDate } from '../bank/shared.ts';
 import { cachedSystem } from './knowledge.ts';
 import { learnedMailRows, deriveRules, ruleFor, pdfText, pdfPart } from '../receipts/mail-rules.ts';
+import type { MailPart, ParsedMail } from '../receipts/mime.ts';
 import type { MailFacts, Stage } from './stage.ts';
 import type { Meter } from './usage.ts';
 
@@ -35,8 +37,6 @@ const flat = (value: unknown) => String(value || '').toLowerCase().replace(/[ä�
 export const squash = (value: unknown) => flat(value).replace(/[^a-z0-9]/g, '');
 const words = (value: unknown) => flat(value).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^\d+$/.test(w));
 const clip = (value: unknown, length: number) => String(value ?? '').trim().slice(0, length);
-const euro = (cents: number) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
-const de = (date: string) => date.split('-').reverse().join('.');
 const day = (...date: [year: number, month: number, day: number]) => new Date(Date.UTC(...date)).toISOString().slice(0, 10);
 const isPrivate = (entry: Row) => entry.classification === 'private';
 
@@ -115,7 +115,7 @@ interface Finding { kind: string; severity: 'hoch' | 'mittel' | 'niedrig'; title
 interface MonthData { month: string; entries: Row[]; bank?: Row[]; drafts?: Row[]; today?: string }
 export function monthFindings({ month, entries, bank = [], drafts = [], today = berlinDate() }: MonthData) {
   const items: Finding[] = [], active = entries.filter(e => !e.archived), inMonth = active.filter(e => e.date.startsWith(month));
-  const lines = (rows: Row[], text: (row: Row) => string) => rows.map(row => de(row.date) + ' ' + text(row) + ' ' + euro(row.amount)).join(' · ');
+  const lines = (rows: Row[], text: (row: Row) => string) => rows.map(row => germanDate(row.date) + ' ' + text(row) + ' ' + euro(row.amount)).join(' · ');
   const noFile = inMonth.filter(e => e.type === 'expense' && !e.file_name && !isPrivate(e));
   if (noFile.length) items.push({
     kind: 'beleg', severity: 'mittel', title: noFile.length + (noFile.length === 1 ? ' Ausgabe' : ' Ausgaben') + ' ohne Beleg',
@@ -130,7 +130,7 @@ export function monthFindings({ month, entries, bank = [], drafts = [], today = 
     if (wordsA.length && wordsB.length && !wordsA.some(x => wordsB.includes(x))) continue;
     items.push({
       kind: 'doppelt', severity: 'hoch', title: 'Vielleicht doppelt gebucht: ' + clip(a.description, 50) + ' ' + euro(a.amount),
-      detail: de(a.date) + ' und ' + de(b.date) + (a.file_name && b.file_name ? ', beide mit Beleg' : ''), entryIds: [a.id, b.id],
+      detail: germanDate(a.date) + ' und ' + germanDate(b.date) + (a.file_name && b.file_name ? ', beide mit Beleg' : ''), entryIds: [a.id, b.id],
     });
   }
   // Laufende Ausgaben, die in mindestens 2 der 3 Vormonate da waren, in diesem Monat aber fehlen.
@@ -143,7 +143,7 @@ export function monthFindings({ month, entries, bank = [], drafts = [], today = 
     const months = new Set(list.map(e => e.date.slice(0, 7))).size, usualDay = Math.max(...list.map(e => Number(e.date.slice(8, 10))));
     const due = thisMonth > month || (thisMonth === month && Number(today.slice(8, 10)) > usualDay + 3);
     if (months < 2 || booked.has(name) || !due) continue;
-    const last = list.reduce((a, b) => b.date > a.date ? b : a), seen = 'zuletzt am ' + de(last.date) + ' mit ' + euro(last.amount);
+    const last = list.reduce((a, b) => b.date > a.date ? b : a), seen = 'zuletzt am ' + germanDate(last.date) + ' mit ' + euro(last.amount);
     items.push({
       kind: 'abo', severity: 'mittel', title: clip(last.description, 60) + ' fehlt für ' + monthName,
       detail: 'Kam in ' + months + ' der letzten 3 Monate, ' + seen + '. Beleg oder Abbuchung prüfen.', entryIds: [last.id],
@@ -184,8 +184,7 @@ interface Rule {
   key: string; direction?: 'in' | 'out'; label: string; kind: 'private' | 'expense'; category: string | null; share: number | null;
   description: string | null; created: string; basedOn: number;
 }
-interface MailPart { type: string; data: Uint8Array; disposition?: string; charset?: string; name?: string }
-interface Mail { from: string; subject: string; parts: MailPart[] }
+type Mail = Pick<ParsedMail, 'from' | 'subject' | 'parts'>;
 interface Options {
   store: Store; apiKey: () => Promise<string | null>; meter?: Meter; prefilterStage?: Stage | null;
   clientFactory?: typeof anthropicJson; today?: () => string; now?: () => number;
@@ -292,7 +291,7 @@ export function createAssist({
       const found = ((answer.findings || []) as Row[]).flatMap(f => {
         const e = list.find(entry => entry.id === f.id);
         return e ? [{
-          kind: 'ki', severity: 'niedrig' as const, title: clip(e.description, 50) + ' (' + de(e.date) + ', ' + euro(e.amount) + ')',
+          kind: 'ki', severity: 'niedrig' as const, title: clip(e.description, 50) + ' (' + germanDate(e.date) + ', ' + euro(e.amount) + ')',
           detail: clip(f.issue, 200) + (f.suggestion ? ' Vorschlag: ' + clip(f.suggestion, 160) : ''), entryIds: [e.id],
         }] : [];
       }).slice(0, 10);

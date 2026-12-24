@@ -7,7 +7,8 @@ import { BackLink, Button, Callout, Card, confirm, DateField, Empty, Link, Loade
 import { FilePreview } from './FilePreview';
 import { useBook, useDrafts } from './Inbox';
 import { groupDrafts, isForeign, money, statusOf, vendorOf } from './logic';
-import type { Draft, PrivateReceipt, ReceiptState } from './types';
+import { shareOf } from '../../../../server/receipts/draft.ts';
+import type { Draft, PrivateReceipt, ReceiptState } from '../../../../server/receipts/types.ts';
 import { useDraftForm } from './useDraftForm';
 import './receipts.css';
 
@@ -47,16 +48,16 @@ function Editor({ item, twin, categories, onNext }: { item: Draft; twin: Draft |
   const { fields, change, flush, saving, error } = useDraftForm(item), { extraction, origin } = item;
   const book = useBook(booked => { if (booked) onNext(); }), remove = useRemove(item, onNext, flush), [working, setWorking] = useState(false);
   const file = useAction(() => api(base + item.id + '/private', { body: {} }), { success: 'Privat abgelegt, nicht gebucht', onDone: onNext });
-  const isPrivate = fields.share === 0, incomplete = !(fields.gross > 0) || !fields.date || !fields.description.trim() || !fields.category, part = Math.round(fields.gross * fields.share / 100);
+  const isPrivate = fields.share === 0, part = shareOf(fields);
+  const missing = [!(fields.gross > 0) && 'Betrag', !fields.date && 'Datum', !fields.description.trim() && 'Beschreibung', !fields.category && 'Kategorie'].filter(Boolean).join(', ');
   // Erst speichern, was noch im Feld steht, dann buchen.
   const finish = async () => { setWorking(true); if (await flush()) await (isPrivate ? file.run() : book.run([item.id])); setWorking(false); };
   const names = [...new Set([...categories, fields.category])].filter(Boolean).map(name => [name, name] as const);
-  const missing = [!(fields.gross > 0) && 'Betrag', !fields.date && 'Datum', !fields.description.trim() && 'Beschreibung', !fields.category && 'Kategorie'].filter(Boolean).join(', ');
   return (
     <Card className="review-form">
       <div className="stack">
         <Hint item={item} twin={twin} busy={remove.busy} discard={() => void remove.run()} apply={(gross, day) => change({ gross, note: ('Euro-Betrag vom Kontoumsatz am ' + date(day) + (fields.note ? ' · ' + fields.note : '')).slice(0, 300) }, true)} />
-        <form id="review" className="form-grid" onSubmit={event => { event.preventDefault(); if (!incomplete || isPrivate) void finish(); }}>
+        <form id="review" className="form-grid" onSubmit={event => { event.preventDefault(); if (!missing || isPrivate) void finish(); }}>
           <MoneyField label="Betrag (brutto)" value={fields.gross || null} onValue={cent => change({ gross: Math.max(0, cent ?? 0) })} hint={isForeign(item) && extraction?.gross ? 'Auf dem Beleg: ' + money(extraction.gross, extraction.currency) : undefined} />
           <DateField label="Datum" value={fields.date} max={today()} onValue={day => { if (!day || day <= today()) change({ date: day }); }} />
           <TextField label="Beschreibung" fieldClass="full" maxLength={150} value={fields.description} onValue={description => change({ description })} />
@@ -76,20 +77,16 @@ function Editor({ item, twin, categories, onNext }: { item: Draft; twin: Draft |
       <div className="review-actions">
         <p className={'ko-muted save-note' + (error || (missing && !isPrivate) ? '' : ' quiet')} aria-live="polite">{error ? 'Nicht gespeichert' : saving ? 'Speichert …' : missing && !isPrivate ? 'Fehlt noch: ' + missing : 'Änderungen werden gespeichert'}</p>
         <Button kind="ghost" busy={remove.busy} onClick={() => void remove.ask()}>Verwerfen</Button>
-        <Button type="submit" form="review" kind={item.waiting && !isPrivate ? 'secondary' : 'primary'} busy={working} disabled={incomplete && !isPrivate}>{isPrivate ? 'Privat ablegen' : item.waiting ? 'Schon jetzt buchen' : part ? 'Buchen · ' + euro(part) : 'Buchen'}</Button>
+        <Button type="submit" form="review" kind={item.waiting && !isPrivate ? 'secondary' : 'primary'} busy={working} disabled={!!missing && !isPrivate}>{isPrivate ? 'Privat ablegen' : item.waiting ? 'Schon jetzt buchen' : part ? 'Buchen · ' + euro(part) : 'Buchen'}</Button>
       </div>
     </Card>
   );
 }
 
-function Failed({ item, onNext }: { item: Draft; onNext: () => void }) {
-  const retry = useAction(() => api(base + item.id + '/retry', { body: {} })), remove = useRemove(item, onNext);
-  return <Card title="Konnte nicht gelesen werden"><div className="stack"><p>{item.error}</p><div className="actions"><Button kind="primary" busy={retry.busy} onClick={() => void retry.run()}>Nochmal versuchen</Button><Button kind="ghost" busy={remove.busy} onClick={() => void remove.ask()}>Verwerfen</Button></div></div></Card>;
-}
-
-function Filed({ item }: { item: PrivateReceipt }) {
-  const restore = useAction(() => api(base + item.id + '/restore', { body: {} }), { success: 'Zurückgeholt' }), remove = useRemove(item, () => void navigate(back));
-  return <Card title="Privat abgelegt"><div className="stack"><p>{item.reason || 'Dieser Beleg ist nicht gebucht.'}</p><div className="actions"><Button kind="primary" busy={restore.busy} onClick={() => void restore.run()}>Zurückholen</Button><Button kind="ghost" busy={remove.busy} onClick={() => void remove.ask()}>Verwerfen</Button></div></div></Card>;
+/** Beleg ohne Felder: nicht gelesen oder privat abgelegt. Er lässt sich zurückholen oder verwerfen. */
+function Stuck({ item, title, text, action, onNext }: { item: Draft | PrivateReceipt; title: string; text: string | null; action: { path: 'retry' | 'restore'; label: string; done?: string }; onNext: () => void }) {
+  const run = useAction(() => api(base + item.id + '/' + action.path, { body: {} }), { ...(action.done && { success: action.done }) }), remove = useRemove(item, onNext);
+  return <Card title={title}><div className="stack"><p>{text}</p><div className="actions"><Button kind="primary" busy={run.busy} onClick={() => void run.run()}>{action.label}</Button><Button kind="ghost" busy={remove.busy} onClick={() => void remove.ask()}>Verwerfen</Button></div></div></Card>;
 }
 
 function Page({ id, state }: { id: string; state: ReceiptState }) {
@@ -110,7 +107,7 @@ function Page({ id, state }: { id: string; state: ReceiptState }) {
         ? <Card><Empty title="Schon gebucht"><p>Der Beleg hängt jetzt an der Buchung.</p><div className="actions">{item.entryId && <Link to={'entries?id=' + encodeURIComponent(item.entryId)} kind="primary">Buchung ansehen</Link>}<Link to={back} kind="secondary">Zu den Belegen</Link></div></Empty></Card>
         : <div className="review">
           <FilePreview url={fileOf(id)} name={shown.fileName} />
-          {!item ? <Filed item={filed!} /> : item.status === 'pending' ? <Card title="Wird gerade gelesen"><p className="ko-muted">Das dauert meist nur ein paar Sekunden. Die Felder erscheinen von selbst.</p></Card> : item.status === 'error' || !item.draft ? <Failed item={item} onNext={go} /> : <Editor item={item} twin={twin} categories={state.categories} onNext={go} />}
+          {!item ? <Stuck item={filed!} title="Privat abgelegt" text={filed!.reason || 'Dieser Beleg ist nicht gebucht.'} action={{ path: 'restore', label: 'Zurückholen', done: 'Zurückgeholt' }} onNext={() => void navigate(back)} /> : item.status === 'pending' ? <Card title="Wird gerade gelesen"><p className="ko-muted">Das dauert meist nur ein paar Sekunden. Die Felder erscheinen von selbst.</p></Card> : item.status === 'error' || !item.draft ? <Stuck item={item} title="Konnte nicht gelesen werden" text={item.error} action={{ path: 'retry', label: 'Nochmal versuchen' }} onNext={go} /> : <Editor item={item} twin={twin} categories={state.categories} onNext={go} />}
         </div>}
     </>
   );

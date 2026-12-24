@@ -5,11 +5,11 @@ import { today } from '../../lib/format';
 import { Button, Card, Dialog, Empty, FileButton, Loaded, Select } from '../../ui';
 import { prepareFile, receiptTypes } from './image';
 import { useLibrary } from './Library';
-import { DropZone } from './parts';
+import { DropZone, More, step } from './parts';
 import { Tiles } from './Tiles';
-import type { LibraryItem } from './types';
+import type { LibraryItem } from '../../../../server/receipts/types.ts';
 
-const kinds = ['Beleg', 'E-Rechnung', 'Kontoauszug', 'Vertrag'].map(name => [name, name] as const), step = 50;
+const kinds = ['Beleg', 'E-Rechnung', 'Kontoauszug', 'Vertrag'].map(name => [name, name] as const);
 
 function Upload({ first, onClose }: { first: File | null; onClose: () => void }) {
   const [kind, setKind] = useState(first && /\.xml$/i.test(first.name) ? 'E-Rechnung' : 'Beleg'), [file, setFile] = useState(first);
@@ -26,7 +26,7 @@ function Upload({ first, onClose }: { first: File | null; onClose: () => void })
 
 function Group({ title, items, configured, empty }: { title: string; items: LibraryItem[]; configured: boolean; empty: string }) {
   const [limit, setLimit] = useState(step);
-  return <section><h2 className="ko-day">{title}</h2>{items.length ? <Tiles items={items.slice(0, limit)} configured={configured} /> : <Card><Empty title={empty} /></Card>}{items.length > limit && <div className="actions"><Button onClick={() => setLimit(limit + step)}>Mehr anzeigen</Button></div>}</section>;
+  return <section><h2 className="ko-day">{title}</h2>{items.length ? <Tiles items={items.slice(0, limit)} configured={configured} /> : <Card><Empty title={empty} /></Card>}<More limit={limit} total={items.length} onLimit={setLimit} /></section>;
 }
 
 export default function Documents() {

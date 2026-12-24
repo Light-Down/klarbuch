@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, ApiError, useAction, useApi } from '../../api/client';
 import { date, dateTime, euro, plural } from '../../lib/format';
 import { Button, Callout, Card, Checkbox, confirm, FileButton, Loaded, toast } from '../../ui';
+import { Facts } from './Facts';
 import { backupProblems } from './logic';
 import type { FullStatus, RestorePreview } from './types';
 
@@ -13,15 +14,16 @@ export default function Backup() {
 
 function Standing({ status }: { status: FullStatus }) {
   const problems = backupProblems(status);
-  const backup = useAction(() => api('local/backup', { body: {} }), { success: 'Sicherung angelegt.' }), retry = useAction(() => api('local/retry-archive', { body: {} }), { success: 'Ablage geprüft.' });
+  const backup = useAction(() => api('local/backup', { body: {} }), { success: 'Sicherung angelegt.' });
+  const archive = status.yearArchive, retry = useAction(() => api('local/retry-archive', { body: {} }), { success: 'Ablage geprüft.' });
   return (
     <Card title="Sicherung">
       <div className="stack">
-        <dl className="facts">
-          <dt>Letzte Sicherung</dt><dd>{status.lastBackup ? dateTime(status.lastBackup.at) : 'Noch keine'}</dd>
-          {status.driveRoot && <><dt>Kopie in Google Drive</dt><dd>{status.driveCopy ? dateTime(status.driveCopy.at) : 'Noch keine'}</dd></>}
-          {status.yearArchive && <><dt>Jahresarchiv</dt><dd>{status.yearArchive.due ? 'Für ' + status.yearArchive.due + ' fällig, entsteht in der nächsten Nacht' : status.yearArchive.last ? status.yearArchive.last.year + ', Stand ' + dateTime(status.yearArchive.last.at) : 'Entsteht von selbst am ' + date(status.yearArchive.next)}</dd></>}
-        </dl>
+        <Facts rows={[
+          ['Letzte Sicherung', status.lastBackup ? dateTime(status.lastBackup.at) : 'Noch keine'],
+          ['Kopie in Google Drive', status.driveRoot && (status.driveCopy ? dateTime(status.driveCopy.at) : 'Noch keine')],
+          ['Jahresarchiv', archive && (archive.due ? 'Für ' + archive.due + ' fällig, entsteht in der nächsten Nacht' : archive.last ? archive.last.year + ', Stand ' + dateTime(archive.last.at) : 'Entsteht von selbst am ' + date(archive.next))]
+        ]} />
         {problems.length > 0
           ? <Callout tone={status.backupError ? 'bad' : 'warn'}><ul className="problem-list">{problems.map(item => <li key={item.title}><strong>{item.title}</strong>{item.text}</li>)}</ul></Callout>
           : status.lastBackup && <Callout tone="ok"><p>Alles gesichert und abgelegt.</p></Callout>}
@@ -35,18 +37,17 @@ function Standing({ status }: { status: FullStatus }) {
   );
 }
 
+const folders = [['archive', 'Buchhaltungsordner'], ['backups', 'Sicherungen'], ['drive', 'Drive-Ordner']] as const;
 function Folders({ status }: { status: FullStatus }) {
   const [shown, setShown] = useState<string | null>(null);
-  const open = useAction((target: 'archive' | 'backups' | 'drive') => api<{ path?: string }>('local/open', { body: { target } }), { onDone: result => { setShown(result.path ?? null); if (!result.path) toast('Der Ordner ist auf dem Rechner geöffnet, auf dem Klarbuch läuft.'); } });
+  const open = useAction((target: (typeof folders)[number][0]) => api<{ path?: string }>('local/open', { body: { target } }), { onDone: result => { setShown(result.path ?? null); if (!result.path) toast('Der Ordner ist auf dem Rechner geöffnet, auf dem Klarbuch läuft.'); } });
   return (
     <Card title="Ablage">
       <div className="stack">
         <p>Fertige Rechnungen und Belege liegen zusätzlich als Dateien in Ordnern, sortiert nach Jahr.</p>
-        <dl className="facts"><dt>Buchhaltungsordner</dt><dd>{status.archiveRoot}</dd><dt>Google Drive</dt><dd>{status.driveRoot || 'Nicht eingerichtet'}</dd>{status.driveRoot && status.driveArchive?.label && <><dt>PDF-Kopien</dt><dd>{status.driveArchive.label}</dd></>}</dl>
+        <Facts rows={[['Buchhaltungsordner', status.archiveRoot], ['Google Drive', status.driveRoot || 'Nicht eingerichtet'], ['PDF-Kopien', status.driveRoot && status.driveArchive?.label]]} />
         <div className="actions">
-          <Button busy={open.busy} onClick={() => void open.run('archive')}>Buchhaltungsordner öffnen</Button>
-          <Button busy={open.busy} onClick={() => void open.run('backups')}>Sicherungen öffnen</Button>
-          {status.driveRoot && <Button busy={open.busy} onClick={() => void open.run('drive')}>Drive-Ordner öffnen</Button>}
+          {folders.map(([target, name]) => (target !== 'drive' || status.driveRoot) && <Button key={target} busy={open.busy} onClick={() => void open.run(target)}>{name} öffnen</Button>)}
         </div>
         {shown && <Callout><p>Klarbuch läuft auf einem Server ohne Bildschirm. Der Ordner liegt dort unter:</p><p style={{ overflowWrap: 'anywhere' }}><strong>{shown}</strong></p></Callout>}
         <p className="ko-muted">Klarbuch räumt ältere Sicherungen von selbst auf: Die letzten bleiben alle, danach je eine pro Tag, Woche, Monat und Jahr.</p>

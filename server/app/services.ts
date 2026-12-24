@@ -161,7 +161,7 @@ export function createServices({
   const incomeTax = createIncomeTax({ store, worker, tempRoot });
   // KI-Verbrauch: jeder Claude-Aufruf meldet Tokens (auch Zwischenspeicher) und Kosten, angezeigt im KI-Bereich.
   const aiUsage = createAiUsage({ store }), meter = aiUsage.record;
-  const receiptAi = createReceiptAi({ store, worker, origin, root, reconcile, meter, ...options.receiptAiOptions });
+  const receiptAi = createReceiptAi({ store, worker, origin, reconcile, meter, ...options.receiptAiOptions });
   const apiKey = () => receiptAi.apiKey();
   // Sammelaufträge (halber Preis) für Nicht-Eiliges; abgeschickt und abgeholt alle 15 Minuten in periodic.
   const aiBatch = createAiBatch({ store, apiKey, meter, ...options.aiBatchOptions });
@@ -186,10 +186,10 @@ export function createServices({
     store, environment, source: liveSource, archiveRoot, driveRoot, backup, reconcile, workDir: tempRoot, ...options.liveCopyOptions,
   });
   const mailReceipts = createMailReceipts({
-    store, receiptAi, renderPdf, workDir: tempRoot, environment,
+    store, receiptAi, renderPdf, workDir: tempRoot,
     prefilter: assist.mailPrefilter, observe: finance.mailSignal, ...options.mailOptions,
   });
-  const incomeOverview = createIncomeOverview({ root, environment, store, archiveRoot, tempRoot, exportReport });
+  const incomeOverview = createIncomeOverview({ root, store, archiveRoot, tempRoot, exportReport });
   const paymentLinks = createPaymentLinks({
     ...options.paymentLinkOptions, environment, store, worker, origin,
     beforeCreate: reconcile,

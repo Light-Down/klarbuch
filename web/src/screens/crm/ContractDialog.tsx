@@ -4,7 +4,7 @@ import { api, useAction, useApi } from '../../api/client';
 import { date, euro } from '../../lib/format';
 import { Button, Callout, Dialog, Empty, Link, Select, Skeleton, Status, TextArea, TextField, toast } from '../../ui';
 import { kindNames, withdrawalNotes, type Contract, type Crm } from './crm';
-import { dayOf, InvoiceStatus } from './parts';
+import { dayOf, Details, InvoiceStatus } from './parts';
 
 interface Profile { id: string; from: string; invoiceDesign?: string; passwordConfigured?: boolean }
 interface Preview { token: string; from: string; to: string; bcc: string; subject: string; text: string; attachment: string }
@@ -23,7 +23,7 @@ function Assign({ contract, crm }: { contract: Contract; crm: Crm }) {
   );
 }
 
-function Details({ contract, crm, onClose, onMail }: { contract: Contract; crm: Crm; onClose: () => void; onMail: () => void }) {
+function Overview({ contract, crm, onClose, onMail }: { contract: Contract; crm: Crm; onClose: () => void; onMail: () => void }) {
   const project = crm.projects.find(item => item.id === contract.projectId), invoice = crm.invoices.find(item => item.id === contract.invoiceId), withdrawal = contract.withdrawn && withdrawalNotes[contract.withdrawal];
   return (
     <Dialog title={project?.name ?? 'Vertrag'} onClose={onClose} footer={<>
@@ -33,15 +33,12 @@ function Details({ contract, crm, onClose, onMail }: { contract: Contract; crm: 
     </>}>
       {contract.withdrawn && <Callout tone="bad"><p><strong>Der Vertrag wurde widerrufen.</strong> {withdrawal ? withdrawal.text : 'Bitte prüfe, ob noch eine Rechnung offen ist.'}</p></Callout>}
       {contract.assignmentOptions.length > 0 && <Assign contract={contract} crm={crm} />}
-      <dl className="crm-details">
-        <div><dt>Zustand</dt><dd><Status tone={contract.withdrawn ? 'bad' : 'ok'}>{contract.withdrawn ? 'Widerrufen' : 'Unterschrieben'}</Status></dd></div>
-        <div><dt>Unterschrieben am</dt><dd>{dayOf(contract.date)} über die Website</dd></div>
-        <div><dt>Vertragsnummer</dt><dd className="ko-mono">{contract.reference}</dd></div>
-        {project?.package && <div><dt>Paket</dt><dd>{project.package}</dd></div>}
-        {project?.date && <div><dt>Shooting</dt><dd>{date(project.date)}</dd></div>}
-        {contract.email && <div><dt>E-Mail</dt><dd>{contract.email}</dd></div>}
-        {invoice && <div><dt>{kindNames[invoice.kind]}</dt><dd><Link to={'invoices/' + encodeURIComponent(invoice.id)}>{(invoice.number ?? 'Entwurf') + ' über ' + euro(invoice.amount)}</Link> <InvoiceStatus invoice={invoice} /></dd></div>}
-      </dl>
+      <Details rows={[
+        ['Zustand', <Status tone={contract.withdrawn ? 'bad' : 'ok'}>{contract.withdrawn ? 'Widerrufen' : 'Unterschrieben'}</Status>],
+        ['Unterschrieben am', dayOf(contract.date) + ' über die Website'], ['Vertragsnummer', <>{contract.reference}</>, 'ko-mono'],
+        ['Paket', project?.package], ['Shooting', date(project?.date)], ['E-Mail', contract.email],
+        [invoice ? kindNames[invoice.kind] : '', invoice && <><Link to={'invoices/' + encodeURIComponent(invoice.id)}>{(invoice.number ?? 'Entwurf') + ' über ' + euro(invoice.amount)}</Link> <InvoiceStatus invoice={invoice} /></>]
+      ]} />
       {invoice && !invoice.number && !contract.withdrawn && <p className="ko-muted">Die Rechnung ist ein automatisch angelegter Entwurf. Bitte prüfe vor dem Ausstellen den Shootingtag.</p>}
       {project && <Link kind="secondary" to={'crm/customers?id=' + encodeURIComponent(project.id)}>Kundenakte öffnen</Link>}
     </Dialog>
@@ -70,10 +67,7 @@ function Mail({ contract, profiles, onBack, onClose }: { contract: Contract; pro
       <Button onClick={() => setShown(null)} disabled={send.busy}>Zurück</Button>
       <Button kind="primary" busy={send.busy} onClick={() => void send.run()}>{send.busy ? 'Wird gesendet …' : 'Jetzt senden'}</Button>
     </>}>
-      <dl className="crm-details">
-        <div><dt>An</dt><dd>{shown.to}</dd></div><div><dt>Von</dt><dd>{shown.from}</dd></div>{shown.bcc && <div><dt>Kopie an dich</dt><dd>{shown.bcc}</dd></div>}
-        <div><dt>Betreff</dt><dd>{shown.subject}</dd></div><div><dt>Anhang</dt><dd>{shown.attachment}</dd></div>
-      </dl>
+      <Details rows={[['An', shown.to], ['Von', shown.from], ['Kopie an dich', shown.bcc], ['Betreff', shown.subject], ['Anhang', shown.attachment]]} />
       <p className="crm-mail-text">{shown.text}</p>
     </Dialog>
   );
@@ -93,7 +87,7 @@ export function ContractDialog({ crm, id, onClose }: { crm: Crm; id: string; onC
   const [mail, setMail] = useState(false), contract = crm.contracts.find(item => item.id === id);
   const query = useApi<{ profiles: Profile[] }>('local/invoice-profiles', { enabled: mail }), profiles = query.data?.profiles.filter(profile => profile.invoiceDesign === 'matchmaker-v1' && profile.passwordConfigured);
   if (!contract) return <Dialog title="Vertrag" onClose={onClose}><Empty title="Diesen Vertrag gibt es nicht." /></Dialog>;
-  if (!mail) return <Details contract={contract} crm={crm} onClose={onClose} onMail={() => setMail(true)} />;
+  if (!mail) return <Overview contract={contract} crm={crm} onClose={onClose} onMail={() => setMail(true)} />;
   if (profiles?.length) return <Mail contract={contract} profiles={profiles} onBack={() => setMail(false)} onClose={onClose} />;
   return (
     <Dialog title="Vertragskopie senden" onClose={onClose} footer={<Button onClick={() => setMail(false)}>Zurück</Button>}>

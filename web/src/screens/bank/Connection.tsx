@@ -12,7 +12,7 @@ function ago(at: string) {
   return minutes < 1 ? 'gerade eben' : minutes < 60 ? 'vor ' + minutes + ' Min.' : (dayOf(at) === today() ? 'heute' : 'am ' + dateShort(dayOf(at))) + ' um ' + clock(at);
 }
 
-export function useFetch() {
+function useFetch() {
   return useAction(() => api<{ fetched: number; autoBooked?: number }>('local/bank/fetch', { body: {} }), {
     success: ({ fetched, autoBooked }) => fetched ? plural(fetched, 'neuer Umsatz', 'neue Umsätze') + (autoBooked ? ', davon ' + autoBooked + ' automatisch erledigt.' : '.') : 'Keine neuen Umsätze.'
   });
@@ -36,6 +36,10 @@ export function StatusCard({ state, onManage }: { state: BankState; onManage: ()
   );
 }
 
+const Form = ({ onSubmit, children }: { onSubmit: () => unknown; children: ReactNode }) => (
+  <form className="stack bank-form" onSubmit={event => { event.preventDefault(); void onSubmit(); }}>{children}</form>
+);
+
 function KeyForm({ state }: { state: BankState }) {
   const [appId, setAppId] = useState(state.appId), [file, setFile] = useState<File | null>(null);
   const save = useAction(async () => {
@@ -43,12 +47,12 @@ function KeyForm({ state }: { state: BankState }) {
     return api('local/bank/settings', { body: { appId: appId.trim(), ...(file ? { privateKey: await file.text() } : {}) } });
   }, { success: file ? 'Schlüssel gespeichert.' : 'Gespeichert.', onDone: () => setFile(null) });
   return (
-    <form className="stack bank-form" onSubmit={event => { event.preventDefault(); void save.run(); }}>
+    <Form onSubmit={save.run}>
       <TextField label="Application ID" value={appId} onValue={setAppId} autoComplete="off" spellCheck={false} />
       <div className="actions"><FileButton accept=".pem,.key,application/x-pem-file,text/plain" onFiles={files => setFile(files[0] ?? null)}>{file ? 'Andere Datei wählen' : 'Schlüsseldatei wählen (.pem)'}</FileButton>{file && <span className="bank-file">{file.name}</span>}</div>
       <p className="ko-muted">{state.keyStored ? 'Ein Schlüssel ist sicher gespeichert. Die .pem-Datei kannst du aus dem Downloads-Ordner löschen.' : 'Die Datei, die Enable Banking beim Registrieren heruntergeladen hat. Sie wird im Schlüsselbund gespeichert und nie wieder angezeigt.'}</p>
       <div><Button type="submit" kind={state.keyStored ? 'secondary' : 'primary'} busy={save.busy} disabled={!appId.trim() || (!state.keyStored && !file)}>{state.keyStored ? 'Ersetzen' : 'Speichern'}</Button></div>
-    </form>
+    </Form>
   );
 }
 
@@ -58,14 +62,14 @@ function ConnectForm({ state, action }: { state: BankState; action: string }) {
   const names = useApi<{ name: string }[]>('local/bank/aspsps', { enabled: asked && state.keyStored, retry: false, staleTime: Infinity });
   const connect = useAction(() => api<{ url: string }>('local/bank/connect', { body: { aspsp: { name: bank.trim(), country: 'DE' }, psuType, since } }), { onDone: ({ url }) => { setLeaving(true); location.assign(url); } });
   return (
-    <form className="stack bank-form" onSubmit={event => { event.preventDefault(); void connect.run(); }}>
+    <Form onSubmit={connect.run}>
       <TextField label="Bank" value={bank} onValue={setBank} onFocus={() => setAsked(true)} list="bank-names" autoComplete="off" />
       <datalist id="bank-names">{names.data?.map(({ name }) => <option key={name} value={name} />)}</datalist>
       <Select label="Zugang" value={psuType} onValue={setType} options={[['personal', 'Online-Banking für Privat- und Geschäftskunden'], ['business', 'Firmenkunden-Portal']]} />
       <DateField label="Umsätze ab" value={since} max={today()} onValue={setSince} />
       <p className="ko-muted bank-text">Du wirst zur Bank weitergeleitet, meldest dich an und bestätigst die Freigabe für 180 Tage. Danach kommst du über {state.redirectUrl} automatisch zu Klarbuch zurück.</p>
       <div><Button type="submit" kind="primary" busy={connect.busy || leaving} disabled={!state.keyStored || !bank.trim()}>{leaving ? 'Weiter zur Bank …' : action}</Button></div>
-    </form>
+    </Form>
   );
 }
 
@@ -73,10 +77,10 @@ function ReturnForm() {
   const [url, setUrl] = useState('');
   const take = useAction(() => api<{ accounts: number }>('local/bank/return', { body: { url: url.trim() } }), { success: ({ accounts }) => 'Verbunden: ' + plural(accounts, 'Konto', 'Konten') + '.', onDone: () => setUrl('') });
   return (
-    <form className="stack bank-form" onSubmit={event => { event.preventDefault(); void take.run(); }}>
+    <Form onSubmit={take.run}>
       <Field label="Nicht zurückgekommen?" hint="Dann kopiere die ganze Adresse aus der Adresszeile des Browsers hierher.">{id => <input id={id} className="ko-input" type="url" inputMode="url" value={url} onChange={event => setUrl(event.target.value)} placeholder="https://…/?state=…&code=…" autoComplete="off" />}</Field>
       <div><Button type="submit" busy={take.busy} disabled={!url.trim()}>Übernehmen</Button></div>
-    </form>
+    </Form>
   );
 }
 

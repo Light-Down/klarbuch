@@ -4,12 +4,14 @@ import { api, useAction, useApi, useRead } from '../../api/client';
 import { environment } from '../../lib/environment';
 import { dateTime, euro, plural } from '../../lib/format';
 import { Button, Callout, Card, Loaded, Row, Status, TextField } from '../../ui';
+import { Facts } from './Facts';
 import { linkState, maskAccount, openPayments } from './logic';
 import type { AreaProps } from './screen';
 import { StripeImport } from './StripeImport';
 import type { LinkStatus, StripeStatus } from './types';
 
 const mode = environment.testing ? 'Sandbox' : 'Live', prefix = environment.testing ? 'rk_test_' : 'rk_live_';
+const day = (iso: string) => new Date(iso).toLocaleDateString('de-DE');
 const lists = 'Accounts, Balance, Charges and Refunds';
 
 /** Eingabe für einen Schlüssel. Er wird nur verschickt, nie wieder angezeigt. */
@@ -30,17 +32,17 @@ export default function Stripe({ query }: AreaProps) {
   const [from, setFrom] = useState<{ day: string; run: number } | null>(() => { const day = query.get('von'); return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { day, run: 1 } : null; });
   return (
     <div className="stack">
-      <Loaded query={status}>{data => <>
+      <Loaded query={status}>{data => (
         <Card title="Konto" action={<Status tone={data.configured ? 'ok' : 'neutral'}>{data.configured ? 'Verbunden' : 'Nicht verbunden'}</Status>}>
           <div className="stack">
-            {data.configured && <dl className="facts"><dt>Konto</dt><dd>{data.name ?? 'Stripe'} ({maskAccount(data.account)})</dd>{data.expires && <><dt>Gilt bis</dt><dd>{new Date(data.expires).toLocaleDateString('de-DE')}</dd></>}</dl>}
-            {!data.configured && data.pending && <Callout tone="warn"><p>Eine Sandbox ist angelegt ({maskAccount(data.pending.account)}). Ordne sie bis {new Date(data.pending.expires).toLocaleDateString('de-DE')} deinem Stripe-Konto zu und verbinde danach den Schlüssel.</p><a className="ko-btn ko-btn--secondary" href={data.pending.claimUrl} target="_blank" rel="noreferrer noopener">Sandbox zuordnen</a></Callout>}
+            {data.configured && <Facts rows={[['Konto', `${data.name ?? 'Stripe'} (${maskAccount(data.account)})`], ['Gilt bis', data.expires && day(data.expires)]]} />}
+            {!data.configured && data.pending && <Callout tone="warn"><p>Eine Sandbox ist angelegt ({maskAccount(data.pending.account)}). Ordne sie bis {day(data.pending.expires)} deinem Stripe-Konto zu und verbinde danach den Schlüssel.</p><a className="ko-btn ko-btn--secondary" href={data.pending.claimUrl} target="_blank" rel="noreferrer noopener">Sandbox zuordnen</a></Callout>}
             <details className="fold" open={!data.configured}><summary>{data.configured ? 'Schlüssel ändern' : 'Schlüssel hinterlegen'}</summary><div>
               <KeyForm label={mode + '-Schlüssel'} path="local/stripe/connect" action={environment.testing ? 'Sandbox verbinden' : 'Live-Konto verbinden'} success="Stripe verbunden." rights={['Nur lesen: ' + lists + ', Balance Transaction Sources.']} />
             </div></details>
           </div>
         </Card>
-      </>}</Loaded>
+      )}</Loaded>
       <Loaded query={links}>{data => <PaymentLinks status={data} onCheck={day => setFrom(old => ({ day, run: (old?.run ?? 0) + 1 }))} canImport={!!status.data?.configured} />}</Loaded>
       {status.data?.configured && <StripeImport key={from?.run ?? 0} from={from?.day ?? null} />}
       <p className="ko-muted">Der Import liest nur. Klarbuch bucht erst, wenn du bestätigst, und löst bei Stripe keine Auszahlungen oder Erstattungen aus.</p>
@@ -58,7 +60,7 @@ function PaymentLinks({ status, onCheck, canImport }: { status: LinkStatus; onCh
       <div className="stack">
         <p>Mit einem Zahlungslink zahlen Kunden direkt aus der Rechnungs-E-Mail. Klarbuch gleicht die Zahlungen von selbst ab.</p>
         {status.syncError && <Callout tone="warn"><p>Der letzte Abgleich hat nicht geklappt: {status.syncError}</p></Callout>}
-        {status.configured && <dl className="facts"><dt>Letzter Abgleich</dt><dd>{last ? dateTime(last) : 'Noch keiner'}</dd><dt>Sofortmeldung von Stripe</dt><dd>{status.listener}</dd></dl>}
+        {status.configured && <Facts rows={[['Letzter Abgleich', last ? dateTime(last) : 'Noch keiner'], ['Sofortmeldung von Stripe', <>{status.listener}</>]]} />}
         {shown.length > 0 && <div className="ko-setgroup">{shown.slice(0, 50).map((payment, index) => {
           const invoice = row(payment.invoiceId), state = linkState[payment.state] ?? { name: payment.state, tone: 'info' as const };
           return <Row key={index} title={invoice.title} meta={<>{euro(payment.amount)}{payment.message && <><br />{payment.message}</>}</>} right={<><Status tone={state.tone}>{state.name}</Status>{payment.state === 'ready' && canImport && invoice.day && <Button small onClick={() => onCheck(invoice.day!)}>Prüfen</Button>}</>} />;

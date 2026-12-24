@@ -2,12 +2,12 @@
 // Stripe, Postfach und Online-Abrechnung antworten im Browser mit erfundenen Daten: Es geht nie etwas nach draußen.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { chapterText, excerpt, parseGuide } from '../../web/src/screens/guide/guide.ts';
 import { backupProblems, defaultTemplates, maskAccount, needsPassword, newBrand, onlineContracts, onlineWarnings, renameTemplates, shortTime, stripeAmount } from '../../web/src/screens/settings/logic.ts';
 import { fitInto } from '../../web/src/screens/settings/logo.ts';
 import { root } from '../fixtures/beispiel-server.mjs';
+import { entryForm, tempDir } from '../fixtures/klarbuch.mjs';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
 
 // Regeln ohne Browser
@@ -16,7 +16,7 @@ assert.deepEqual(backupProblems({ backupError: null, archiveError: null, driveEr
 const problems = backupProblems({ backupError: 'Platte voll', archiveError: 'A', driveError: 'D', driveRoot: '/drive', driveArchive: { copied: 0, pending: 2 }, automations: { paymentConfirmations: [{ state: 'failed', error: 'X' }, { state: 'unknown' }], feeEvidence: [{ state: 'pending', error: 'Y' }, { state: 'pending', error: 'Y' }] } });
 assert.equal(problems.length, 6);
 assert.deepEqual(backupProblems({ backupError: null, archiveError: null, driveError: 'Nicht konfiguriert', driveRoot: null, driveArchive: { copied: 0, pending: 3 }, automations: {} }), [], 'ohne Drive-Ordner kein Fehler');
- assert.equal(problems[0].text, 'Platte voll'); assert.match(problems[3].text, /2 PDFs/); assert.match(problems[4].title, /\(2\)/); assert.equal(problems[5].text, 'Y');
+assert.equal(problems[0].text, 'Platte voll'); assert.match(problems[3].text, /2 PDFs/); assert.match(problems[4].title, /\(2\)/); assert.equal(problems[5].text, 'Y');
 const templates = defaultTemplates('Alt'); templates.final.pdf = 'Eigener Text';
 const renamed = renameTemplates(templates, 'Alt', 'Neu'); assert.match(renamed.standard.pdf, /Viele Grüße\nNeu$/); assert.equal(renamed.final.pdf, 'Eigener Text'); assert.match(renamed.advance.stripe, /Anzahlungsrechnung.*Zahlungsbutton/s);
 const formal = renameTemplates(templates, 'Alt', 'Alt', 'classic', 'olenberg-media-v1'); assert.match(formal.standard.pdf, /^Guten Tag,[\s\S]*finden Sie Ihre Rechnung/); assert.equal(formal.final.pdf, 'Eigener Text'); assert.deepEqual(renameTemplates(formal, 'Alt', 'Alt', 'olenberg-media-v1', 'classic'), templates);
@@ -107,18 +107,17 @@ await neuTest('Einstellungen: Sicherung, Wiederherstellen, echte Daten', async (
   assert.ok((await api('/api/local/status')).lastBackup);
   await page.getByRole('button', { name: 'Sicherungen öffnen' }).click(); if (process.platform === 'linux') await page.getByText(/Ordner liegt dort/).waitFor();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'ZIP herunterladen' }).click()]);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-zip-')), 'sicherung.zip'); await download.saveAs(file); assert.equal(fs.readFileSync(file).subarray(0, 2).toString(), 'PK');
+  const file = path.join(tempDir('zip'), 'sicherung.zip'); await download.saveAs(file); assert.equal(fs.readFileSync(file).subarray(0, 2).toString(), 'PK');
 
   // Nach der Sicherung kommt ein Lead und eine Buchung dazu; der alte Stand holt die alten Zahlen zurück.
-  const before = (await api('/api/entries')).length, form = new FormData(); for (const [key, value] of Object.entries({ date: new Date().toISOString().slice(0, 10), description: 'Nach der Sicherung', type: 'expense', amount: '5', category: 'Material', classification: 'operating', turnover: '0' })) form.set(key, value);
-  await api('/api/entries', form); assert.equal((await api('/api/entries')).length, before + 1);
+  const before = (await api('/api/entries')).length;
+  await api('/api/entries', entryForm({ description: 'Nach der Sicherung', amount: '5', category: 'Material', turnover: '0' })); assert.equal((await api('/api/entries')).length, before + 1);
   const desk = await open('settings?bereich=sicherung'), input = desk.locator('input[type=file]:not([hidden])');
   await input.setInputFiles({ name: 'kaputt.zip', mimeType: 'application/zip', buffer: Buffer.from('kein zip') }); await desk.locator('.callout-bad', { hasText: 'kaputt.zip: Diese Datei ließ sich nicht' }).waitFor();
   await input.setInputFiles(file); await desk.getByText(new RegExp('^' + before + ' Buchungen')).waitFor(); assert.ok(await desk.getByRole('button', { name: 'Geprüften Stand übernehmen' }).isDisabled());
   await desk.getByText('Ich habe Datum und Zahlen geprüft').click(); await checkLayout(desk);
   await desk.getByRole('button', { name: 'Geprüften Stand übernehmen' }).click(); await desk.getByRole('button', { name: 'Stand übernehmen', exact: true }).click(); await toast(desk, 'Sicherung wiederhergestellt');
   assert.equal((await api('/api/entries')).length, before);
-  fs.rmSync(path.dirname(file), { recursive: true, force: true });
 
   // Fehler von Sicherung und Ablage: im Rahmen und in der Übersicht, auch am Handy.
   const broken = await phone('settings'), status = await api('/api/local/status');

@@ -4,7 +4,7 @@ import { Button, Callout, Dialog, Select, TextField } from '../../ui';
 import { date, euro } from '../../lib/format';
 import { useBook, type Item } from './booking';
 import { actionName, businessPart, isChanged, kindName, kindsFor, missing, rankInvoices, withKind, type Decision } from './decision';
-import { Amount, nameOf, Plan } from './parts';
+import { nameOf, Plan, Sum } from './parts';
 import type { BankState, BookResult, OpenInvoice, Tx } from './types';
 
 export interface Step { position: number; count: number; onLater: () => void; note: ReactNode }
@@ -54,7 +54,7 @@ export function OpenDialog({ tx, d, state, step, onChange, onClose, onBooked }: 
       <Button kind="primary" type="submit" className="bank-submit" busy={book.busy} disabled={!!lacks}>{actionName(d)}</Button>
     </>}>
       {step && <div className="bank-step"><span className="ko-muted">{step.position} von {step.count}</span>{step.note}</div>}
-      <div className="bank-sum"><strong><Amount tx={tx} /></strong><span className="ko-muted">{[tx.what, tx.via && 'über ' + tx.via, date(tx.date)].filter(Boolean).join(' · ')}</span></div>
+      <Sum tx={tx} />
       <Plan tx={tx} d={d} state={state} />
       <div className="bank-choice" role="group" aria-label="Zuordnung">{kindsFor(tx).map(kind => <button key={kind} type="button" className="ko-tag" aria-pressed={kind === d.kind} disabled={book.busy} onClick={() => onChange(withKind(d, kind, state.categories))}>{kindName[kind]}</button>)}</div>
       {d.kind === 'invoice' && <InvoiceChoice tx={tx} invoices={state.invoices} value={d.invoiceId} onValue={invoiceId => set({ invoiceId })} />}
@@ -65,7 +65,7 @@ export function OpenDialog({ tx, d, state, step, onChange, onClose, onBooked }: 
       {d.kind === 'expense' && <div className="bank-share">
         <div className="bank-choice" role="group" aria-label="Geschäftlicher Anteil">{[100, 50, 20].map(share => <button key={share} type="button" className="ko-tag" aria-pressed={share === d.share} onClick={() => set({ share })}>{share} %</button>)}</div>
         <ShareField share={d.share} onShare={share => set({ share })} />
-        {d.share < 100 && <p className="ko-muted">{d.share ? <>Gebucht werden {euro(businessPart(tx, d.share))} von {euro(Math.abs(tx.amount))}.</> : 'Mit 0 % wird der Umsatz als privat aussortiert.'}</p>}
+        {d.share < 100 && <p className="ko-muted">{d.share ? <>Gebucht werden {euro(businessPart(tx.amount, d.share))} von {euro(Math.abs(tx.amount))}.</> : 'Mit 0 % wird der Umsatz als privat aussortiert.'}</p>}
       </div>}
       {isChanged(tx, d) && <div><Button kind="ghost" onClick={() => onChange(null)}>Vorschlag wiederherstellen</Button></div>}
       <BankDetails tx={tx} />

@@ -1,5 +1,6 @@
 // CRM der neuen Oberfläche: Beträge je Kunde, Leads, Kundenakte, Verträge, am Rechner und am Handy.
 import assert from 'node:assert/strict';
+import { euro as formatEuro, today } from '../../web/src/lib/format.ts';
 import { customers, internationalPhone, initials, isDue, leadGroups, overdueDays, replies, totals } from '../../web/src/screens/crm/crm.ts';
 import { contractId, seedCrm } from '../fixtures/crm-sample.mjs';
 import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
@@ -14,9 +15,7 @@ assert.deepEqual(totals([row, { ...row, status: 'cancelled' }, { ...row, number:
 assert.equal(isDue({ stage: 'archived', nextDate: '2026-01-01' }, '2026-02-01'), false);
 assert.deepEqual(leadGroups([{ stage: 'new' }, { stage: 'booked' }, { stage: 'contacted', nextDate: '2026-01-01' }], '2026-02-01').map(group => group.title), ['Wiedervorlage fällig', 'Neu', 'Laufend']);
 
-const plain = text => text.replace(/\s+/g, ' ').trim();
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const euro = cent => plain(new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cent / 100));
+const euro = cent => formatEuro(cent).replace(/\s+/g, ' ');
 
 await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, phone }) => {
   const seeded = await seedCrm(server), crm = () => api('/api/local/crm'), project = async id => (await crm()).projects.find(item => item.id === id);

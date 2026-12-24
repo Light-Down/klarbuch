@@ -1,12 +1,12 @@
 // Verträge von der Website. crm/contracts?id=<vertrag> öffnet die Einzelheiten.
 import type { ScreenProps } from '../..';
 import { setQuery } from '../../../lib/router';
-import { Button, Card, Empty, Loaded, PageHead, SearchField, Segment, Status } from '../../../ui';
+import { Button, Card, Empty, Loaded, PageHead, Status } from '../../../ui';
 import { ContractDialog } from '../ContractDialog';
 import { contractFilters, matches, type ContractFilter, type Crm } from '../crm';
 import { useCrm } from '../data';
 import { ContractRow } from '../ContractRow';
-import { CrmTabs, Pieces, SyncState } from '../parts';
+import { CrmTabs, FilterBar, Pieces, SyncState } from '../parts';
 
 function ContractList({ crm, query }: { crm: Crm; query: URLSearchParams }) {
   const search = query.get('q') ?? '', wanted = query.get('filter') ?? '', filter: ContractFilter = wanted in contractFilters ? wanted as ContractFilter : 'all';
@@ -15,10 +15,8 @@ function ContractList({ crm, query }: { crm: Crm; query: URLSearchParams }) {
   const visible = sorted.filter(contractFilters[filter].test).filter(contract => { const owner = project.get(contract.projectId); return matches(search, contract.reference, owner?.name, owner?.email, owner?.package); });
   return (
     <>
-      <div className="filter-bar">
-        <Segment label="Verträge filtern" value={filter} onValue={value => setQuery({ filter: value === 'all' ? null : value })} options={(Object.keys(contractFilters) as ContractFilter[]).filter(value => value === 'all' || value === filter || count(value)).map(value => [value, <>{contractFilters[value].name} <span className="ko-count">{count(value)}</span></>] as const)} />
-        <SearchField label="Verträge suchen" placeholder="Name, E-Mail, Vertragsnummer …" value={search} onValue={q => setQuery({ q })} />
-      </div>
+      <FilterBar label="Verträge" param="filter" standard="all" value={filter} search={search} placeholder="Name, E-Mail, Vertragsnummer …"
+        filters={(Object.keys(contractFilters) as ContractFilter[]).filter(value => value === 'all' || value === filter || count(value)).map(value => [value, contractFilters[value].name, count(value)])} />
       <SyncState sync={crm.sync} off="Verträge von der Website kommen in dieser Umgebung nicht automatisch an." />
       {visible.length
         ? <Card flush title="Unterschriebene Verträge" action={unassigned > 0 && filter !== 'assign' && <Status tone="warn">{unassigned} zuzuordnen</Status>}>

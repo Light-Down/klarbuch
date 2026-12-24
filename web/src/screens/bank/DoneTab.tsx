@@ -2,10 +2,10 @@
 import { keepPreviousData } from '@tanstack/react-query';
 import { Fragment, useEffect, useState } from 'react';
 import { useApi } from '../../api/client';
-import { Button, Card, Empty, Loaded, Row, SearchField, Segment } from '../../ui';
+import { Button, Card, Empty, Loaded, Row } from '../../ui';
 import { month, plural } from '../../lib/format';
 import { setQuery } from '../../lib/router';
-import { Amount, dayName, doneText, initial, nameOf } from './parts';
+import { Amount, dayName, doneText, Filter, initial, nameOf } from './parts';
 import type { DoneList, Tx } from './types';
 
 export const DoneRow = ({ tx }: { tx: Tx }) => <li><Row icon={initial(tx)} title={nameOf(tx)} meta={dayName(tx.date) + ' · ' + doneText(tx)} right={<Amount tx={tx} />} onClick={() => setQuery({ id: tx.id })} /></li>;
@@ -23,10 +23,7 @@ export function DoneTab({ search, kind }: { search: string; kind: string }) {
   const list = useApi<DoneList>('local/bank/erledigt?' + new URLSearchParams({ art: chosen === 'alle' ? '' : chosen, q: text, limit: String(limit) }), { placeholderData: keepPreviousData });
   return (
     <div className="stack">
-      <div className="bank-filter">
-        <Segment label="Art" value={chosen} options={kinds} onValue={art => setQuery({ art: art === 'alle' ? null : art })} />
-        <SearchField label="Erledigte Umsätze durchsuchen" placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
-      </div>
+      <Filter label="Art" kinds={kinds} kind={chosen} searchLabel="Erledigte Umsätze durchsuchen" search={search} />
       <Loaded query={list} lines={6}>{({ total, transactions }) => !total
         ? <Card>{text || chosen !== 'alle' ? <Empty title="Nichts gefunden."><Button onClick={() => setQuery({ q: null, art: null })}>Suche zurücksetzen</Button></Empty> : <Empty title="Noch nichts erledigt." />}</Card>
         : <div aria-busy={list.isPlaceholderData || undefined}><Card flush><ul className="bank-rows">{transactions.map((tx, index) => {

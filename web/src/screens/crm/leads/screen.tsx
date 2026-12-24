@@ -4,11 +4,11 @@ import type { ScreenProps } from '../..';
 import { api, useAction } from '../../../api/client';
 import { date, today } from '../../../lib/format';
 import { setQuery } from '../../../lib/router';
-import { Button, Card, Dialog, Empty, Link, Loaded, PageHead, SearchField, Segment, Select, Status, TextArea, TextField } from '../../../ui';
+import { Button, Card, Dialog, Empty, Link, Loaded, PageHead, Select, Status, TextArea, TextField } from '../../../ui';
 import { inFilter, isDue, isLead, lastActivity, leadGroups, matches, sourceNames, stageNames, stages, type Crm, type LeadFilter, type Project } from '../crm';
 import { CustomerFile } from '../CustomerFile';
 import { useCrm } from '../data';
-import { ago, Avatar, CrmTabs, followUpText, Pieces, ReplyLinks, SourceTag, StageStatus, SyncState } from '../parts';
+import { ago, Avatar, CrmTabs, fileLink, FilterBar, followUpText, Pieces, ReplyLinks, SourceTag, StageStatus, SyncState } from '../parts';
 
 const emptyLead = { name: '', email: '', phone: '', package: '', source: 'manual', message: '' };
 function NewLead({ onClose }: { onClose: () => void }) {
@@ -30,11 +30,11 @@ function NewLead({ onClose }: { onClose: () => void }) {
   );
 }
 
-function LeadRow({ lead, last, back }: { lead: Project; last: string; back: string }) {
+function LeadRow({ lead, last, query }: { lead: Project; last: string; query: URLSearchParams }) {
   const due = isDue(lead, today());
   return (
     <li className="crm-item">
-      <Link className="row" to={'crm/leads?' + (back ? back + '&' : '') + 'id=' + encodeURIComponent(lead.id)}>
+      <Link className="row" to={fileLink('crm/leads', query, lead.id)}>
         <Avatar name={lead.name} />
         <span className="row-main">
           <span className="row-title crm-title">{lead.name} {due ? <Status tone="warn">{followUpText(lead)}</Status> : <StageStatus stage={lead.stage} />}</span>
@@ -50,21 +50,19 @@ function LeadRow({ lead, last, back }: { lead: Project; last: string; back: stri
 
 function LeadList({ crm, query }: { crm: Crm; query: URLSearchParams }) {
   const search = query.get('q') ?? '', status = query.get('status') ?? '', filter: LeadFilter = status === 'all' || (stages as string[]).includes(status) ? status as LeadFilter : 'open';
-  const leads = crm.projects.filter(isLead), last = lastActivity(crm), back = new URLSearchParams([...query].filter(([key]) => key !== 'id')).toString();
+  const leads = crm.projects.filter(isLead), last = lastActivity(crm);
   const count = (value: LeadFilter) => leads.filter(lead => inFilter(lead, value)).length;
   const filters: LeadFilter[] = ['open', ...stages.filter(stage => stage === filter || count(stage)), 'all'];
   const visible = leads.filter(lead => inFilter(lead, filter) && matches(search, lead.name, lead.email, lead.phone, lead.package, lead.message, lead.nextStep)).sort((a, b) => last.get(b.id)!.localeCompare(last.get(a.id)!));
   return (
     <>
-      <div className="filter-bar">
-        <Segment label="Status" value={filter} onValue={value => setQuery({ status: value === 'open' ? null : value })} options={filters.map(value => [value, <>{value === 'open' ? 'Offen' : value === 'all' ? 'Alle' : stageNames[value]} <span className="ko-count">{count(value)}</span></>] as const)} />
-        <SearchField label="Leads suchen" placeholder="Name, E-Mail, Paket …" value={search} onValue={q => setQuery({ q })} />
-      </div>
+      <FilterBar label="Leads" param="status" standard="open" value={filter} search={search} placeholder="Name, E-Mail, Paket …"
+        filters={filters.map(value => [value, value === 'open' ? 'Offen' : value === 'all' ? 'Alle' : stageNames[value], count(value)])} />
       <SyncState sync={crm.sync} off="Anfragen von der Website kommen in dieser Umgebung nicht automatisch an. Neue Leads legst du hier von Hand an." />
       {!visible.length && <Empty title={leads.length ? 'Keine Leads für diesen Filter.' : 'Noch keine Anfragen.'}>{leads.length ? <Button onClick={() => setQuery({ q: null, status: 'all' })}>Alle Leads zeigen</Button> : <p>Neue Anfragen erscheinen hier, sobald sie eingehen oder du sie anlegst.</p>}</Empty>}
       {leadGroups(visible, today()).map(group => (
         <Card key={group.title} flush title={<>{group.title} <span className="ko-count">{group.leads.length}</span></>}>
-          <Pieces items={group.leads}>{shown => <ul className="crm-list">{shown.map(lead => <LeadRow key={lead.id} lead={lead} last={last.get(lead.id)!} back={back} />)}</ul>}</Pieces>
+          <Pieces items={group.leads}>{shown => <ul className="crm-list">{shown.map(lead => <LeadRow key={lead.id} lead={lead} last={last.get(lead.id)!} query={query} />)}</ul>}</Pieces>
         </Card>
       ))}
     </>

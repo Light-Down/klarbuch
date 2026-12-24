@@ -3,9 +3,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { date, daysBetween, euro, today } from '../../lib/format';
 import { BackLink, Button, Card, Empty, Link, Loaded, Meter, Money, useLeaveGuard } from '../../ui';
-import { customers, findCustomer, isDue, kindNames, overdueDays, type Crm, type Customer } from './crm';
+import { customers, findCustomer, isClosed, isDue, kindNames, overdueDays, type Crm, type Customer } from './crm';
 import { useSaveProject } from './data';
-import { Avatar, CrmIcon, dayOf, followUpText, ReplyLinks, SourceTag, StageStatus } from './parts';
+import { Avatar, CrmIcon, dayOf, Details, fileLink, followUpText, ReplyLinks, SourceTag, StageStatus } from './parts';
 import { ProjectSection, type OnSend } from './ProjectSection';
 import { SendInvoice } from './SendInvoice';
 import type { DocumentKind } from '../invoices/send/mail';
@@ -14,7 +14,7 @@ import type { DocumentKind } from '../invoices/send/mail';
 function NextStep({ customer, onSend }: { customer: Customer; onSend: OnSend }) {
   const day = today(), done = useSaveProject('Erledigt. Die Wiedervorlage ist weg.');
   const late = customer.invoices.filter(invoice => overdueDays(invoice, day)).sort((a, b) => overdueDays(b, day) - overdueDays(a, day))[0];
-  const planned = customer.projects.filter(project => project.stage !== 'completed' && project.stage !== 'archived' && (project.nextStep || project.nextDate)).sort((a, b) => (a.nextDate || '9').localeCompare(b.nextDate || '9'))[0];
+  const planned = customer.projects.filter(project => !isClosed(project) && (project.nextStep || project.nextDate)).sort((a, b) => (a.nextDate || '9').localeCompare(b.nextDate || '9'))[0];
   if (!late && !planned) return null;
   const box = (when: string, strong: boolean, children: ReactNode) => <section className={strong ? 'ko-next' : 'ko-next crm-next-calm'} aria-label="Nächster Schritt"><span className="ko-next__when">{when}</span>{children}</section>;
   return (
@@ -61,22 +61,19 @@ function FileContent({ crm, customer, id }: { crm: Crm; customer: Customer; id: 
         <div className="crm-file-next"><NextStep customer={customer} onSend={send} /></div>
         <aside className="crm-file-side">
           {hasAmounts && <Card title="Beträge">
-            <dl className="crm-details">
-              <div><dt>Offen</dt><dd className={customer.open > 0 ? (customer.late ? 'crm-late crm-big' : 'crm-open crm-big') : 'crm-big'}><Money cent={customer.open} /></dd></div>
-              <div><dt>Berechnet gesamt</dt><dd><Money cent={customer.billed} /></dd></div>
-              <div><dt>Bezahlt</dt><dd><Money cent={customer.paid} /></dd></div>
-            </dl>
+            <Details rows={[
+              ['Offen', <Money cent={customer.open} />, customer.open > 0 ? (customer.late ? 'crm-late crm-big' : 'crm-open crm-big') : 'crm-big'],
+              ['Berechnet gesamt', <Money cent={customer.billed} />], ['Bezahlt', <Money cent={customer.paid} />]
+            ]} />
             {customer.billed > 0 && <Meter value={customer.paid} max={customer.billed} label="Bezahlter Anteil" />}
           </Card>}
           <Appointment customer={customer} />
           <Card className="crm-file-contact" title="Kontakt">
-            <dl className="crm-details">
-              {customer.email && <div><dt>E-Mail</dt><dd>{customer.email}</dd></div>}
-              {customer.phone && <div><dt>Telefon</dt><dd>{customer.phone}</dd></div>}
-              {customer.address && <div><dt>Adresse</dt><dd className="crm-lines">{customer.address}</dd></div>}
-              <div><dt>Quelle</dt><dd className="crm-sources">{[...new Set(projects.map(project => project.source))].map(source => <SourceTag key={source} source={source} />)}</dd></div>
-              <div><dt>Kunde seit</dt><dd>{dayOf(customer.since)}</dd></div>
-            </dl>
+            <Details rows={[
+              ['E-Mail', customer.email], ['Telefon', customer.phone], ['Adresse', customer.address, 'crm-lines'],
+              ['Quelle', [...new Set(projects.map(project => project.source))].map(source => <SourceTag key={source} source={source} />), 'crm-sources'],
+              ['Kunde seit', <>{dayOf(customer.since)}</>]
+            ]} />
           </Card>
         </aside>
         <div className="crm-file-main">
@@ -99,11 +96,10 @@ function FileContent({ crm, customer, id }: { crm: Crm; customer: Customer; id: 
 }
 
 export function CustomerFile({ crm, id, back }: { crm: UseQueryResult<Crm, Error>; id: string; back: { screen: string; name: string; query: URLSearchParams } }) {
-  const rest = new URLSearchParams([...back.query].filter(([key]) => key !== 'id')).toString();
   useEffect(() => { scrollTo(0, 0); }, [id]);
   return (
     <div className="stack crm">
-      <div><BackLink to={back.screen + (rest ? '?' + rest : '')}>{back.name}</BackLink></div>
+      <div><BackLink to={fileLink(back.screen, back.query)}>{back.name}</BackLink></div>
       <Loaded query={crm} lines={8}>{data => {
         const customer = findCustomer(customers(data, today()), id);
         return customer ? <FileContent key={customer.id} crm={data} customer={customer} id={id} /> : <Empty title="Diese Akte gibt es nicht mehr."><p>Der Vorgang wurde vielleicht einem anderen Kunden zugeordnet.</p></Empty>;

@@ -6,7 +6,7 @@ import { Button, Dialog, Link, Money, Status, TextField } from '../../ui';
 import { FilePreview } from './FilePreview';
 import { signedAmount } from './logic';
 import { FileIcon } from './parts';
-import type { LibraryItem } from './types';
+import type { LibraryItem } from '../../../../server/receipts/types.ts';
 
 const pathOf = (item: LibraryItem) => 'local/receipts/' + item.source + '/' + encodeURIComponent(item.id);
 
