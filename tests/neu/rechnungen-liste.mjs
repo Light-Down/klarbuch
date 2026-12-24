@@ -2,9 +2,10 @@
 // Nachtrag, am Rechner und am Handy. Jedes Ergebnis wird über die API geprüft, die Summen unabhängig nachgerechnet.
 import assert from 'node:assert/strict';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { day as today, sender, twice } from '../fixtures/rechnungen.mjs';
 import { buildItems, can, giroCode, nextStep, paymentEffect, qrCode, search, todos, totals } from '../../web/src/screens/invoices/logic.ts';
 
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), year = today.slice(0, 4);
+const year = today.slice(0, 4);
 const ago = n => { const day = new Date(Date.parse(today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10); return day < year + '-01-01' ? year + '-01-01' : day; };
 
 // ---------- Regeln ohne Browser ----------
@@ -38,7 +39,7 @@ const ago = n => { const day = new Date(Date.parse(today + 'T12:00:00Z') - n * 8
   const hash = grid.map(line => line.map(Number).join('')).join('\n'); assert.equal(hash, qrCode(text).map(line => line.map(Number).join('')).join('\n')); assert.throws(() => qrCode('x'.repeat(400)), /zu lang/);
 }
 
-const data = (customer, day, price, extra = {}) => ({ sender: 'Erika Beispiel', address: 'Musterweg 1\n12345 Musterstadt', taxId: '000/000/00000', iban: 'DE89370400440532013000', email: 'erika@example.com', customer, customerAddress: 'Beispielallee 2\n12345 Musterstadt', customerEmail: 'kunde@example.com', date: day, serviceDate: day, dueDate: today, note: '', items: [{ description: 'Hochzeitsreportage', quantity: 1, unit: 'Pauschale', price }], advanceIds: [], ...extra });
+const data = (customer, day, price, extra = {}) => ({ ...sender, customer, customerAddress: 'Beispielallee 2\n12345 Musterstadt', customerEmail: 'kunde@example.com', date: day, serviceDate: day, dueDate: today, note: '', items: [{ description: 'Hochzeitsreportage', quantity: 1, unit: 'Pauschale', price }], advanceIds: [], ...extra });
 
 await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', async ({ server, api, open, phone }) => {
   const issue = async (kind, content) => { const draft = await api('/api/invoices', { kind, data: content }); return api('/api/invoices/' + draft.id + '/issue', {}); };
@@ -50,26 +51,31 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   const all = () => api('/api/invoices'), find = async name => (await all()).filter(row => JSON.parse(row.data).customer === name);
   const money = text => Math.round(Number(text.replace(/[^\d,-]/g, '').replace(',', '.')) * 100);
 
+  /** Menü „Weitere Aktionen“ öffnen, Aussehen prüfen, Punkt wählen. */
+  const choose = async (page, name, area = page) => {
+    await area.getByRole('button', { name: 'Weitere Aktionen' }).click(); await checkLayout(page); await page.getByRole('menuitem', { name }).click();
+  };
+
   // ---------- Summen ----------
-  const page = await open('invoices'); await page.locator('.inv-table').waitFor();
+  const page = await open('invoices'); await page.locator('.inv-table').waitFor(); const count = () => page.locator('.inv-table tbody tr').count();
   const newSums = (await page.locator('.kpi-row .ko-kpi__value').allTextContents()).map(money), rows = (await all()).filter(row => row.number && row.kind !== 'cancellation'), live = rows.filter(row => row.status !== 'cancelled');
-  const total = (list, key) => list.reduce((sum, row) => sum + row[key], 0), today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
+  const total = (list, key) => list.reduce((sum, row) => sum + row[key], 0);
   assert.deepEqual(newSums, [total(live, 'remaining'), total(live.filter(row => JSON.parse(row.data).dueDate < today), 'remaining'), total(rows, 'direct_paid')], 'Offen, Überfällig und Erhalten'); assert.ok(newSums.every(cent => cent > 0));
-  assert.equal(await page.locator('.inv-table tbody tr').count(), (await all()).filter(row => !JSON.parse(row.data).draftDeletedAt).length);
+  assert.equal(await count(), (await all()).filter(row => !JSON.parse(row.data).draftDeletedAt).length);
   await checkLayout(page);
 
   // ---------- Filter und Suche stehen in der Adresse ----------
   await page.getByRole('button', { name: /^Bezahlt/ }).click(); assert.match(page.url(), /zustand=paid/);
-  await page.getByRole('searchbox').fill('thea'); assert.equal(await page.locator('.inv-table tbody tr').count(), 1); await page.reload(); await page.locator('.inv-table tbody tr').first().waitFor(); assert.equal(await page.locator('.inv-table tbody tr').count(), 1);
-  await page.getByRole('searchbox').fill('gibt es nicht'); await page.getByRole('button', { name: 'Filter zurücksetzen' }).click(); assert.equal(await page.locator('.inv-table tbody tr').count(), (await all()).length);
+  await page.getByRole('searchbox').fill('thea'); assert.equal(await count(), 1); await page.reload(); await page.locator('.inv-table tbody tr').first().waitFor(); assert.equal(await count(), 1);
+  await page.getByRole('searchbox').fill('gibt es nicht'); await page.getByRole('button', { name: 'Filter zurücksetzen' }).click(); assert.equal(await count(), (await all()).length);
 
   // ---------- Doppelter Druck bucht eine Zahlung nur einmal ----------
   let row = page.locator('.inv-table tr', { hasText: 'Jonas Beispiel' }); await row.getByRole('button', { name: 'Zahlung erfassen' }).click();
   let dialog = page.getByRole('dialog', { name: 'Zahlung erfassen' }); await dialog.getByText('Damit ist die Rechnung vollständig bezahlt.').waitFor();
-  assert.equal(await dialog.getByLabel('Betrag', { exact: true }).inputValue(), '360,00');
-  await dialog.getByLabel('Betrag', { exact: true }).fill('400'); await dialog.getByText('40,00 € mehr als offen').waitFor(); assert.equal(await dialog.getByRole('button', { name: 'Zahlung speichern' }).isDisabled(), true);
-  await dialog.getByLabel('Betrag', { exact: true }).fill('100,10'); await dialog.getByText('Danach sind noch 259,90 € offen').waitFor(); await checkLayout(page);
-  await dialog.getByRole('button', { name: 'Zahlung speichern' }).evaluate(button => { button.click(); button.click(); });
+  const amount = dialog.getByLabel('Betrag', { exact: true }), save = dialog.getByRole('button', { name: 'Zahlung speichern' }); assert.equal(await amount.inputValue(), '360,00');
+  await amount.fill('400'); await dialog.getByText('40,00 € mehr als offen').waitFor(); assert.equal(await save.isDisabled(), true);
+  await amount.fill('100,10'); await dialog.getByText('Danach sind noch 259,90 € offen').waitFor(); await checkLayout(page);
+  await save.evaluate(twice);
   await page.getByText('Zahlung als Einnahme gespeichert.').waitFor();
   let [jonas] = await find('Jonas Beispiel'); assert.equal(jonas.payments.length, 2); assert.equal(jonas.remaining, 25990); assert.equal(jonas.status, 'partial');
   const bookings = async number => (await api('/api/entries')).filter(entry => !entry.archived && entry.description.includes(number));
@@ -78,7 +84,7 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   // ---------- Antwort geht verloren: der Dialog zeigt, dass die Zahlung da ist ----------
   row = page.locator('.inv-table tr', { hasText: 'Jonas Beispiel' }); await row.getByRole('button', { name: 'Zahlung erfassen' }).click();
   let sent = 0; await page.route('**/pay', async route => { sent++; await route.fetch(); await route.abort(); });
-  await dialog.getByRole('button', { name: 'Zahlung speichern' }).click(); const there = page.getByRole('dialog', { name: 'Zahlung ist gespeichert' });
+  await save.click(); const there = page.getByRole('dialog', { name: 'Zahlung ist gespeichert' });
   await there.getByText('Du musst nichts wiederholen.').waitFor(); await there.getByRole('button', { name: 'Fertig' }).click(); await there.waitFor({ state: 'detached' }); await page.unroute('**/pay'); assert.equal(sent, 1);
   [jonas] = await find('Jonas Beispiel'); assert.equal(jonas.payments.length, 3); assert.equal(jonas.status, 'paid'); assert.equal(jonas.remaining, 0);
 
@@ -91,13 +97,13 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   const paidBefore = jonas.direct_paid; [jonas] = await find('Jonas Beispiel'); assert.equal(jonas.direct_paid, paidBefore - 2000); assert.equal((await bookings(jonas.number)).find(entry => entry.type === 'expense').amount, 2000);
 
   // ---------- Stornieren, Ersatzentwurf ----------
-  await page.getByRole('button', { name: 'Weitere Aktionen' }).click(); await checkLayout(page); await page.getByRole('menuitem', { name: 'Stornieren oder korrigieren' }).click();
+  await choose(page, 'Stornieren oder korrigieren');
   dialog = page.getByRole('dialog', { name: 'Rechnung stornieren' }); await dialog.getByLabel('Grund').fill('Falsche Anschrift'); await dialog.getByRole('button', { name: 'Rechnung stornieren' }).click(); await dialog.waitFor({ state: 'detached' });
   await page.getByText('Noch beim Kunden auszugleichen').first().waitFor();
   const both = await find('Jonas Beispiel'), cancellation = both.find(entry => entry.kind === 'cancellation'); jonas = both.find(entry => entry.kind === 'standard');
   assert.equal(jonas.status, 'cancelled'); assert.equal(cancellation.total, -48000); assert.equal(JSON.parse(cancellation.data).correctionReason, 'Falsche Anschrift');
   await page.getByRole('link', { name: cancellation.number }).click(); await page.getByText('Sie hebt die Rechnung ' + jonas.number + ' auf.').waitFor(); await checkLayout(page); await page.goBack();
-  await page.getByRole('button', { name: 'Weitere Aktionen' }).click(); await page.getByRole('menuitem', { name: 'Ersatzentwurf erstellen' }).click(); await page.waitForURL(/\/edit$/);
+  await choose(page, 'Ersatzentwurf erstellen'); await page.waitForURL(/\/edit$/);
   const replacement = (await find('Jonas Beispiel')).find(entry => !entry.number); assert.equal(replacement.parent_id, jonas.id); assert.ok(page.url().includes(replacement.id));
 
   // ---------- Schlussrechnung aus einer Anzahlung ohne Auftragsgrundlage: Übergabe an den Editor ----------
@@ -107,12 +113,12 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   // ---------- Handy: Entwurf löschen, wiederherstellen, ausstellen, Rückfrage abbrechen ----------
   const small = await phone('invoices'); await small.locator('.inv-rows').waitFor(); await checkLayout(small); assert.equal(await small.locator('.inv-table').count(), 0);
   await small.locator('.inv-rows a', { hasText: 'Nele Beispiel' }).click(); await small.getByRole('heading', { name: 'Nele Beispiel' }).waitFor(); await small.getByText('Noch ein Entwurf').waitFor(); await checkLayout(small);
-  await small.getByRole('button', { name: 'Weitere Aktionen' }).click(); await checkLayout(small); await small.getByRole('menuitem', { name: 'Entwurf löschen' }).click(); await small.getByRole('button', { name: 'Entwurf löschen' }).click(); await small.locator('.inv-rows').waitFor();
+  await choose(small, 'Entwurf löschen'); await small.getByRole('button', { name: 'Entwurf löschen' }).click(); await small.locator('.inv-rows').waitFor();
   assert.ok(JSON.parse((await find('Nele Beispiel'))[0].data).draftDeletedAt); assert.equal(await small.locator('.inv-rows', { hasText: 'Nele Beispiel' }).count(), 0);
-  await small.locator('.page-head').getByRole('button', { name: 'Weitere Aktionen' }).click(); await small.getByRole('menuitem', { name: 'Gelöschte Entwürfe' }).click(); await checkLayout(small); await small.getByRole('button', { name: 'Wiederherstellen' }).click(); await small.getByText('Der Papierkorb ist leer').waitFor(); await small.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await choose(small, 'Gelöschte Entwürfe', small.locator('.page-head')); await checkLayout(small); await small.getByRole('button', { name: 'Wiederherstellen' }).click(); await small.getByText('Der Papierkorb ist leer').waitFor(); await small.getByRole('button', { name: 'Schließen', exact: true }).last().click();
   await small.locator('.inv-rows a', { hasText: 'Nele Beispiel' }).click(); await small.getByRole('button', { name: 'Ausstellen' }).click(); await small.getByText('Es wird noch keine Einnahme gebucht und nichts verschickt.').waitFor(); await checkLayout(small);
   await small.getByRole('button', { name: 'Abbrechen' }).click(); assert.equal((await find('Nele Beispiel'))[0].number, null);
-  await small.getByRole('button', { name: 'Ausstellen' }).click(); await small.getByRole('dialog').getByRole('button', { name: 'Ausstellen' }).evaluate(button => { button.click(); button.click(); });
+  await small.getByRole('button', { name: 'Ausstellen' }).click(); await small.getByRole('dialog').getByRole('button', { name: 'Ausstellen' }).evaluate(twice);
   await small.getByText('Noch nicht verschickt').waitFor(); const [nele] = await find('Nele Beispiel'); assert.match(nele.number, /^RE-/); assert.equal(nele.status, 'open'); assert.equal((await bookings(nele.number)).length, 0);
 
   // ---------- Dokumente, QR-Code, Zahlungslink ----------
@@ -124,10 +130,10 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   // Stripe selbst ist hier nur vorgespielt; der echte Weg wird in tests/invoice-delivery.mjs geprüft.
   let link = null, created = 0; await small.route('**/payment-link', route => { if (route.request().method() === 'POST') { created++; link = { url: 'https://buy.stripe.com/test_beispiel', amount: 19900 }; return route.fulfill({ json: link }); } return route.fulfill({ json: { configured: true, link } }); });
   await small.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.layer); await small.reload(); await small.getByRole('button', { name: 'Zahlungslink und QR-Code' }).click(); await small.getByRole('button', { name: 'Zahlungslink', exact: true }).click();
-  await small.getByRole('button', { name: 'Zahlungslink erstellen' }).evaluate(button => { button.click(); button.click(); }); await small.getByRole('img', { name: 'QR-Code mit dem Zahlungslink' }).waitFor(); assert.equal(created, 1); await checkLayout(small); await small.context().close();
+  await small.getByRole('button', { name: 'Zahlungslink erstellen' }).evaluate(twice); await small.getByRole('img', { name: 'QR-Code mit dem Zahlungslink' }).waitFor(); assert.equal(created, 1); await checkLayout(small); await small.context().close();
 
   // ---------- Alte Rechnung nachtragen ----------
-  await page.goto(server.origin + '/neu/invoices'); await page.locator('.page-head').getByRole('button', { name: 'Weitere Aktionen' }).click(); await page.getByRole('menuitem', { name: 'Alte Rechnung nachtragen' }).click();
+  await page.goto(server.origin + '/neu/invoices'); await choose(page, 'Alte Rechnung nachtragen', page.locator('.page-head'));
   dialog = page.getByRole('dialog', { name: 'Bezahlte Rechnung nachtragen' }); const income = (await api('/api/entries')).find(entry => entry.description === 'Mini-Shooting');
   for (const [name, value] of [['Ursprüngliche Rechnungsnummer', 'ALT-7'], ['Ursprüngliches Rechnungsdatum', income.date], ['Tatsächliches Leistungsdatum', income.date], ['Kunde / Unternehmen', 'Ida Muster'], ['Empfängeranschrift', 'Altweg 3\n12345 Musterstadt'], ['Ursprüngliche Leistung', 'Mini-Shooting'], ['Verwendungszweck der Überweisung', 'ALT-7'], ['Grundlage / Zahlungsnachweis', 'Kontoauszug']]) await dialog.getByRole('textbox', { name }).or(dialog.locator('input[type=date]').and(dialog.getByLabel(name))).first().fill(value);
   await dialog.getByLabel('Zahlung in Klarbuch').selectOption(income.id); assert.equal(await dialog.getByLabel('Vollständig bezahlter Rechnungsbetrag').inputValue(), '150,00'); assert.equal(await dialog.getByLabel('Tatsächliches Zahlungsdatum').inputValue(), income.date);

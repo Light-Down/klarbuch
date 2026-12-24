@@ -10,6 +10,7 @@ try {
     await testBrand(api);
     const row = async name => (await api('/api/invoices')).find(item => JSON.parse(item.data).customer === name);
     const history = async id => (await api('/api/local/invoices/' + id + '/delivery/history')).history;
+    const mails = (count, text) => assert.equal(smtp.mails.length, count, text);
     const button = (page, name) => page.locator('dialog.dialog').getByRole('button', { name, exact: true });
     const openDialog = async (page, name) => {
       const { id } = await row(name), address = new URL('/neu/invoices/' + id, page.url()).href;
@@ -18,6 +19,8 @@ try {
     };
     const toPreview = async page => { await button(page, 'Vorschau öffnen').click(); await button(page, 'Test-E-Mail jetzt senden').waitFor(); };
     const say = (page, text) => page.locator('dialog.dialog').getByText(text).first().waitFor();
+    /** Drückt auf Senden und wartet auf die Meldung. */
+    const send = async (page, answer) => { await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, answer); };
 
     // Handy: Angaben prüfen, Vorschau, zweimal schnell drücken
     let page = await phone('');
@@ -38,7 +41,7 @@ try {
     await toPreview(page); await checkLayout(page);
     assert.match(await page.locator('.mail-facts').innerText(), /mara@example\.com, partner@example\.org[\s\S]*atelier@example\.com[\s\S]*Mein Betreff/);
     assert.match(await page.frameLocator('dialog.dialog iframe').locator('body').innerText(), new RegExp(number));
-    assert.equal(smtp.mails.length, 0, 'bis hierher keine E-Mail');
+    mails(0, 'bis hierher keine E-Mail');
 
     smtp.behaviour.delay = 1500;
     let requests = 0; page.on('request', request => { if (request.url().endsWith('/delivery/send')) requests++; });
@@ -48,7 +51,7 @@ try {
     assert.ok(await button(page, 'Wird gesendet …').isDisabled()); await page.touchscreen.tap(x, y);
     await page.keyboard.press('Escape'); assert.ok(await page.locator('dialog.dialog').isVisible(), 'während des Versands bleibt der Dialog offen');
     await say(page, 'Test-E-Mail verschickt'); await checkLayout(page);
-    assert.equal(requests, 1); assert.equal(smtp.mails.length, 1); assert.match(smtp.mails[0], /Content-Type: application\/pdf/); smtp.behaviour.delay = 0;
+    assert.equal(requests, 1); mails(1); assert.match(smtp.mails[0], /Content-Type: application\/pdf/); smtp.behaviour.delay = 0;
     // An der Stelle des Senden-Knopfs steht jetzt „Schließen“: Ein weiterer Druck verschickt nichts.
     await page.touchscreen.tap(x, y); await page.waitForTimeout(300); assert.equal(requests, 1);
 
@@ -56,29 +59,29 @@ try {
     await openDialog(page, 'Mara Mustermann');
     await page.waitForFunction(() => [...document.querySelectorAll('dialog input')].some(input => input.value === 'partner@example.org'));
     await toPreview(page); await say(page, 'Achtung, schon einmal verschickt');
-    await button(page, 'Test-E-Mail jetzt senden').tap(); await say(page, 'Schon verschickt'); await say(page, /Es wurde nichts erneut verschickt/); await checkLayout(page);
-    assert.equal(smtp.mails.length, 1); assert.equal((await history(id)).length, 1);
-    await button(page, 'Trotzdem erneut senden').tap(); await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 2);
+    await send(page, 'Schon verschickt'); await say(page, /Es wurde nichts erneut verschickt/); await checkLayout(page);
+    mails(1); assert.equal((await history(id)).length, 1);
+    await button(page, 'Trotzdem erneut senden').tap(); await say(page, 'Test-E-Mail verschickt'); mails(2);
     await button(page, 'Schließen').last().tap(); await page.locator('dialog.dialog').waitFor({ state: 'detached' }); await page.context().close();
 
     // Rechner: Mailserver lehnt ab, danach neue Vorschau statt blindem zweiten Versuch
     page = await open('');
     id = await openDialog(page, 'Jonas Beispiel'); await toPreview(page); smtp.behaviour.reject = true;
-    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Die E-Mail wurde nicht verschickt'); await say(page, /Mailserver hat die Nachricht abgelehnt/); smtp.behaviour.reject = false;
+    await send(page, 'Die E-Mail wurde nicht verschickt'); await say(page, /Mailserver hat die Nachricht abgelehnt/); smtp.behaviour.reject = false;
     assert.equal(await button(page, 'Trotzdem erneut senden').count(), 0);
     await button(page, 'Angaben ändern').click();
     // Verbindung bricht nach dem Inhalt ab: ehrlich unklar, kein Knopf zum erneuten Senden
     await toPreview(page); smtp.behaviour.drop = true;
-    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Es ist unklar, ob die E-Mail raus ist'); smtp.behaviour.drop = false; await checkLayout(page);
-    assert.equal(await button(page, 'Trotzdem erneut senden').count(), 0); assert.equal((await history(id))[0].state, 'unknown'); assert.equal(smtp.mails.length, 2);
+    await send(page, 'Es ist unklar, ob die E-Mail raus ist'); smtp.behaviour.drop = false; await checkLayout(page);
+    assert.equal(await button(page, 'Trotzdem erneut senden').count(), 0); assert.equal((await history(id))[0].state, 'unknown'); mails(2);
     await button(page, 'Angaben ändern').click(); await toPreview(page); await button(page, 'Test-E-Mail jetzt senden').click();
-    await say(page, 'Ein Versand läuft schon oder ist unklar'); assert.equal(smtp.mails.length, 2);
+    await say(page, 'Ein Versand läuft schon oder ist unklar'); mails(2);
 
     // Die Antwort geht verloren, die Mail aber nicht: Klarbuch findet das Ergebnis im Verlauf.
     id = await openDialog(page, 'Thea Muster'); await toPreview(page);
     await page.route('**/delivery/send', async route => { await route.fetch(); await route.abort(); });
-    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Klarbuch hat nicht geantwortet'); assert.equal(await button(page, 'Angaben ändern').count(), 0);
-    await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 3); assert.equal((await history(id)).length, 1);
+    await send(page, 'Klarbuch hat nicht geantwortet'); assert.equal(await button(page, 'Angaben ändern').count(), 0);
+    await say(page, 'Test-E-Mail verschickt'); mails(3); assert.equal((await history(id)).length, 1);
     await page.unroute('**/delivery/send');
 
     // Zahlungsbestätigung: erst für die vollständig bezahlte Schlussrechnung, allein oder zusammen mit der Rechnung
@@ -94,16 +97,16 @@ try {
     const file = page.locator('dialog.dialog').getByRole('link', { name: 'Zahlungsbestätigung als PDF' }), pdf = await page.request.get(new URL(await file.getAttribute('href'), page.url()).href);
     assert.ok(pdf.ok() && (await pdf.body()).subarray(0, 5).toString() === '%PDF-');
     const attached = () => (smtp.mails.at(-1).match(/Content-Type: application\/pdf/g) || []).length;
-    await toPreview(page); await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 4); assert.equal(attached(), 1);
+    await toPreview(page); await send(page, 'Test-E-Mail verschickt'); mails(4); assert.equal(attached(), 1);
     // Ein anderes Dokument derselben Rechnung ist kein doppelter Versand.
     await openDialog(page, 'Greta Schluss'); await page.getByLabel('Dokument').selectOption('invoice-receipt'); await toPreview(page);
-    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Test-E-Mail verschickt'); assert.equal(smtp.mails.length, 5); assert.equal(attached(), 2);
+    await send(page, 'Test-E-Mail verschickt'); mails(5); assert.equal(attached(), 2);
 
     // Abgelehnte Vorschau (die Marke wurde inzwischen geändert): nichts verschickt, neue Vorschau möglich
     const { id: fresh } = await api('/api/invoices', { data: { ...JSON.parse((await row('Thea Muster')).data), customer: 'Emil Neu', customerEmail: 'emil@example.com' }, kind: 'standard' });
     await api('/api/invoices/' + fresh + '/issue', {}); await openDialog(page, 'Emil Neu'); await toPreview(page);
     const { profiles: [brand] } = await api('/api/local/invoice-profiles'); await api('/api/local/invoice-profiles', { ...brand, text: 'Anders', password: '' });
-    await button(page, 'Test-E-Mail jetzt senden').click(); await say(page, 'Es wurde nichts verschickt'); await say(page, /Vorschau erneuern/); assert.equal(smtp.mails.length, 5);
+    await send(page, 'Es wurde nichts verschickt'); await say(page, /Vorschau erneuern/); mails(5);
     await button(page, 'Angaben ändern').click(); await toPreview(page);
 
     // Zahlungslink: Anzeige und Hinweis, Stripe selbst wird hier nie angesprochen.

@@ -2,6 +2,7 @@
 import { audit, fail, json, now } from '../app/common.ts';
 import type { Settings } from '../store/secrets.ts';
 import type { Row, Store } from '../store/storage.ts';
+import { inTransaction } from './persist.ts';
 
 export const createDraftTrash = ({ store, settings }: { store: Store; settings: Settings }) => ({
   async route(request: Request) {
@@ -20,19 +21,14 @@ export const createDraftTrash = ({ store, settings }: { store: Store; settings: 
     if (deleted) data.draftDeletedAt = now();
     else delete data.draftDeletedAt;
     const after = { ...row, data: JSON.stringify(data), version: row.version + 1 };
-    db.exec('BEGIN');
-    try {
+    inTransaction(db, () => {
       const change = db
         .prepare('UPDATE invoices SET data=?,version=version+1 WHERE id=? AND version=? AND number IS NULL')
         .run(after.data, id, row.version);
       if (change.changes !== 1) fail('Entwurf inzwischen verändert.', 409);
       const reason = deleted ? 'Unversendeten Entwurf in den Papierkorb verschoben' : 'Entwurf wiederhergestellt';
       audit(store.DB, 'invoice', id, deleted ? 'delete_draft' : 'restore_draft', row, after, reason).execute();
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
+    });
     return json({ ok: true, id, deleted });
   },
 });

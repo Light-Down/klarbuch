@@ -22,12 +22,13 @@ export async function paymentRows(db: Db, id: string): Promise<Row[]> {
   return [{ id: 'legacy:' + id, invoice_id: id, date, amount, kind: 'receipt', entry_id, created, legacy: true }, ...actual.results];
 }
 /** Rechnung samt Zahlungen, bezahltem und offenem Betrag. Ein Storno zeigt die Zahlungen des Originals. */
-export async function decorateInvoice(db: Db, row: Row) {
+export async function decorateInvoice(db: Db, stored: Row | null) {
+  const row = stored ?? fail('Rechnung nicht gefunden.', 404);
   const payments = await paymentRows(db, row.parent_id && row.kind === 'cancellation' ? row.parent_id : row.id);
   const direct = payments.reduce((sum, p) => sum + (p.kind === 'refund' ? -p.amount : p.amount), 0), paid = direct + credited(dataOf(row));
   return { ...row, payments, paid_amount: paid, direct_paid: direct, remaining: Math.max(0, row.total - paid) } as Row & { payments: Row[] };
 }
-const decorated = async (db: Db, id: string) => json(await decorateInvoice(db, (await getInvoice(db, id))!));
+const decorated = async (db: Db, id: string) => json(await decorateInvoice(db, await getInvoice(db, id)));
 
 /** Trägt die gewählten Anzahlungen mit Nummer und Betrag ein und gibt ihre Summe zurück. */
 async function addAdvances(db: Db, data: InvoiceData, kind: string, id: string) {
@@ -195,7 +196,7 @@ async function cancel(request: Request, db: Db, row: Row, data: InvoiceData) {
     db.prepare("UPDATE invoices SET status='cancelled',version=version+1 WHERE " + same).bind(...values),
   ]);
   if (!changed(result.at(-1))) fail('Rechnung inzwischen verändert. Bitte neu laden.', 409);
-  return json({ original: await decorateInvoice(db, (await getInvoice(db, row.id))!), cancellation });
+  return json({ original: await decorateInvoice(db, await getInvoice(db, row.id)), cancellation });
 }
 
 async function replacement(db: Db, row: Row, old: InvoiceData) {

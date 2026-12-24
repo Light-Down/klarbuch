@@ -10,6 +10,8 @@ export const sender = {
 };
 export const item = (description, price, unit = 'Pauschale') => ({ description, quantity: 1, unit, price });
 export const pageCount = pdf => (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length;
+/** Für locator.evaluate: zwei Klicks so schnell hintereinander, dass die Oberfläche dazwischen nicht reagieren kann. */
+export const twice = button => { button.click(); button.click(); };
 /** Mit KLARBUCH_PDF_OUT=<ordner> bleiben die erzeugten Rechnungen zum Ansehen liegen. */
 export function keepPdf(name, pdf) {
   if (process.env.KLARBUCH_PDF_OUT) fs.writeFileSync(path.join(process.env.KLARBUCH_PDF_OUT, name + '.pdf'), pdf);
