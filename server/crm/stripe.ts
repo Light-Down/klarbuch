@@ -1,166 +1,527 @@
-// @ts-nocheck
-import { renderPdf } from '../store/pdf.ts';
-import { secretVault, settingsStore } from '../store/secrets.ts';
-// Stripe is a read-only data source here. This module cannot make Stripe payments.
+// Stripe wird hier nur gelesen. Dieses Modul kann keine Zahlungen auslösen.
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { json, fail, validDate, today } from '../app/common.ts';
-import { sha, atomicJson } from '../store/storage.ts';
-const API_VERSION='2026-09-30.endive';
-const dateOf=seconds=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(seconds*1000));
-const clean=value=>String(value||'').replace(/[\u0000-\u001f]/g,' ').trim();
-export function validateTestKey(key) {
-  if(typeof key==='string'&&key.startsWith('rkcs_test_'))fail('Bitte die vorläufige Stripe-Sandbox zuerst deinem Konto zuordnen und danach einen eingeschränkten Sandbox-Schlüssel verwenden.');
-  if(typeof key!=='string'||! /^(rk|sk)_test_[A-Za-z0-9]{16,}$/.test(key))fail('Nur ein Stripe-Sandbox-Schlüssel ist erlaubt. Live-Schlüssel werden nicht verwendet.');
+import { audit, fail, json, now, today, uuid, validDate } from '../app/common.ts';
+import type { Environment } from '../app/environments.ts';
+import { renderPdf } from '../store/pdf.ts';
+import { secretVault, settingsStore } from '../store/secrets.ts';
+import { atomicJson, readJson, sha, type Row, type Store } from '../store/storage.ts';
+import { answer, eur, issuedInvoices, postRequest, transaction, type Worker } from './shared.ts';
+
+const API_VERSION = '2026-09-30.endive';
+const LOCAL = 'http://127.0.0.1';
+export type Fetch = typeof fetch;
+const clean = (value: unknown) => String(value || '').replace(/[\u0000-\u001f]/g, ' ').trim();
+const esc = (value: unknown) =>
+  String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export function validateTestKey(key: unknown) {
+  if (typeof key === 'string' && key.startsWith('rkcs_test_'))
+    fail('Bitte die vorläufige Stripe-Sandbox zuerst deinem Konto zuordnen und danach einen eingeschränkten Sandbox-Schlüssel verwenden.');
+  if (typeof key !== 'string' || !/^(rk|sk)_test_[A-Za-z0-9]{16,}$/.test(key))
+    fail('Nur ein Stripe-Sandbox-Schlüssel ist erlaubt. Live-Schlüssel werden nicht verwendet.');
   return key;
 }
-export function validateStripeKey(key,testing=true){if(testing)return validateTestKey(key);if(typeof key!=='string'||!/^rk_live_[A-Za-z0-9]{16,}$/.test(key))fail('Für die Buchhaltung ist ausschließlich ein eingeschränkter Stripe-Live-Schlüssel (rk_live_) erlaubt.');return key;}
-export function keychainCredentials(dataRoot,testing=true) {
-  const mode=testing?'sandbox':'live',file=path.join(dataRoot,'stripe-'+mode+'.json'),vault=secretVault(dataRoot,'stripe-'+mode);
+export function validateStripeKey(key: unknown, testing = true) {
+  if (testing) return validateTestKey(key);
+  if (typeof key !== 'string' || !/^rk_live_[A-Za-z0-9]{16,}$/.test(key))
+    fail('Für die Buchhaltung ist ausschließlich ein eingeschränkter Stripe-Live-Schlüssel (rk_live_) erlaubt.');
+  return key;
+}
+
+export interface StripeAccess { key: string; account: string; name?: string; expires?: string; connected?: string }
+export interface StripeCredentials { get(): Promise<StripeAccess | null>; set(value: StripeAccess): Promise<void> }
+export function keychainCredentials(dataRoot: string, testing = true): StripeCredentials {
+  const mode = testing ? 'sandbox' : 'live';
+  const file = path.join(dataRoot, 'stripe-' + mode + '.json');
+  const vault = secretVault(dataRoot, 'stripe-' + mode);
   return {
-    async get(){if(!fs.existsSync(file))return null;const meta=JSON.parse(fs.readFileSync(file));try{const key=await vault.get(mode);return {...meta,key:validateStripeKey(key?.trim(),testing)};}catch{fail('Der gespeicherte Stripe-Schlüssel ist nicht erreichbar. Bitte erneut verbinden.',503);}},
-    async set(value){validateStripeKey(value.key,testing);await vault.set(mode,value.key);const {key,...meta}=value;atomicJson(file,meta);}
+    async get() {
+      if (!fs.existsSync(file)) return null;
+      const meta = readJson(file);
+      try { return { ...meta, key: validateStripeKey((await vault.get(mode))?.trim(), testing) }; }
+      catch { fail('Der gespeicherte Stripe-Schlüssel ist nicht erreichbar. Bitte erneut verbinden.', 503); }
+    },
+    async set({ key, ...meta }) {
+      await vault.set(mode, validateStripeKey(key, testing));
+      atomicJson(file, meta);
+    },
   };
 }
+
+interface StripeCall {
+  method?: 'GET' | 'POST';
+  params?: Record<string, unknown>;
+  idempotencyKey?: string;
+  unreachable: string;
+  wrongMode: string;
+  /** Meldung je HTTP-Status, unter 0 die für alle übrigen. */
+  errors: Record<number, string>;
+}
+/** Ein Aufruf bei Stripe ohne Wiederholung. Daten aus dem falschen Modus (Sandbox oder live) werden abgelehnt. */
+export async function stripeRequest(client: { key: string; fetchImpl: Fetch; testing: boolean }, endpoint: string, call: StripeCall): Promise<any> {
+  const url = new URL(endpoint, 'https://api.stripe.com'), form = new URLSearchParams(), post = call.method === 'POST';
+  for (const [name, value] of Object.entries(call.params ?? {})) form.set(name, String(value));
+  if (!post) url.search = form.toString();
+  let response: Response;
+  try {
+    response = await client.fetchImpl(url, {
+      method: call.method ?? 'GET',
+      headers: {
+        Authorization: 'Bearer ' + client.key,
+        'Stripe-Version': API_VERSION,
+        ...(post && { 'Content-Type': 'application/x-www-form-urlencoded' }),
+        ...(call.idempotencyKey && { 'Idempotency-Key': call.idempotencyKey }),
+      },
+      body: post ? form.toString() : undefined,
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch { fail(call.unreachable, 502); }
+  const { status } = response;
+  if (!response.ok) fail(call.errors[status] ?? call.errors[0], status === 429 && call.errors[429] ? 429 : 502);
+  const value: any = await response.json();
+  if (value.livemode !== undefined && value.livemode !== !client.testing) fail(call.wrongMode, 403);
+  return value;
+}
+/** Liest höchstens 20 Seiten zu 100 Einträgen. */
+export async function allPages(
+  load: (page: Record<string, unknown>) => Promise<any>, errors: { format: string; incomplete: string; tooMany: string },
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const values = await load({ limit: 100, ...(cursor && { starting_after: cursor }) });
+    if (!Array.isArray(values.data) || typeof values.has_more !== 'boolean') fail(errors.format);
+    rows.push(...values.data);
+    if (!values.has_more) return rows;
+    const next = values.data.at(-1)?.id;
+    if (!next || next === cursor) fail(errors.incomplete);
+    cursor = next;
+  }
+  fail(errors.tooMany);
+}
+
 export class StripeClient {
-  constructor(key,fetchImpl=fetch,testing=true){this.key=validateStripeKey(key,testing);this.fetchImpl=fetchImpl;this.testing=testing;}
-  async get(endpoint,params={}) {
-    if(!['/v1/account','/v1/balance','/v1/balance_transactions'].includes(endpoint))fail('Dieser Stripe-Aufruf ist nicht freigegeben.');
-    const url=new URL(endpoint,'https://api.stripe.com');for(const [k,v]of Object.entries(params))url.searchParams.set(k,String(v));
-    let r;try{r=await this.fetchImpl(url,{method:'GET',headers:{Authorization:'Bearer '+this.key,'Stripe-Version':API_VERSION},redirect:'error',signal:AbortSignal.timeout(20000)});}catch{fail('Stripe ist nicht erreichbar. Bitte die Verbindung prüfen.',502);}
-    if(!r.ok)fail(r.status===401?'Der Stripe-Schlüssel ist ungültig oder abgelaufen.':r.status===403?'Dem Stripe-Schlüssel fehlen Leserechte für Konto, Guthaben oder Guthabentransaktionen.':r.status===429?'Stripe begrenzt gerade die Anfragen. Bitte später erneut versuchen.':'Stripe konnte die Transaktionsdaten nicht liefern.',r.status===429?429:502);
-    const value=await r.json();if(value.livemode!==undefined&&value.livemode!==!this.testing)fail(this.testing?'Live-Daten wurden abgelehnt.':'Sandbox-Daten wurden abgelehnt.',403);return value;
+  key: string;
+  fetchImpl: Fetch;
+  testing: boolean;
+  constructor(key: unknown, fetchImpl: Fetch = fetch, testing = true) {
+    this.key = validateStripeKey(key, testing);
+    this.fetchImpl = fetchImpl;
+    this.testing = testing;
   }
-  async verify(){const balance=await this.get('/v1/balance');if(balance.livemode!==!this.testing)fail(this.testing?'Live-Daten: Stripe hat den Sandbox-Modus nicht bestätigt.':'Stripe hat den Live-Modus nicht bestätigt.',403);const account=await this.get('/v1/account');if(!/^acct_[A-Za-z0-9]+$/.test(account.id||''))fail('Das Stripe-Konto konnte nicht geprüft werden.');return account.id;}
-  async list(from,to) {
-    const result=[];let cursor;
-    for(let page=0;page<20;page++) {
-      const values=await this.get('/v1/balance_transactions',{'limit':100,'expand[]':'data.source','created[gte]':Math.floor(Date.parse(from+'T00:00:00Z')/1000)-86400,'created[lt]':Math.floor(Date.parse(to+'T00:00:00Z')/1000)+172800,...(cursor?{starting_after:cursor}:{})});
-      if(values.object!=='list'||!Array.isArray(values.data)||typeof values.has_more!=='boolean')fail('Stripe hat ein unerwartetes Datenformat geliefert.');
-      result.push(...values.data);if(!values.has_more)return result;
-      const next=values.data.at(-1)?.id;if(!next||next===cursor)fail('Die Stripe-Seiten konnten nicht vollständig gelesen werden.');cursor=next;
-    }
-    fail('Mehr als 2.000 Stripe-Transaktionen. Bitte einen kleineren Zeitraum wählen.');
+  async get(endpoint: string, params: Record<string, unknown> = {}) {
+    if (!['/v1/account', '/v1/balance', '/v1/balance_transactions'].includes(endpoint)) fail('Dieser Stripe-Aufruf ist nicht freigegeben.');
+    return stripeRequest(this, endpoint, {
+      params,
+      unreachable: 'Stripe ist nicht erreichbar. Bitte die Verbindung prüfen.',
+      wrongMode: this.testing ? 'Live-Daten wurden abgelehnt.' : 'Sandbox-Daten wurden abgelehnt.',
+      errors: {
+        401: 'Der Stripe-Schlüssel ist ungültig oder abgelaufen.',
+        403: 'Dem Stripe-Schlüssel fehlen Leserechte für Konto, Guthaben oder Guthabentransaktionen.',
+        429: 'Stripe begrenzt gerade die Anfragen. Bitte später erneut versuchen.',
+        0: 'Stripe konnte die Transaktionsdaten nicht liefern.',
+      },
+    });
+  }
+  async verify(): Promise<string> {
+    const balance = await this.get('/v1/balance');
+    if (balance.livemode !== !this.testing)
+      fail(this.testing ? 'Live-Daten: Stripe hat den Sandbox-Modus nicht bestätigt.' : 'Stripe hat den Live-Modus nicht bestätigt.', 403);
+    const account = await this.get('/v1/account');
+    if (!/^acct_[A-Za-z0-9]+$/.test(account.id || '')) fail('Das Stripe-Konto konnte nicht geprüft werden.');
+    return account.id;
+  }
+  /** Mit einem Tag Abstand auf beiden Seiten, weil Stripe in UTC filtert. */
+  list(from: string, to: string) {
+    const seconds = (day: string) => Math.floor(Date.parse(day + 'T00:00:00Z') / 1000);
+    const format = 'Stripe hat ein unerwartetes Datenformat geliefert.';
+    const load = async (page: Record<string, unknown>) => {
+      const range = { 'created[gte]': seconds(from) - 86400, 'created[lt]': seconds(to) + 172800 };
+      const values = await this.get('/v1/balance_transactions', { 'expand[]': 'data.source', ...range, ...page });
+      return values.object === 'list' ? values : fail(format);
+    };
+    return allPages(load, {
+      format,
+      incomplete: 'Die Stripe-Seiten konnten nicht vollständig gelesen werden.',
+      tooMany: 'Mehr als 2.000 Stripe-Transaktionen. Bitte einen kleineren Zeitraum wählen.',
+    });
   }
 }
-export function normalizeTransaction(tx,testing=true) {
-  if(tx?.object!=='balance_transaction'||!/^txn_[A-Za-z0-9]+$/.test(tx.id||''))fail('Ungültige Stripe-Transaktion.');
-  if(!Number.isSafeInteger(tx.created)||tx.created<0)fail('Ungültiges Stripe-Datum.');
-  if(typeof tx.currency!=='string'||! /^[a-z]{3}$/.test(tx.currency))fail('Ungültige Stripe-Währung.');
-  const source=tx.source&&typeof tx.source==='object'?tx.source:null;
-  if((tx.livemode!==undefined&&tx.livemode!==!testing)||(source?.livemode!==undefined&&source.livemode!==!testing))fail(testing?'Live-Transaktionen wurden abgelehnt.':'Sandbox-Transaktionen wurden abgelehnt.',403);
-  const amount=tx.amount,fee=tx.fee,net=tx.net,date=dateOf(tx.created);
-  if(![amount,fee,net].every(Number.isSafeInteger)||amount-fee!==net||Math.abs(amount)>999999900||Math.abs(fee)>999999900)fail('Ungültige Stripe-Beträge.');
-  let kind='unsupported',error='Dieser Vorgang wird noch nicht automatisch gebucht.';
-  if(['charge','payment'].includes(tx.type)&&amount>0&&source?.object==='charge'&&source.livemode===!testing&&source.paid===true&&source.status==='succeeded') {kind='receipt';error=null;}
-  if(['refund','payment_refund'].includes(tx.type)&&amount<0&&source?.object==='refund'&&source.livemode===!testing&&source.status==='succeeded') {kind='refund';error=null;}
-  if(tx.type==='stripe_fee'&&amount!==0){kind='fee';error=null;}
-  if(['payout','payout_cancel','payout_failure'].includes(tx.type)){kind='payout';error='Auszahlung / Umbuchung: wird nicht nochmals als Einnahme oder Ausgabe gebucht.';}
-  if(tx.currency!=='eur')error='Nur EUR wird unterstützt. Keine automatische Währungsumrechnung.';
-  if(!validDate(date)||date>today())error='Zahlungsdatum liegt außerhalb des unterstützten Zeitraums.';
-  const metadata=source?.metadata||{};
-  return {id:tx.id,sourceId:source?.id||typeof tx.source==='string'&&tx.source||null,refundOf:source?.object==='refund'?(typeof source.charge==='string'?source.charge:source.charge?.id):null,date,kind,currency:tx.currency,amount,fee,net,description:clean(tx.description||source?.description||(!testing?({receipt:'Stripe-Zahlung',refund:'Stripe-Rückzahlung',fee:'Stripe-Gebühr',payout:'Stripe-Auszahlung'}[kind]):null)||({receipt:'Stripe-Testzahlung',refund:'Stripe-Testrückzahlung',fee:'Stripe-Testgebühr',payout:'Stripe-Testauszahlung'}[kind])||tx.type).slice(0,150),invoiceHint:clean(metadata.klarbuch_invoice_id||metadata.invoice_id||metadata.invoice_number).slice(0,100),error,importable:!error,fingerprint:sha(JSON.stringify({id:tx.id,sourceId:source?.id||tx.source,date,kind,currency:tx.currency,amount,fee,net}))};
+
+type Kind = 'receipt' | 'refund' | 'fee' | 'payout' | 'unsupported';
+export type Transaction = ReturnType<typeof normalizeTransaction>;
+const kindLabels: Partial<Record<Kind, string>> = { receipt: 'Zahlung', refund: 'Rückzahlung', fee: 'Gebühr', payout: 'Auszahlung' };
+const kindErrors: Partial<Record<Kind, string>> = {
+  payout: 'Auszahlung / Umbuchung: wird nicht nochmals als Einnahme oder Ausgabe gebucht.',
+  unsupported: 'Dieser Vorgang wird noch nicht automatisch gebucht.',
+};
+const fingerprintOf = ({ id, sourceId, date, kind, currency, amount, fee, net }: Row) =>
+  sha(JSON.stringify({ id, sourceId, date, kind, currency, amount, fee, net }));
+
+function kindOf(tx: Row, source: Row | null, testing: boolean): Kind {
+  const confirmed = (object: string) => source?.object === object && source.livemode === !testing && source.status === 'succeeded';
+  if (['charge', 'payment'].includes(tx.type) && tx.amount > 0 && confirmed('charge') && source!.paid === true) return 'receipt';
+  if (['refund', 'payment_refund'].includes(tx.type) && tx.amount < 0 && confirmed('refund')) return 'refund';
+  if (tx.type === 'stripe_fee' && tx.amount !== 0) return 'fee';
+  return ['payout', 'payout_cancel', 'payout_failure'].includes(tx.type) ? 'payout' : 'unsupported';
 }
-export function createStripeSandbox({environment,store,worker,credentials=keychainCredentials(store.dataRoot,environment.testing),fetchImpl=fetch,beforeImport=async()=>{},afterImport=async()=>{}}) {
-  let preview=null;
-  const revision=()=>{const data=store.read();data.settings=data.settings.filter(s=>!s.key.startsWith('delivery/payment/')&&!s.key.startsWith('delivery/stripe/event/')&&s.key!=='delivery/stripe/sync'&&s.key!=='online/status');return sha(JSON.stringify(data));};
-  const modePrefix=environment.testing?'stripe-sandbox/':'stripe-live/';
-  const normalize=tx=>normalizeTransaction(tx,environment.testing);
-  const prefix=account=>modePrefix+'import/'+account+'/';
-  const journals=account=>new Map(store.read().settings.filter(s=>s.key.startsWith(prefix(account))).map(s=>[s.key.slice(prefix(account).length),JSON.parse(s.value)]));
-  async function connection(){const c=await credentials.get();if(!c)fail('Bitte zuerst das Stripe-Konto verbinden.');const client=new StripeClient(c.key,fetchImpl,environment.testing),account=await client.verify();if(account!==c.account)fail('Der Schlüssel gehört zu einem anderen Stripe-Konto. Bitte neu verbinden.',409);return {c,client,account};}
-  async function invoiceRows(){const r=await worker.fetch(new Request('http://127.0.0.1/api/invoices'),{DB:store.DB,BUCKET:store.BUCKET});if(!r.ok)fail('Rechnungen konnten nicht gelesen werden.');return (await r.json()).filter(x=>x.number&&x.kind!=='cancellation').map(x=>({id:x.id,number:x.number,customer:JSON.parse(x.data).customer,remaining:x.remaining,directPaid:x.direct_paid,status:x.status}));}
-  async function prepare({from,to}) {
-    if(!validDate(from)||!validDate(to)||from>to||to>today()||(Date.parse(to)-Date.parse(from))>366*86400000)fail('Bitte einen Zeitraum bis heute mit höchstens 366 Tagen wählen.');
-    const {account,client,c}=await connection(),all=await client.list(from,to),known=journals(account),invoices=await invoiceRows();
-    const rows=all.map(normalize).filter(x=>x.date>=from&&x.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
-    if(new Set(rows.map(r=>r.id)).size!==rows.length)fail('Stripe hat doppelte Transaktionskennungen geliefert.');
-    for(const row of rows) {
-      const online=store.read().settings.filter(s=>s.key.startsWith('online/object/payment/')).map(s=>JSON.parse(s.value)).find(p=>p.account===account&&((p.transactionId&&p.transactionId===row.id)||(p.refundId?p.refundId===row.sourceId:p.chargeId===row.sourceId)));
-      const old=known.get(row.id);row.alreadyImported=!!old||!!online;if(online){row.importable=false;row.error='Bereits über die zentrale Online-Abrechnung übernommen.';}
-      if(old){row.importable=false;row.error=old.fingerprint===row.fingerprint?'Bereits übernommen.':'Bereits übernommen, aber Stripe-Daten wurden verändert. Bitte manuell prüfen.';}
-      const original=row.refundOf?[...known.values()].find(x=>x.sourceId===row.refundOf&&x.kind==='receipt'):null;
-      const matches=invoices.filter(i=>[i.id,i.number].includes(row.invoiceHint)||i.id===original?.invoiceId);row.invoiceId=matches.length===1?matches[0].id:null;
-    }
-    const token=randomUUID();preview={token,account,rows,revision:revision(),created:Date.now(),from,to};
-    return {token,account,name:c.name||(environment.testing?'Stripe-Sandbox':'Stripe-Live'),from,to,rows,invoices};
+export function normalizeTransaction(tx: Row, testing = true) {
+  if (tx?.object !== 'balance_transaction' || !/^txn_[A-Za-z0-9]+$/.test(tx.id || '')) fail('Ungültige Stripe-Transaktion.');
+  if (!Number.isSafeInteger(tx.created) || tx.created < 0) fail('Ungültiges Stripe-Datum.');
+  if (typeof tx.currency !== 'string' || !/^[a-z]{3}$/.test(tx.currency)) fail('Ungültige Stripe-Währung.');
+  const source: Row | null = tx.source && typeof tx.source === 'object' ? tx.source : null;
+  if ([tx.livemode, source?.livemode].some(live => live !== undefined && live !== !testing))
+    fail(testing ? 'Live-Transaktionen wurden abgelehnt.' : 'Sandbox-Transaktionen wurden abgelehnt.', 403);
+  const id: string = tx.id, currency: string = tx.currency, date = today(new Date(tx.created * 1000));
+  const { amount, fee, net } = tx as { amount: number; fee: number; net: number };
+  if (![amount, fee, net].every(Number.isSafeInteger) || amount - fee !== net || Math.max(Math.abs(amount), Math.abs(fee)) > 999999900)
+    fail('Ungültige Stripe-Beträge.');
+  const kind = kindOf(tx, source, testing), label = kindLabels[kind];
+  let error = kindErrors[kind] ?? null;
+  if (currency !== 'eur') error = 'Nur EUR wird unterstützt. Keine automatische Währungsumrechnung.';
+  if (!validDate(date) || date > today()) error = 'Zahlungsdatum liegt außerhalb des unterstützten Zeitraums.';
+  const fallback = label ? 'Stripe-' + (testing ? 'Test' + label.toLowerCase() : label) : tx.type;
+  const { klarbuch_invoice_id, invoice_id, invoice_number } = source?.metadata || {};
+  const refundOf = source?.object !== 'refund' ? null : typeof source.charge === 'string' ? source.charge : source.charge?.id;
+  return {
+    id,
+    sourceId: (source?.id || (typeof tx.source === 'string' && tx.source) || null) as string | null,
+    refundOf: refundOf as string | null | undefined,
+    date,
+    kind,
+    currency,
+    amount,
+    fee,
+    net,
+    description: clean(tx.description || source?.description || fallback).slice(0, 150),
+    invoiceHint: clean(klarbuch_invoice_id || invoice_id || invoice_number).slice(0, 100),
+    error,
+    importable: !error,
+    fingerprint: fingerprintOf({ id, sourceId: source?.id || tx.source, date, kind, currency, amount, fee, net }),
+  };
+}
+
+type PreviewRow = Transaction & { alreadyImported: boolean; invoiceId: string | null };
+interface Options {
+  environment: Environment;
+  store: Store;
+  worker: Worker;
+  credentials?: StripeCredentials;
+  fetchImpl?: Fetch;
+  beforeImport?: () => Promise<unknown>;
+  afterImport?: () => Promise<unknown>;
+}
+export function createStripeSandbox({
+  environment: { testing }, store, worker, credentials = keychainCredentials(store.dataRoot, testing), fetchImpl = fetch,
+  beforeImport = async () => {}, afterImport = async () => {},
+}: Options) {
+  const settings = settingsStore(store), modePrefix = testing ? 'stripe-sandbox/' : 'stripe-live/';
+  const importPrefix = (account: string) => modePrefix + 'import/' + account + '/';
+  const normalize = (tx: Row) => normalizeTransaction(tx, testing);
+  const accountName = testing ? 'Stripe-Sandbox' : 'Stripe-Live';
+  let preview: { token: string; account: string; rows: PreviewRow[]; revision: string; created: number } | null = null;
+
+  /** Stand der Daten ohne die Zeitstempel und Meldungen, die sich beim Abgleich von selbst ändern. */
+  const passing = /^(delivery\/payment\/|delivery\/stripe\/event\/|delivery\/stripe\/sync$|online\/status$)/;
+  const revision = () => {
+    const data = store.read();
+    return sha(JSON.stringify({ ...data, settings: data.settings.filter(row => !passing.test(row.key)) }));
+  };
+  const checkRevision = (expected: string) => {
+    if (revision() !== expected) fail('Seit der Vorschau wurden Daten geändert. Bitte erneut laden.', 409);
+  };
+  async function connection() {
+    const access = await credentials.get();
+    if (!access) fail('Bitte zuerst das Stripe-Konto verbinden.');
+    const client = new StripeClient(access.key, fetchImpl, testing), account = await client.verify();
+    if (account !== access.account) fail('Der Schlüssel gehört zu einem anderen Stripe-Konto. Bitte neu verbinden.', 409);
+    return { client, account, name: access.name || accountName };
   }
-  async function confirm({token,items}) {
-    if(!preview||token!==preview.token||Date.now()-preview.created>30*60000)fail('Bitte die Stripe-Daten erneut in der Vorschau laden.',409);
-    if(revision()!==preview.revision)fail('Seit der Vorschau wurden Daten geändert. Bitte erneut laden.',409);
-    if(!Array.isArray(items)||!items.length||items.length>50||new Set(items.map(i=>i.id)).size!==items.length)fail('Bitte 1 bis 50 unterschiedliche Transaktionen auswählen.');
-    const {account}=await connection();if(account!==preview.account)fail('Die Stripe-Verbindung wurde verändert.',409);
-    const selection=items.map(item=>{const row=preview.rows.find(r=>r.id===item.id);if(!row?.importable||row.alreadyImported)fail('Diese Transaktion kann nicht übernommen werden.',409);if(item.invoiceId!==null&&item.invoiceId!==undefined&&typeof item.invoiceId!=='string')fail('Ungültige Rechnungszuordnung.');if(item.invoiceId&& !['receipt','refund'].includes(row.kind))fail('Für Gebühren keine Rechnung auswählen.');return {...row,invoiceId:item.invoiceId||null};}).sort((a,b)=>({receipt:0,refund:1,fee:2}[a.kind])-({receipt:0,refund:1,fee:2}[b.kind])||a.date.localeCompare(b.date));
+
+  async function prepare({ from, to }: { from?: unknown; to?: unknown }) {
+    const year = 366 * 86400000;
+    if (!validDate(from) || !validDate(to) || from > to || to > today() || Date.parse(to) - Date.parse(from) > year)
+      fail('Bitte einen Zeitraum bis heute mit höchstens 366 Tagen wählen.');
+    const { account, client, name } = await connection();
+    const found = (await client.list(from, to)).map(normalize).filter(row => row.date >= from && row.date <= to);
+    found.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    if (new Set(found.map(row => row.id)).size !== found.length) fail('Stripe hat doppelte Transaktionskennungen geliefert.');
+    const prefix = importPrefix(account);
+    const journals = settings.list(prefix).filter(row => row.key.startsWith(prefix));
+    const online = settings.list('online/object/payment/').filter(payment => payment.account === account);
+    const invoices = (await issuedInvoices(worker, store, LOCAL, 'Rechnungen konnten nicht gelesen werden.')).map(row => ({
+      id: row.id as string,
+      number: row.number as string,
+      customer: JSON.parse(row.data).customer,
+      remaining: row.remaining,
+      directPaid: row.direct_paid,
+      status: row.status,
+    }));
+    const rows = found.map((row): PreviewRow => {
+      const old = journals.find(journal => journal.key === prefix + row.id);
+      const known = online.some(payment =>
+        (payment.transactionId && payment.transactionId === row.id)
+        || (payment.refundId ? payment.refundId === row.sourceId : payment.chargeId === row.sourceId));
+      const imported = old
+        ? old.fingerprint === row.fingerprint
+          ? 'Bereits übernommen.'
+          : 'Bereits übernommen, aber Stripe-Daten wurden verändert. Bitte manuell prüfen.'
+        : known && 'Bereits über die zentrale Online-Abrechnung übernommen.';
+      const original = row.refundOf && journals.find(journal => journal.sourceId === row.refundOf && journal.kind === 'receipt');
+      const matches = invoices.filter(i => [i.id, i.number].includes(row.invoiceHint) || (original && i.id === original.invoiceId));
+      return {
+        ...row,
+        ...(imported && { importable: false, error: imported }),
+        alreadyImported: !!imported,
+        invoiceId: matches.length === 1 ? matches[0].id : null,
+      };
+    });
+    const token = uuid();
+    preview = { token, account, rows, revision: revision(), created: Date.now() };
+    return { token, account, name, from, to, rows, invoices };
+  }
+
+  async function confirm({ token, items }: { token?: unknown; items?: any }) {
+    if (!preview || token !== preview.token || Date.now() - preview.created > 30 * 60000)
+      fail('Bitte die Stripe-Daten erneut in der Vorschau laden.', 409);
+    const current = preview;
+    checkRevision(current.revision);
+    if (!Array.isArray(items) || !items.length || items.length > 50 || new Set(items.map(item => item.id)).size !== items.length)
+      fail('Bitte 1 bis 50 unterschiedliche Transaktionen auswählen.');
+    const { account } = await connection();
+    if (account !== current.account) fail('Die Stripe-Verbindung wurde verändert.', 409);
+    // Erst Zahlungen, dann Rückzahlungen, dann Gebühren.
+    const order: Kind[] = ['receipt', 'refund', 'fee'];
+    const selection = items.map(({ id, invoiceId }) => {
+      const row = current.rows.find(candidate => candidate.id === id);
+      if (!row?.importable || row.alreadyImported) fail('Diese Transaktion kann nicht übernommen werden.', 409);
+      if (invoiceId != null && typeof invoiceId !== 'string') fail('Ungültige Rechnungszuordnung.');
+      if (invoiceId && row.kind === 'fee') fail('Für Gebühren keine Rechnung auswählen.');
+      return { ...row, invoiceId: (invoiceId || null) as string | null };
+    });
+    selection.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.date.localeCompare(b.date));
     await beforeImport();
-    if(revision()!==preview.revision)fail('Seit der Vorschau wurden Daten geändert. Bitte erneut laden.',409);
-    const sqlite=store.sqlite,env={DB:{...store.DB,async batch(stmts){sqlite.exec('SAVEPOINT stripe_worker');try{const r=stmts.map(s=>s.execute());sqlite.exec('RELEASE stripe_worker');return r;}catch(e){sqlite.exec('ROLLBACK TO stripe_worker; RELEASE stripe_worker');throw e;}}},BUCKET:store.BUCKET};
-    async function workerCall(endpoint,body,isForm=false) {const r=await worker.fetch(new Request('http://127.0.0.1'+endpoint,{method:'POST',headers:{Origin:'http://127.0.0.1',...(isForm?{}:{'Content-Type':'application/json'})},body:isForm?body:JSON.stringify(body)}),env);const value=await r.json();if(!r.ok)fail(value.error||'Die Stripe-Buchung ist fehlgeschlagen.');return value;}
-    async function entry(row,amount,type,category,turnover,description) {const form=new FormData();for(const [k,v]of Object.entries({date:row.date,amount:(amount/100).toFixed(2),type,category,turnover,classification:'operating',description:description.slice(0,150),note:(environment.testing?'Stripe-Sandbox ':'Stripe ')+account+' · '+row.id+' · '+(row.sourceId||'')}))form.set(k,String(v));return (await workerCall('/api/entries',form,true)).id;}
-    let entryCount=0,paymentCount=0;
+    checkRevision(current.revision);
+
+    const { sqlite } = store;
+    // Die Rechnungs- und Buchungswege öffnen eine eigene Transaktion. Innerhalb der großen wird daraus ein Zwischenstand.
+    const DB: typeof store.DB = {
+      ...store.DB,
+      async batch(statements) {
+        sqlite.exec('SAVEPOINT stripe_worker');
+        try {
+          const results = statements.map(statement => statement.execute());
+          sqlite.exec('RELEASE stripe_worker');
+          return results;
+        } catch (e) {
+          sqlite.exec('ROLLBACK TO stripe_worker; RELEASE stripe_worker');
+          throw e;
+        }
+      },
+    };
+    const book = async (route: string, body: unknown) =>
+      answer(await worker.fetch(postRequest(LOCAL, route, body), { DB, BUCKET: store.BUCKET }), 'Die Stripe-Buchung ist fehlgeschlagen.');
+    async function entry(row: Transaction, amount: number, category: string, turnover: 0 | 1, description = row.description): Promise<string> {
+      const form = new FormData();
+      const values = {
+        date: row.date,
+        amount: (Math.abs(amount) / 100).toFixed(2),
+        type: amount > 0 ? 'income' : 'expense',
+        category,
+        turnover,
+        classification: 'operating',
+        description: description.slice(0, 150),
+        note: (testing ? 'Stripe-Sandbox ' : 'Stripe ') + account + ' · ' + row.id + ' · ' + (row.sourceId || ''),
+      };
+      for (const [name, value] of Object.entries(values)) form.set(name, String(value));
+      return (await book('/api/entries', form)).id;
+    }
+    let entries = 0, payments = 0;
     sqlite.exec('BEGIN');
     try {
-      for(const row of selection) {
-        const key=prefix(account)+row.id;if(sqlite.prepare('SELECT key FROM settings WHERE key=?').get(key))fail('Diese Stripe-Transaktion wurde inzwischen übernommen.',409);
-        const entryIds=[];let paymentId=null;
-        if(['receipt','refund'].includes(row.kind)) {
-          if(row.invoiceId) {paymentId='stripe-'+sha(account+':'+row.id).slice(0,50);await workerCall('/api/invoices/'+encodeURIComponent(row.invoiceId)+(row.kind==='refund'?'/refund':'/pay'),{date:row.date,amount:Math.abs(row.amount),idempotencyKey:paymentId});entryIds.push('payment:'+paymentId);paymentCount++;}
-          else entryIds.push(await entry(row,Math.abs(row.amount),row.kind==='receipt'?'income':'expense',row.kind==='receipt'?'Dienstleistungen':'Rückzahlungen',1,row.description));
-        }else if(row.kind==='fee')entryIds.push(await entry(row,Math.abs(row.amount),row.amount<0?'expense':'income','Zahlungsgebühren',0,row.description));
-        if(row.fee!==0)entryIds.push(await entry(row,Math.abs(row.fee),row.fee>0?'expense':'income','Zahlungsgebühren',0,row.fee>0?'Stripe-Gebühr · '+row.description:'Stripe-Gebührengutschrift · '+row.description));
-        entryCount+=entryIds.length;
-        const value={transaction:row,account,fingerprint:row.fingerprint,sourceId:row.sourceId,kind:row.kind,invoiceId:row.invoiceId,paymentId,entryIds,at:new Date().toISOString()};
-        sqlite.prepare('INSERT INTO settings (key,value) VALUES (?,?)').run(key,JSON.stringify(value));
-      }
-      sqlite.exec('COMMIT');preview=null;
-    }catch(e){sqlite.exec('ROLLBACK');throw e;}
-    let backupWarning=null;try{await retryEvidence();await afterImport();}catch{backupWarning='Buchungen wurden gespeichert. Die anschließende Sicherung ist fehlgeschlagen; bitte unter Ablage & Sicherung erneut sichern.';}
-    return {ok:true,transactions:selection.length,entries:entryCount,payments:paymentCount,backupWarning};
-  }
-  async function retryEvidence(){
-    const settings=settingsStore(store),journals=settings.list(modePrefix+'import/');let remote;
-    for(const journal of journals){
-      const fees=(journal.entryIds||[]).filter(id=>!id.startsWith('payment:')).map(id=>store.sqlite.prepare('SELECT * FROM entries WHERE id=?').get(id)).filter(e=>e&&e.category==='Zahlungsgebühren'&&!e.file_key);
-      if(!fees.length)continue;
-      const evidenceKey=modePrefix+'evidence/'+sha(journal.key),old=settings.get(evidenceKey);
-      if(old?.retryAt&&Date.parse(old.retryAt)>Date.now())continue;
-      try{
-        const account=journal.key.split('/')[2],id=journal.key.split('/')[3];let tx=journal.transaction;
-        if(!tx){remote ||= await connection();if(remote.account!==account)throw Error();const rows=await remote.client.list(fees[0].date,fees[0].date);tx=rows.map(normalize).find(r=>r.id===id);}
-        if(!tx?.importable||tx.fingerprint!==journal.fingerprint||tx.id!==id||tx.currency!=='eur'||![tx.amount,tx.fee,tx.net].every(Number.isSafeInteger)||tx.amount-tx.fee!==tx.net||sha(JSON.stringify({id:tx.id,sourceId:tx.sourceId,date:tx.date,kind:tx.kind,currency:tx.currency,amount:tx.amount,fee:tx.fee,net:tx.net}))!==journal.fingerprint)throw Error();
-        for(const entry of fees){
-          const expected=(tx.kind==='fee'?Math.abs(tx.amount):Math.abs(tx.fee));if(entry.amount!==expected||entry.date!==tx.date||entry.type!==(tx.kind==='fee'?(tx.amount<0?'expense':'income'):(tx.fee>0?'expense':'income')))throw Error();
-          const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n/100);
-          const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><style>@page{size:A4;margin:22mm}body{font:12px Arial;color:#18181b;line-height:1.6}h1{font-size:25px}td{padding:8px;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse}.test{border-left:4px solid #dc2626;padding:12px;background:#fef2f2}</style></head><body><p>KLARBUCH${environment.testing?' · TESTUMGEBUNG':''}</p><h1>Stripe-Gebührennachweis</h1><p class="test">${environment.testing?'Automatisch aus bestätigten Stripe-Sandbox-Daten erstellt. Kein Originalbeleg und keine Steuerrechnung von Stripe. Ausschließlich für die Testbuchhaltung.':'Automatisch aus bestätigten Stripe-Live-Transaktionsdaten erstellt. Ergänzender Transaktionsnachweis; kein Originalbeleg und keine Steuerrechnung von Stripe. Die Gebührenrechnung von Stripe bitte zusätzlich aufbewahren.'}</p><table>${[['Datum',tx.date],[environment.testing?'Sandbox-Konto':'Stripe-Konto',account],['Stripe-Transaktion',id],['Zahlung / Quelle',tx.sourceId],['Bruttobetrag',eur(tx.amount)],['Gebühr',eur(tx.fee)],['Nettobetrag',eur(tx.net)],['Zugeordnete Buchung',entry.description],['Buchungsbetrag',eur(entry.amount)],['Buchungs-ID',entry.id],['Daten-Prüfsumme',tx.fingerprint]].map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p>Erstellt am ${esc(new Date().toISOString())}. Die vorhandene Gebührenbuchung wurde um diesen Nachweis ergänzt; es wurde keine neue Ausgabe gebucht.</p></body></html>`;
-          const key='receipts/'+sha(journal.key+':'+entry.id),name=(environment.testing?'Stripe-Testgebuehr_':'Stripe-Gebuehrennachweis_')+id+'.pdf';let bytes;
-          const existing=await store.BUCKET.get(key);if(existing)bytes=Buffer.from(await new Response(existing.body).arrayBuffer());else{const work=path.join(store.dataRoot,'fee-pdf');fs.mkdirSync(work,{recursive:true,mode:0o700});bytes=await renderPdf(html,work);await store.BUCKET.put(key,bytes,{httpMetadata:{contentType:'application/pdf'}});}
-          const db=store.sqlite;db.exec('BEGIN');try{const result=db.prepare('UPDATE entries SET file_key=?,file_name=?,version=version+1 WHERE id=? AND version=? AND file_key IS NULL').run(key,name,entry.id,entry.version);if(result.changes!==1)throw Error();const after=db.prepare('SELECT * FROM entries WHERE id=?').get(entry.id);db.prepare('INSERT INTO audit_events (id,entity,entity_id,action,before_json,after_json,reason,created) VALUES (?,?,?,?,?,?,?,?)').run(crypto.randomUUID(),'entry',entry.id,'attach_stripe_evidence',JSON.stringify(entry),JSON.stringify(after),environment.testing?'Gebührennachweis aus bestätigter Sandbox-Transaktion':'Ergänzender Gebührennachweis aus bestätigter Live-Transaktion',new Date().toISOString());db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
-          settings.set(evidenceKey,{state:'attached',entryId:entry.id,fileKey:key,sha256:sha(bytes),transaction:tx,at:new Date().toISOString()});
+      for (const row of selection) {
+        const key = importPrefix(account) + row.id, entryIds: string[] = [];
+        if (settings.get(key)) fail('Diese Stripe-Transaktion wurde inzwischen übernommen.', 409);
+        let paymentId: string | null = null;
+        if (row.kind === 'fee') entryIds.push(await entry(row, row.amount, 'Zahlungsgebühren', 0));
+        else if (row.invoiceId) {
+          paymentId = 'stripe-' + sha(account + ':' + row.id).slice(0, 50);
+          await book('/api/invoices/' + encodeURIComponent(row.invoiceId) + (row.kind === 'refund' ? '/refund' : '/pay'), {
+            date: row.date,
+            amount: Math.abs(row.amount),
+            idempotencyKey: paymentId,
+          });
+          entryIds.push('payment:' + paymentId);
+          payments++;
+        } else entryIds.push(await entry(row, row.amount, row.kind === 'receipt' ? 'Dienstleistungen' : 'Rückzahlungen', 1));
+        if (row.fee !== 0) {
+          const title = row.fee > 0 ? 'Stripe-Gebühr · ' : 'Stripe-Gebührengutschrift · ';
+          entryIds.push(await entry(row, -row.fee, 'Zahlungsgebühren', 0, title + row.description));
         }
-      }catch{settings.set(evidenceKey,{state:'pending',error:'Stripe-Gebührennachweis ausstehend. Sandbox-Verbindung, Transaktionsdaten und PDF-Erstellung prüfen.',retryAt:new Date(Date.now()+300000).toISOString()});}
+        entries += entryIds.length;
+        const { fingerprint, sourceId, kind, invoiceId } = row;
+        settings.set(key, { transaction: row, account, fingerprint, sourceId, kind, invoiceId, paymentId, entryIds, at: now() });
+      }
+      sqlite.exec('COMMIT');
+      preview = null;
+    } catch (e) {
+      sqlite.exec('ROLLBACK');
+      throw e;
+    }
+    let backupWarning: string | null = null;
+    try {
+      await retryEvidence();
+      await afterImport();
+    } catch {
+      backupWarning =
+        'Buchungen wurden gespeichert. Die anschließende Sicherung ist fehlgeschlagen; bitte unter Ablage & Sicherung erneut sichern.';
+    }
+    return { ok: true, transactions: selection.length, entries, payments, backupWarning };
+  }
+
+  /** Bestätigte Transaktion zu einem Import; ältere Importe haben sie nicht gespeichert und fragen Stripe noch einmal. */
+  async function confirmedTransaction(journal: Row, date: string, connect: () => ReturnType<typeof connection>) {
+    const [, , account, id] = journal.key.split('/');
+    let tx: Transaction | undefined = journal.transaction;
+    if (!tx) {
+      const remote = await connect();
+      if (remote.account !== account) throw Error();
+      tx = (await remote.client.list(date, date)).map(normalize).find(row => row.id === id);
+    }
+    if (!tx?.importable || tx.id !== id || tx.currency !== 'eur' || ![tx.amount, tx.fee, tx.net].every(Number.isSafeInteger)
+      || tx.amount - tx.fee !== tx.net || tx.fingerprint !== journal.fingerprint || fingerprintOf(tx) !== journal.fingerprint) throw Error();
+    return { tx, account: account as string };
+  }
+  async function evidencePdf(key: string, html: string) {
+    const existing = await store.BUCKET.get(key);
+    if (existing) return Buffer.from(await new Response(existing.body as BodyInit).arrayBuffer());
+    const work = path.join(store.dataRoot, 'fee-pdf');
+    fs.mkdirSync(work, { recursive: true, mode: 0o700 });
+    const bytes = await renderPdf(html, work);
+    await store.BUCKET.put(key, bytes, { httpMetadata: { contentType: 'application/pdf' } });
+    return bytes;
+  }
+  /** Hängt Gebührenbuchungen ohne Beleg einen Nachweis aus den bestätigten Stripe-Daten an. */
+  async function retryEvidence() {
+    let remote: Awaited<ReturnType<typeof connection>> | undefined;
+    const readEntry = (id: string) => store.sqlite.prepare('SELECT * FROM entries WHERE id=?').get(id) as Row | undefined;
+    for (const journal of settings.list(modePrefix + 'import/')) {
+      const entries = ((journal.entryIds || []) as string[]).filter(id => !id.startsWith('payment:')).map(readEntry);
+      const fees = entries.filter(entry => entry?.category === 'Zahlungsgebühren' && !entry.file_key) as Row[];
+      if (!fees.length) continue;
+      const evidenceKey = modePrefix + 'evidence/' + sha(journal.key), old = settings.get(evidenceKey);
+      if (old?.retryAt && Date.parse(old.retryAt) > Date.now()) continue;
+      try {
+        const { tx, account } = await confirmedTransaction(journal, fees[0].date, async () => (remote ??= await connection()));
+        const booked = tx.kind === 'fee' ? tx.amount : -tx.fee;
+        for (const entry of fees) {
+          const type = booked < 0 ? 'expense' : 'income';
+          if (entry.amount !== Math.abs(booked) || entry.date !== tx.date || entry.type !== type) throw Error();
+          const key = 'receipts/' + sha(journal.key + ':' + entry.id);
+          const name = (testing ? 'Stripe-Testgebuehr_' : 'Stripe-Gebuehrennachweis_') + tx.id + '.pdf';
+          const bytes = await evidencePdf(key, evidenceHtml(tx, entry, account, testing));
+          transaction(store.sqlite, () => {
+            const result = store.sqlite
+              .prepare('UPDATE entries SET file_key=?,file_name=?,version=version+1 WHERE id=? AND version=? AND file_key IS NULL')
+              .run(key, name, entry.id, entry.version);
+            if (result.changes !== 1) throw Error();
+            const reason = testing
+              ? 'Gebührennachweis aus bestätigter Sandbox-Transaktion'
+              : 'Ergänzender Gebührennachweis aus bestätigter Live-Transaktion';
+            audit(store.DB, 'entry', entry.id, 'attach_stripe_evidence', entry, readEntry(entry.id), reason).execute();
+          });
+          settings.set(evidenceKey, { state: 'attached', entryId: entry.id, fileKey: key, sha256: sha(bytes), transaction: tx, at: now() });
+        }
+      } catch {
+        settings.set(evidenceKey, {
+          state: 'pending',
+          error: 'Stripe-Gebührennachweis ausstehend. Sandbox-Verbindung, Transaktionsdaten und PDF-Erstellung prüfen.',
+          retryAt: new Date(Date.now() + 300000).toISOString(),
+        });
+      }
     }
   }
-  async function route(request) {
-    const u=new URL(request.url),p=u.pathname;
-    if(!p.startsWith('/api/local/stripe/'))return null;
-    if(request.method==='POST'&&request.headers.get('Origin')!==u.origin)fail('Die Anfrage wurde nicht akzeptiert.',403);
-    if(p==='/api/local/stripe/status'&&request.method==='GET') {const c=await credentials.get(),pendingFile=path.join(store.dataRoot,'stripe-sandbox-pending.json');let pending=null;if(!c&&fs.existsSync(pendingFile)){const v=JSON.parse(fs.readFileSync(pendingFile));if(typeof v.claimUrl==='string'&&/^https:\/\/dashboard\.stripe\.com\/onboard_sandbox\/[A-Za-z0-9_/-]+$/.test(v.claimUrl))pending={account:v.account,expires:v.expires,claimUrl:v.claimUrl};}return json({configured:!!c,account:c?.account||null,name:c?.name||null,expires:c?.expires||null,pending:environment.testing?pending:null,testing:environment.testing});}
-    if(request.method!=='POST')fail('Unbekannte Stripe-Funktion.',404);
-    if(p==='/api/local/stripe/connect') {const {key}=await request.json();const client=new StripeClient(key,fetchImpl,environment.testing),account=await client.verify();await credentials.set({key,account,name:environment.testing?'Stripe-Sandbox':'Stripe-Live',connected:new Date().toISOString()});preview=null;return json({ok:true,account});}
-    if(p==='/api/local/stripe/preview')return json(await prepare(await request.json()));
-    if(p==='/api/local/stripe/confirm')return json(await confirm(await request.json()));
-    fail('Unbekannte Stripe-Funktion.',404);
+
+  /** Vorläufige Sandbox, die noch keinem Stripe-Konto zugeordnet ist. */
+  function pendingSandbox() {
+    const file = path.join(store.dataRoot, 'stripe-sandbox-pending.json');
+    if (!testing || !fs.existsSync(file)) return null;
+    const { account, expires, claimUrl } = readJson(file);
+    const valid = typeof claimUrl === 'string' && /^https:\/\/dashboard\.stripe\.com\/onboard_sandbox\/[A-Za-z0-9_/-]+$/.test(claimUrl);
+    return valid ? { account, expires, claimUrl } : null;
   }
-  // Automatic booking of verified payments of automatically sent deposit invoices.
-  // Same preview/confirm path as the manual import; only receipts whose invoice
-  // matches the expected invoice are taken, everything else stays manual.
-  async function autoImport(expected){
-    if(!expected.length)return {transactions:0};
-    const end=today(),from=expected.map(e=>validDate(e.date)&&e.date<=end?e.date:end).sort()[0];
-    const p=await prepare({from,to:end}),items=[];
-    for(const e of expected){const row=p.rows.find(r=>r.id===e.transactionId);if(row&&row.importable&&!row.alreadyImported&&row.kind==='receipt'&&row.invoiceId===e.invoiceId&&!items.some(i=>i.id===row.id))items.push({id:row.id,invoiceId:e.invoiceId});}
-    if(!items.length)return {transactions:0};
-    return confirm({token:p.token,items});
+  async function route(request: Request) {
+    const url = new URL(request.url), prefix = '/api/local/stripe/';
+    if (!url.pathname.startsWith(prefix)) return null;
+    const action = url.pathname.slice(prefix.length), post = request.method === 'POST';
+    if (post && request.headers.get('Origin') !== url.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);
+    if (action === 'status' && request.method === 'GET') {
+      const access = await credentials.get();
+      return json({
+        configured: !!access,
+        account: access?.account || null,
+        name: access?.name || null,
+        expires: access?.expires || null,
+        pending: access ? null : pendingSandbox(),
+        testing,
+      });
+    }
+    if (post && action === 'connect') {
+      const { key } = await request.json() as Row;
+      const account = await new StripeClient(key, fetchImpl, testing).verify();
+      await credentials.set({ key, account, name: accountName, connected: now() });
+      preview = null;
+      return json({ ok: true, account });
+    }
+    if (post && action === 'preview') return json(await prepare(await request.json() as Row));
+    if (post && action === 'confirm') return json(await confirm(await request.json() as Row));
+    fail('Unbekannte Stripe-Funktion.', 404);
   }
-  return {route,retryEvidence,autoImport};
+
+  /**
+   * Bucht bestätigte Zahlungen von selbst verschickter Anzahlungsrechnungen. Derselbe Weg wie beim Import von Hand;
+   * übernommen werden nur Zahlungen, die zur erwarteten Rechnung passen. Alles andere bleibt Handarbeit.
+   */
+  async function autoImport(expected: { transactionId: string; invoiceId: string; date: string }[]) {
+    if (!expected.length) return { transactions: 0 };
+    const to = today(), from = expected.map(item => (validDate(item.date) && item.date <= to ? item.date : to)).sort()[0];
+    const { token, rows } = await prepare({ from, to }), items = new Map<string, { id: string; invoiceId: string }>();
+    for (const { transactionId: id, invoiceId } of expected) {
+      const row = rows.find(candidate => candidate.id === id);
+      if (row?.importable && row.kind === 'receipt' && row.invoiceId === invoiceId) items.set(id, { id, invoiceId });
+    }
+    return items.size ? confirm({ token, items: [...items.values()] }) : { transactions: 0 };
+  }
+  return { route, retryEvidence, autoImport };
+}
+
+function evidenceHtml(tx: Transaction, entry: Row, account: string, testing: boolean) {
+  const rows = [
+    ['Datum', tx.date],
+    [testing ? 'Sandbox-Konto' : 'Stripe-Konto', account],
+    ['Stripe-Transaktion', tx.id],
+    ['Zahlung / Quelle', tx.sourceId],
+    ['Bruttobetrag', eur(tx.amount)],
+    ['Gebühr', eur(tx.fee)],
+    ['Nettobetrag', eur(tx.net)],
+    ['Zugeordnete Buchung', entry.description],
+    ['Buchungsbetrag', eur(entry.amount)],
+    ['Buchungs-ID', entry.id],
+    ['Daten-Prüfsumme', tx.fingerprint],
+  ];
+  const notice = testing
+    ? 'Automatisch aus bestätigten Stripe-Sandbox-Daten erstellt. Kein Originalbeleg und keine Steuerrechnung von Stripe. '
+      + 'Ausschließlich für die Testbuchhaltung.'
+    : 'Automatisch aus bestätigten Stripe-Live-Transaktionsdaten erstellt. Ergänzender Transaktionsnachweis; kein Originalbeleg und '
+      + 'keine Steuerrechnung von Stripe. Die Gebührenrechnung von Stripe bitte zusätzlich aufbewahren.';
+  const style = '@page{size:A4;margin:22mm}body{font:12px Arial;color:#18181b;line-height:1.6}h1{font-size:25px}'
+    + 'td{padding:8px;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse}'
+    + '.test{border-left:4px solid #dc2626;padding:12px;background:#fef2f2}';
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>${style}</style></head><body>`
+    + `<p>KLARBUCH${testing ? ' · TESTUMGEBUNG' : ''}</p><h1>Stripe-Gebührennachweis</h1><p class="test">${notice}</p>`
+    + `<table>${rows.map(([name, value]) => `<tr><td>${esc(name)}</td><td>${esc(value)}</td></tr>`).join('')}</table>`
+    + `<p>Erstellt am ${esc(now())}. Die vorhandene Gebührenbuchung wurde um diesen Nachweis ergänzt; `
+    + 'es wurde keine neue Ausgabe gebucht.</p></body></html>';
 }
