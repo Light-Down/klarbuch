@@ -40,69 +40,46 @@ export type TaxInput = {
   sharedMonths: number;
 } & Record<AnnualField, number>;
 
+type Numbers<Field extends string> = Record<Field, number>;
 /** Anlage mit der Abschreibung des Jahres. */
-export interface Asset {
-  name: string; date: string; cost: number; business_percent: number; years: number; method: string; depreciation: number;
-}
+export type Asset = { name: string; date: string; method: string } & Numbers<'cost' | 'business_percent' | 'years' | 'depreciation'>;
 /** Geschäftszahlen aus der Jahresvorbereitung. pending und unassigned: Anschaffungen, über die noch zu entscheiden ist. */
-export interface Business {
-  preliminaryResult: number; income: number; operatingExpense: number; depreciation: number;
+export type Business = Numbers<'preliminaryResult' | 'income' | 'operatingExpense' | 'depreciation'> & {
   pending?: unknown[]; unassigned?: unknown[]; assets?: Asset[];
-}
-export interface TaxParts { incomeTax: number; churchTax: number; soli: number }
-export interface Burden extends TaxParts { taxable: number; hardship: number; total: number }
-export interface Scenario {
+};
+export type TaxParts = Numbers<'incomeTax' | 'churchTax' | 'soli'>;
+export type Burden = TaxParts & Numbers<'taxable' | 'hardship' | 'total'>;
+export type Scenario = {
   id: 'flat' | 'individual';
-  wages: number;
-  employment: number;
-  retirement: number;
-  basicHealth: number;
-  healthDeduction: number;
-  otherSpecial: number;
-  deductions: number;
   withBusiness: Burden;
   withoutBusiness: Burden;
-  additionalBusinessTax: number;
   /** Bisher gezahlt; expectedPaid rechnet geplante Monate mit. */
   paid: TaxParts;
   expectedPaid: TaxParts;
   balances: TaxParts;
-  owed: number;
-  reserve: number;
-  remainingMonths: number;
-  monthlyReserve: number;
-}
-export interface TaxResult {
-  year: number;
-  tariffYear: number;
+} & Numbers<'wages' | 'employment' | 'retirement' | 'basicHealth' | 'healthDeduction' | 'otherSpecial' | 'deductions'>
+  & Numbers<'additionalBusinessTax' | 'owed' | 'reserve' | 'remainingMonths' | 'monthlyReserve'>;
+export type TaxResult = {
   provisional: boolean;
-  basicAllowance: number;
-  gross: number;
-  taxableGross: number;
-  minijob: number;
-  totalGrossIncome: number;
-  actualGross: number;
-  plannedGross: number;
   business: Business;
-  profitBeforeAllowances: number;
-  allowances: { homeOffice: number; shared: number; total: number };
-  profit: number;
+  allowances: Numbers<'homeOffice' | 'shared' | 'total'>;
   missingMonths: number[];
   warnings: string[];
   complete: boolean;
   scenarios: Scenario[];
   sources: string[][];
-}
+} & Numbers<'year' | 'tariffYear' | 'basicAllowance' | 'gross' | 'taxableGross' | 'minijob' | 'totalGrossIncome'>
+  & Numbers<'actualGross' | 'plannedGross' | 'profitBeforeAllowances' | 'profit'>;
 
-export interface ElsterBooking { kind: 'booking'; date: string; description: string; category: string; amount: number; note: string }
-export interface ElsterCalc { kind: 'calc'; label: string; calc: string; gross: number; share: number; amount: number }
+export type ElsterBooking = { kind: 'booking'; note: string; amount: number } & Record<'date' | 'description' | 'category', string>;
+export type ElsterCalc = { kind: 'calc'; label: string; calc: string } & Numbers<'gross' | 'share' | 'amount'>;
 export type ElsterDetail = ElsterBooking | ElsterCalc;
 /** `entry` ist der Text für das Feld, auch „leer lassen“ oder „laut Bescheinigung“. Leer: gerechneter Wert oder selbst auszufüllen. */
-export interface ElsterItem {
-  key: string; line: number | null; field: string; amount: number | null; entry: string | null; hint: string; sum: boolean; details: ElsterDetail[];
-}
-export interface ElsterGroup { id: string; form: string; lead: string; items: ElsterItem[] }
-export interface ElsterCheck { level: 'todo' | 'info'; title: string; text: string }
+export type ElsterItem = { key: string; line: number | null; field: string; amount: number | null; entry: string | null } & {
+  hint: string; sum: boolean; details: ElsterDetail[];
+};
+export type ElsterGroup = { id: string; form: string; lead: string; items: ElsterItem[] };
+export type ElsterCheck = { level: 'todo' | 'info'; title: string; text: string };
 export interface Elster {
   year: number;
   /** Jahr des Vordrucks, zu dem die Zeilennummern gehören. null: für dieses Jahr sind noch keine Zeilen hinterlegt. */
@@ -124,18 +101,16 @@ export interface Elster {
   footer: string;
 }
 
-export interface PayrollEvidence {
-  main: { period: string; gross: number; taxableGross: number; net: number; payout: number }[];
+export type PayrollEvidence = {
+  main: ({ period: string } & Numbers<'gross' | 'taxableGross' | 'net' | 'payout'>)[];
   minijob: { period: string; date: string; amount: number }[];
-}
-export interface Suggestions {
+};
+export type Suggestions = Numbers<'income' | 'expense'> & {
   openInvoices: { number: string; customer: string; open: number }[];
-  income: number;
   recurring: { description: string; perMonth: number; months: number[]; amount: number }[];
-  expense: number;
-}
+};
 /** none: Beleg ohne Umsatzsteuer, unknown: kein ausgelesener Beleg, shown: Umsatzsteuer steht drauf. */
-export interface ForeignService { vendor: string; gross: number; count: number; status: 'none' | 'unknown' | 'shown' }
+export type ForeignService = { vendor: string; gross: number; count: number; status: 'none' | 'unknown' | 'shown' };
 /** Antwort von GET /api/local/income-tax. */
 export interface TaxData {
   taxNotes: [name: string, hint: string][];
@@ -148,14 +123,14 @@ export interface TaxData {
   carriedFrom: number | null;
 }
 /** Antwort von GET /api/local/income-tax/reserve. */
-export interface Reserve {
-  month: string; year: number; provisional: boolean; carried: boolean; rate: number; scenario: Scenario['id']; uncertain: boolean;
-  monthIncome: number; monthReserve: number; stillOpen: number; monthlyReserve: number; owed: number; complete: boolean;
+export type Reserve = Record<'provisional' | 'carried' | 'uncertain' | 'complete', boolean> & {
+  month: string;
+  scenario: Scenario['id'];
   payments: { id: string; date: string; description: string; amount: number; reserve: number }[];
-}
+} & Numbers<'year' | 'rate' | 'monthIncome' | 'monthReserve' | 'stillOpen' | 'monthlyReserve' | 'owed'>;
 /** Antwort von /api/tax: Umsatz und Grenze nach § 19 UStG. */
-export interface TurnoverLimit {
-  year: number; current: number; previousRecorded: number; prior: number; limit: number; founding: boolean; reserve: number;
+export type TurnoverLimit = Numbers<'year' | 'current' | 'previousRecorded' | 'prior' | 'limit' | 'reserve'> & {
+  founding: boolean;
   status: 'unconfigured' | 'ineligible' | 'exceeded' | 'near' | 'ok';
-  config: { startYear?: number; priorTurnover?: number; estimatedTax?: number; paidAdvances?: number };
-}
+  config: Partial<Numbers<'startYear' | 'priorTurnover' | 'estimatedTax' | 'paidAdvances'>>;
+};

@@ -1,9 +1,10 @@
 // Das Ergebnis in Worten: Nachzahlung, Erstattung oder Spanne bei ungeklärtem Minijob.
 import { euroWhole } from '../../lib/format';
-import type { TaxResult } from './types';
+import type { TaxResult } from '../../../../server/tax/model.ts';
+import { owedRange } from './summary';
 
 export function headline(result: TaxResult) {
-  const owed = result.scenarios.map(item => item.owed), low = Math.min(...owed), high = Math.max(...owed);
+  const { low, high } = owedRange(result);
   if (low !== high) {
     if (low >= 0) return `${euroWhole(low)} bis ${euroWhole(high)} Nachzahlung`;
     if (high <= 0) return `${euroWhole(-high)} bis ${euroWhole(-low)} Erstattung`;

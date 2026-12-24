@@ -4,7 +4,7 @@ import { date, euro, month as monthTitle, monthNames, plural } from '../../lib/f
 import { Button, Card, Dialog, MoneyField, Row, Select, Status, toast, type Tone } from '../../ui';
 import { fillZeros, withState } from './input';
 import type { Change } from './Inputs';
-import type { MonthField, MonthState, PayrollEvidence, TaxInput, TaxMonth } from './types';
+import type { MonthField, MonthState, PayrollEvidence, TaxInput, TaxMonth } from '../../../../server/tax/model.ts';
 
 const states: [MonthState, string, Tone][] = [['actual', 'Abgerechnet', 'ok'], ['planned', 'Geplant', 'info'], ['missing', 'Noch offen', 'warn'], ['none', 'Kein Einkommen', 'neutral']];
 const wageFields: [MonthField, string][] = [['gross', 'Gesamtbrutto'], ['taxableGross', 'Steuer-Brutto'], ['wageTax', 'Lohnsteuer'], ['churchTax', 'Kirchensteuer'], ['soli', 'Soli'], ['miniGross', 'Minijob brutto']];
