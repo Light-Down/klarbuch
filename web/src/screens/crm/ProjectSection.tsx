@@ -24,8 +24,8 @@ function State({ project, onDirty }: { project: Project; onDirty: OnDirty }) {
   // Nur geänderte Felder merken: Kommt nebenbei ein neuer Stand vom Server, bleibt die Eingabe stehen.
   const [draft, setDraft] = useState<Partial<Pick<Project, 'stage' | 'nextDate' | 'nextStep'>>>({}), save = useSaveProject('Vorgang gespeichert.');
   const now = { stage: project.stage, nextDate: project.nextDate ?? '', nextStep: project.nextStep ?? '' }, shown = { ...now, ...draft };
-  const dirty = shown.stage !== now.stage || shown.nextDate !== now.nextDate || shown.nextStep !== now.nextStep, set = (changes: typeof draft) => setDraft(old => ({ ...old, ...changes }));
-  const changed = { ...(shown.stage !== now.stage && { stage: shown.stage }), ...(shown.nextDate !== now.nextDate && { nextDate: shown.nextDate }), ...(shown.nextStep !== now.nextStep && { nextStep: shown.nextStep }) };
+  const changed: typeof draft = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== now[key as keyof typeof now]));
+  const dirty = Object.keys(changed).length > 0, set = (changes: typeof draft) => setDraft(old => ({ ...old, ...changes }));
   useReportDirty(project.id + '/state', dirty, onDirty);
   return (
     <Card title="Status und Wiedervorlage">

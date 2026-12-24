@@ -2,8 +2,9 @@
 import { useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import { date, dateShort, dateTime, daysBetween, today } from '../../lib/format';
-import { Button, Callout, Status, type Tone, ScreenTabs } from '../../ui';
-import { initials, isDue, overdueDays, replies, sourceNames, stageNames, type Channel, type CrmInvoice, type Project, type Source, type Stage, type Sync } from './crm';
+import { setQuery } from '../../lib/router';
+import { Button, Callout, ScreenTabs, SearchField, Segment, Status, type Tone } from '../../ui';
+import { initials, isDue, overdueDays, replies, sourceNames, stageNames, type CrmInvoice, type Project, type Source, type Stage, type Sync } from './crm';
 import { useAnswered } from './data';
 import './crm.css';
 
@@ -47,21 +48,42 @@ export function InvoiceStatus({ invoice, prefix = '' }: { invoice: CrmInvoice; p
   return <Status tone={tone}>{prefix ? prefix + ' ' + text : text[0]!.toUpperCase() + text.slice(1)}</Status>;
 }
 
-const channelIcon: Record<Channel, 'email' | 'phone' | 'whatsapp'> = { email: 'email', phone: 'phone', whatsapp: 'whatsapp' };
 type Person = Parameters<typeof replies>[0];
 /** Antippbare Wege zum Antworten. project: neue Anfrage, die danach auf „In Kontakt“ gesetzt werden kann. compact zeigt nur den besten Weg. */
 export function ReplyLinks({ person, project, compact }: { person: Person; project?: Project | undefined; compact?: boolean }) {
   const answered = useAnswered(), list = replies(person);
   return <>{(compact ? list.slice(0, 1) : list).map(reply => (
-    <a key={reply.channel} className={'ko-btn ' + (compact ? 'ko-btn--secondary crm-reply' : 'ko-btn--secondary')} href={reply.href} {...(reply.channel === 'whatsapp' && { target: '_blank', rel: 'noopener' })}
+    <a key={reply.channel} className={'ko-btn ko-btn--secondary' + (compact ? ' crm-reply' : '')} href={reply.href} {...(reply.channel === 'whatsapp' && { target: '_blank', rel: 'noopener' })}
       aria-label={compact ? person.name + ' antworten: ' + reply.name : undefined} onClick={() => { if (project) void answered(project); }}>
-      <CrmIcon name={channelIcon[reply.channel]} /><span>{compact ? 'Antworten' : reply.name}</span>
+      <CrmIcon name={reply.channel} /><span>{compact ? 'Antworten' : reply.name}</span>
     </a>
   ))}</>;
 }
 
+const areas = [['leads', 'Leads'], ['customers', 'Kunden'], ['contracts', 'Verträge']] as const;
 /** Wechsel zwischen den drei Bereichen am Handy. */
-export const CrmTabs = ({ current }: { current: 'leads' | 'customers' | 'contracts' }) => <ScreenTabs label="CRM" current={current} tabs={([['leads', 'Leads'], ['customers', 'Kunden'], ['contracts', 'Verträge']] as const).map(([id, name]) => ({ id, name, to: 'crm/' + id }))} />;
+export const CrmTabs = ({ current }: { current: (typeof areas)[number][0] }) => <ScreenTabs label="CRM" current={current} tabs={areas.map(([id, name]) => ({ id, name, to: 'crm/' + id }))} />;
+
+interface FilterBarProps<T extends string> { label: string; param: string; standard: T; value: T; filters: (readonly [value: T, name: string, count: number])[]; placeholder: string; search: string }
+/** Filter mit Anzahl und Suche über einer Liste. Beides steht in der Adresse, die Voreinstellung (standard) nicht. */
+export const FilterBar = <T extends string>({ label, param, standard, value, filters, placeholder, search }: FilterBarProps<T>) => (
+  <div className="filter-bar">
+    <Segment label={label === 'Leads' ? 'Status' : label + ' filtern'} value={value} onValue={next => setQuery({ [param]: next === standard ? null : next })}
+      options={filters.map(([key, name, count]) => [key, <>{name} <span className="ko-count">{count}</span></>] as const)} />
+    <SearchField label={label + ' suchen'} placeholder={placeholder} value={search} onValue={q => setQuery({ q })} />
+  </div>
+);
+/** Adresse der Akte zu einem Kunden oder Vorgang. Filter und Suche der Liste bleiben für den Rückweg stehen. */
+export const fileLink = (screen: string, query: URLSearchParams, id?: string) => {
+  const next = new URLSearchParams([...query].filter(([key]) => key !== 'id'));
+  if (id) next.set('id', id);
+  return screen + (next.size ? '?' + next : '');
+};
+
+/** Angaben als Liste: [Name, Wert, Klasse]. Zeilen ohne Wert entfallen. */
+export const Details = ({ rows }: { rows: [name: string, value: ReactNode, className?: string][] }) => (
+  <dl className="crm-details">{rows.map(([name, value, className]) => value && <div key={name}><dt>{name}</dt><dd className={className}>{value}</dd></div>)}</dl>
+);
 
 /** Stand des Abgleichs mit der Website. off: Hinweis, wenn er in dieser Umgebung nicht läuft. */
 export function SyncState({ sync, off }: { sync: Sync; off: string }) {

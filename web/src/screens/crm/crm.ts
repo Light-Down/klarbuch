@@ -1,5 +1,6 @@
 // Regeln des CRM ohne React: Beträge je Kunde, Fälligkeiten, Gruppen, Links zum Antworten.
 // Beträge sind ganze Cent, Tage 'JJJJ-MM-TT'. Der heutige Tag wird immer übergeben (day).
+import { daysBetween } from '../../lib/format.ts';
 
 export type Stage = 'new' | 'contacted' | 'booked' | 'completed' | 'archived';
 export type Source = 'manual' | 'whatsapp' | 'phone' | 'email' | 'website' | 'contract' | 'accounting';
@@ -28,12 +29,11 @@ export const stages = Object.keys(stageNames) as Stage[];
 export const sourceNames: Record<Source, string> = { manual: 'Manuell', whatsapp: 'WhatsApp', phone: 'Telefon', email: 'Direktmail', website: 'Matchmaker-Formular', contract: 'Matchmaker-Vertrag', accounting: 'Buchhaltung' };
 export const kindNames: Record<CrmInvoice['kind'], string> = { standard: 'Rechnung', advance: 'Anzahlung', final: 'Schlussrechnung', cancellation: 'Storno' };
 
-const days = (from: string, to: string) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 864e5);
-const isClosed = (project: Project) => project.stage === 'completed' || project.stage === 'archived';
+export const isClosed = (project: Project) => project.stage === 'completed' || project.stage === 'archived';
 
 /** Zählt als berechnet: ausgestellt, nicht storniert, kein Storno. */
 export const isBilled = (invoice: CrmInvoice) => Boolean(invoice.number) && invoice.status !== 'cancelled' && invoice.status !== 'draft' && invoice.kind !== 'cancellation';
-export const overdueDays = (invoice: CrmInvoice, day: string) => isBilled(invoice) && invoice.remaining > 0 && invoice.dueDate && invoice.dueDate < day ? days(invoice.dueDate, day) : 0;
+export const overdueDays = (invoice: CrmInvoice, day: string) => isBilled(invoice) && invoice.remaining > 0 && invoice.dueDate && invoice.dueDate < day ? daysBetween(invoice.dueDate, day) : 0;
 export function totals(invoices: CrmInvoice[]) {
   const billed = invoices.filter(isBilled), sum = (value: (invoice: CrmInvoice) => number) => billed.reduce((all, invoice) => all + value(invoice), 0);
   return { billed: sum(invoice => invoice.amount), open: sum(invoice => invoice.remaining), paid: sum(invoice => invoice.amount - invoice.remaining) };
