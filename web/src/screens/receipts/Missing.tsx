@@ -6,13 +6,12 @@ import { date, month } from '../../lib/format';
 import { Button, Card, Dialog, Empty, FileButton, Link, Loaded, Money, Row, toast } from '../../ui';
 import { prepareFile, receiptTypes } from './image';
 import { YearSelect } from './Library';
-import { byMonth, signedAmount } from './logic';
-import { DropZone, PlusIcon } from './parts';
+import { byMonth, signedAmount, withoutReceipt } from './logic';
+import { DropZone, More, PlusIcon, step } from './parts';
 import type { Cut } from './scan/photo';
 
 const loadCropper = () => import('./scan/Cropper'), Cropper = lazy(() => loadCropper().then(module => ({ default: module.Cropper })));
 
-const step = 50;
 /** Zahlungen aus Rechnungen lassen sich nicht einzeln ändern, ihr Beleg gehört zur Rechnung. */
 const fromInvoice = (entry: Entry) => /^(invpay|payment):/.test(entry.id);
 
@@ -46,12 +45,12 @@ export default function Missing({ year }: { year: string }) {
     <>
       <div className="filter-bar"><p className="ko-muted">Zu jeder geschäftlichen Buchung gehört fürs Finanzamt ein Beleg.</p><YearSelect year={year} /></div>
       <Loaded query={entries} lines={6}>{all => {
-        const items = all.filter(entry => (year === 'alle' || entry.date.startsWith(year)) && entry.classification !== 'private' && !entry.file_name).sort((a, b) => b.date.localeCompare(a.date)), chosen = items.find(entry => entry.id === open);
+        const items = withoutReceipt(all, year), chosen = items.find(entry => entry.id === open);
         if (!items.length) return <Card><Empty title="Alles da"><p>Zu jeder Buchung gibt es einen Beleg.</p></Empty></Card>;
         return (
           <>
             {byMonth(items.slice(0, limit)).map(([key, list]) => <Card key={key} title={month(key)} flush><ul className="plain-list">{list.map(entry => <li key={entry.id}><Row icon={<PlusIcon />} title={entry.description} meta={[date(entry.date), entry.category].filter(Boolean).join(' · ')} right={<Money cent={signedAmount(entry.amount, entry.type)} signed />} onClick={() => setOpen(entry.id)} /></li>)}</ul></Card>)}
-            {items.length > limit && <div className="actions"><Button onClick={() => setLimit(limit + step)}>Mehr anzeigen</Button><span className="ko-muted">{limit} von {items.length}</span></div>}
+            <More limit={limit} total={items.length} onLimit={setLimit} counted />
             {chosen && <Attach entry={chosen} onClose={() => setOpen('')} />}
           </>
         );

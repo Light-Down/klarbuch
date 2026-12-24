@@ -1,6 +1,5 @@
 // Belege: prüfen, buchen, ablegen, nachreichen, benennen, Dokumente, Gmail und Scan. KI und Postfach sind Attrappen.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { groupDrafts, shortVendor, statusOf, twins, whatOf } from '../../web/src/screens/receipts/logic.ts';
 import { day, drawReceipt, makePdf, read, startAi, upload } from '../fixtures/belege-ki.mjs';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';

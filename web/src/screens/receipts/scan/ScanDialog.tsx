@@ -6,11 +6,12 @@ import { api } from '../../../api/client';
 import { navigate } from '../../../lib/router';
 import { Button, Callout, Dialog, FileButton, TextArea, toast } from '../../../ui';
 import { DropZone, ScanIcon } from '../parts';
-import type { ScanAnswer } from '../types';
+import type { ScanAnswer } from '../../../../../server/receipts/types.ts';
 import { Cropper } from './Cropper';
 import { describe, type Outcome } from './describe';
 import { warmUp } from './detect';
-import { cutOut, isPicture, type Cut } from './photo';
+import { isPicture } from '../image';
+import { cutOut, type Cut } from './photo';
 import './scan.css';
 
 /** Am Rechner öffnet „Foto aufnehmen“ keine Kamera, dort gibt es nur die Dateiauswahl. */
