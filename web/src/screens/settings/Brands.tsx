@@ -6,14 +6,14 @@ import { Button, Callout, Card, Empty, Field, FileButton, Link, Loaded, Segment,
 import { needsPassword, newBrand, renameTemplates } from './logic';
 import { readLogo } from './logo';
 import type { AreaProps } from './screen';
-import type { Brand, Brands as BrandList, TemplateKind } from './types';
+import type { Brand, Brands as BrandList, Mailboxes, TemplateKind } from './types';
 
 const path = 'settings?bereich=marken', designs = [['classic', 'Klassisch'], ['matchmaker-v1', 'Matchmaker: Weiß, Anthrazit und Akzent'], ['true-love-v1', 'True Love: Editorial'], ['olenberg-media-v1', 'Olenberg Media: Weiß und Blau, mit QR-Code']] as const;
 
-function Mailbox({ brand }: { brand: Brand }) {
-  if (brand.smtpStatus?.state === 'failed') return <Status tone="bad">Postfach prüfen</Status>;
-  if (brand.smtpStatus?.state === 'verified' && brand.passwordConfigured) return <Status tone="ok">Postfach geprüft</Status>;
-  return brand.passwordConfigured ? <Status tone="info">Passwort gespeichert</Status> : <Status tone="warn">Postfach fehlt</Status>;
+export function MailboxState({ access }: { access: Pick<Brand, 'smtp' | 'smtpStatus' | 'passwordConfigured'> }) {
+  if (access.smtpStatus?.state === 'failed') return <Status tone="bad">Postfach prüfen</Status>;
+  if (access.smtpStatus?.state === 'verified' && access.passwordConfigured) return <Status tone="ok">Postfach geprüft</Status>;
+  return access.passwordConfigured ? <Status tone="info">Passwort gespeichert</Status> : <Status tone="warn">{access.smtp.host ? 'Passwort fehlt' : 'Postfach fehlt'}</Status>;
 }
 
 export default function Brands({ query }: AreaProps) {
@@ -31,7 +31,7 @@ export default function Brands({ query }: AreaProps) {
               <Link key={item.id} to={path + '&marke=' + encodeURIComponent(item.id)} className="row">
                 <span className="brand-dot" style={{ background: item.color }} aria-hidden="true" />
                 <span className="row-main"><span className="row-title">{item.name}</span><span className="row-meta">{item.from}</span></span>
-                <span className="row-right"><Mailbox brand={item} /></span>
+                <span className="row-right"><MailboxState access={item} /></span>
               </Link>
             ))}</Card><div className="actions"><Link to={path + '&marke=neu'} kind="secondary">Weitere Marke anlegen</Link></div></>}
         </div>
@@ -48,6 +48,9 @@ function BrandForm({ saved, current, archiveBcc }: { saved: Brand; current: Bran
   const change = (next: Partial<Brand>) => setValue(now => ({ ...now, ...next })), smtp = (next: Partial<Brand['smtp']>) => setValue(now => ({ ...now, smtp: { ...now.smtp, ...next } }));
   const dirty = editable(value) !== editable(base) || !!password, isNew = !base.id, state = current ?? base;
   useLeaveGuard(dirty);
+  const boxes = useApi<Mailboxes>('local/mailboxes').data?.mailboxes ?? [], box = value.mailboxId ? boxes.find(item => item.id === value.mailboxId) : undefined;
+  // Beim Wechsel zurück zum eigenen Zugang gilt wieder, was vorher in der Marke stand.
+  const chooseBox = (id: string) => { const next = boxes.find(item => item.id === id); setPassword(''); change(next ? { mailboxId: next.id, from: next.from, smtp: next.smtp } : { mailboxId: '', ...(base.mailboxId ? { smtp: { host: '', port: 587, user: '' } } : { from: base.from, smtp: base.smtp }) }); };
   const save = useAction(() => {
     const { passwordConfigured, smtpStatus, id, ...fields } = value;
     return api<{ profile: Brand; passwordConfigured: boolean }>('local/invoice-profiles', { body: { ...fields, ...(id && { id }), products: current?.products ?? [], password } });
@@ -68,10 +71,10 @@ function BrandForm({ saved, current, archiveBcc }: { saved: Brand; current: Bran
     <form className="stack" onSubmit={event => { event.preventDefault(); if (emptyTemplate) toast('Bitte alle Nachrichten ausfüllen.', 'error'); else void save.run(); }}
       onInvalid={event => { const fold = (event.target as HTMLElement).closest('details'); if (fold) fold.open = true; }}>
       <div className="actions"><Link to={path} className="plain-link">Alle Marken</Link></div>
-      <Card title={base.name || 'Neue Marke'} action={!isNew && <Mailbox brand={state} />}>
+      <Card title={base.name || 'Neue Marke'} action={!isNew && <MailboxState access={state} />}>
         <div className="form-grid">
           <TextField label="Name der Marke" fieldClass="full" required maxLength={250} value={value.name} onValue={name => setValue(now => ({ ...now, name, emailTemplates: renameTemplates(now.emailTemplates, now.name, name, now.invoiceDesign) }))} />
-          <TextField label="Absenderadresse" type="email" required maxLength={250} value={value.from} onValue={from => change({ from })} />
+          <TextField label="Absenderadresse" type="email" required maxLength={250} value={value.from} onValue={from => change({ from })} readOnly={!!value.mailboxId} hint={value.mailboxId ? 'Kommt aus dem gewählten Postfach.' : undefined} />
           <TextField label="Antwortadresse" hint="Freiwillig. Sonst gehen Antworten an die Absenderadresse." type="email" maxLength={250} value={value.replyTo} onValue={replyTo => change({ replyTo })} />
         </div>
       </Card>
@@ -95,6 +98,9 @@ function BrandForm({ saved, current, archiveBcc }: { saved: Brand; current: Bran
       </Card>
       <Card title="E-Mail">
         <Fold title="Postfach (SMTP)" open={isNew || !base.passwordConfigured || state.smtpStatus?.state === 'failed'}>
+          <Select label="Senden über" value={value.mailboxId ?? ''} onValue={chooseBox} options={[['', 'Eigener Zugang nur für diese Marke'], ...boxes.map(item => [item.id, item.from] as const)]}
+            hint={boxes.length ? undefined : 'Unter Einstellungen → Postfächer kannst du Adressen anlegen und für mehrere Marken nutzen.'} />
+          {value.mailboxId ? box && <div className="actions"><MailboxState access={box} /><Link to={'settings?bereich=postfaecher&postfach=' + encodeURIComponent(box.id)} kind="secondary" small>Postfach öffnen</Link></div> : <>
           {state.smtpStatus?.state === 'failed' && <Callout tone="bad"><p>{state.smtpStatus.error}</p></Callout>}
           <div className="form-grid">
             <TextField label="SMTP-Server" placeholder="smtp.dein-anbieter.de" maxLength={250} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={value.smtp.host} onValue={host => smtp({ host })} />
@@ -104,6 +110,7 @@ function BrandForm({ saved, current, archiveBcc }: { saved: Brand; current: Bran
               hint={needsPassword(base, value) && !password ? 'Du hast Server, Login oder Absender geändert. Bitte das Passwort neu eingeben.' : 'Liegt nur im geschützten Schlüsselspeicher. Klarbuch zeigt es nie an.'} />
           </div>
           {!isNew && <div className="actions"><Button busy={verify.busy} disabled={dirty} onClick={() => void verify.run()}>{verify.busy ? 'Wird geprüft …' : 'Postfach prüfen'}</Button><span className="ko-muted">{dirty ? 'Zuerst speichern.' : 'Prüft nur die Anmeldung. Es wird keine E-Mail verschickt.'}</span></div>}
+          </>}
         </Fold>
         <Fold title="Nachrichten an Kunden">
           <Segment label="Art der Rechnung" value={kind} onValue={setKind} options={[['standard', 'Rechnung'], ['advance', 'Anzahlung'], ['final', 'Schlussrechnung']]} />

@@ -2,6 +2,7 @@ import { Icon } from '../../shell/areas';
 const paths = {
   sender: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   brands: 'M3 5h18v14H3zM3 7l9 6 9-6',
+  outbox: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
   limits: 'M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0',
   old: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 18v-6M9 15h6',
   bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
