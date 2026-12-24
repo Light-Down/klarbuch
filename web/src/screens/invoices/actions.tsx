@@ -7,26 +7,25 @@ import { openFile } from '../../lib/files';
 import { navigate } from '../../lib/router';
 import { confirm, toast } from '../../ui';
 import { CancelDialog, PaymentDialog } from './dialogs';
-import { canConfirmPayment, type DocumentKind } from './send/mail';
-import { can, kindName, type Item, type Row, type Step } from './logic';
+import type { DocumentKind } from './send/mail';
+import { can, invoicePath, kindName, type Item, type Row, type Step } from './logic';
 
 const PayDialog = lazy(() => import('./PayDialog'));
 const SendDialog = lazy(() => import('./send/SendDialog').then(module => ({ default: module.SendDialog })));
-const invoicePath = (item: Item, action: string) => 'invoices/' + encodeURIComponent(item.row.id) + '/' + action;
-const open = (row: Row) => navigate('invoices/' + encodeURIComponent(row.id) + (row.number ? '' : '/edit'));
+const open = (row: Row) => navigate(invoicePath(row.id, row.number ? '' : 'edit'));
 
 type Shown = { type: 'pay' | 'refund' | 'cancel' | 'send' | 'link'; item: Item; document?: DocumentKind };
 
 export function useInvoiceActions() {
   const [shown, setShown] = useState<Shown | null>(null), [target, setTarget] = useState<string | null>(null), close = () => setShown(null);
-  const issue = useAction((item: Item) => api<Row>(invoicePath(item, 'issue'), { body: {} }), { success: row => 'Rechnung ' + row.number + ' ausgestellt.', onDone: row => void open(row) });
-  const final = useAction((item: Item) => api<{ draft: Row | null }>('local/' + invoicePath(item, 'final-draft'), { body: {} }).then(answer => ({ ...answer, item })), {
+  const issue = useAction((item: Item) => api<Row>(invoicePath(item.row.id, 'issue'), { body: {} }), { success: row => 'Rechnung ' + row.number + ' ausgestellt.', onDone: row => void open(row) });
+  const final = useAction((item: Item) => api<{ draft: Row | null }>('local/' + invoicePath(item.row.id, 'final-draft'), { body: {} }).then(answer => ({ ...answer, item })), {
     // Alte Anzahlungen kennen den Gesamtauftrag nicht: Dann füllt der Editor die Schlussrechnung vor, statt sie anzulegen.
     onDone: ({ draft, item }) => { if (draft) void open(draft); else void navigate('invoices/new?kind=final&advance=' + encodeURIComponent(item.row.id)); }
   });
-  const replace = useAction((item: Item) => api<Row>(invoicePath(item, 'replacement'), { body: {} }), { success: row => row.number ? 'Die Ersatzrechnung ist schon ausgestellt.' : 'Ersatzentwurf ist bereit. Bitte prüfen und danach ausstellen.', onDone: row => void open(row) });
-  const remove = useAction((item: Item) => api('local/' + invoicePath(item, 'delete-draft'), { body: { version: item.row.version } }), { success: 'Entwurf gelöscht. Du findest ihn unter „Gelöschte Entwürfe“.', onDone: () => void navigate('invoices') });
-  const restore = useAction((item: Item) => api('local/' + invoicePath(item, 'restore-draft'), { body: { version: item.row.version } }), { success: 'Entwurf wiederhergestellt.' });
+  const replace = useAction((item: Item) => api<Row>(invoicePath(item.row.id, 'replacement'), { body: {} }), { success: row => row.number ? 'Die Ersatzrechnung ist schon ausgestellt.' : 'Ersatzentwurf ist bereit. Bitte prüfen und danach ausstellen.', onDone: row => void open(row) });
+  const remove = useAction((item: Item) => api('local/' + invoicePath(item.row.id, 'delete-draft'), { body: { version: item.row.version } }), { success: 'Entwurf gelöscht. Du findest ihn unter „Gelöschte Entwürfe“.', onDone: () => void navigate('invoices') });
+  const restore = useAction((item: Item) => api('local/' + invoicePath(item.row.id, 'restore-draft'), { body: { version: item.row.version } }), { success: 'Entwurf wiederhergestellt.' });
   const busy = issue.busy || final.busy || replace.busy || remove.busy || restore.busy;
 
   async function run(what: Step | 'cancel' | 'link' | 'remove' | 'restore', item: Item) {
@@ -49,9 +48,9 @@ export function useInvoiceActions() {
     const { row } = item, allowed = can(item), entry = (what: Parameters<typeof run>[0], name: string, danger = false) => what !== except && { name, danger, onSelect: () => void run(what, item) };
     return [
       allowed.draft && entry('issue', 'Ausstellen'),
-      allowed.draft && { name: 'Bearbeiten', onSelect: () => void navigate(invoicePath(item, 'edit')) },
+      allowed.draft && { name: 'Bearbeiten', onSelect: () => void navigate(invoicePath(item.row.id, 'edit')) },
       allowed.send && entry('send', 'Senden: PDF, Link oder E-Mail'),
-      allowed.send && canConfirmPayment(row as Invoice) && { name: 'Zahlungsbestätigung senden', onSelect: () => setShown({ type: 'send', item, document: 'receipt' }) },
+      allowed.send && allowed.confirmation && { name: 'Zahlungsbestätigung senden', onSelect: () => setShown({ type: 'send', item, document: 'receipt' }) },
       allowed.pay && entry('pay', 'Zahlung erfassen'),
       allowed.pay && entry('link', 'Zahlungslink und QR-Code'),
       allowed.final && entry('final', !item.final ? 'Schlussrechnung vorbereiten' : item.final.number ? 'Schlussrechnung ansehen' : 'Schlussrechnung bearbeiten'),

@@ -80,5 +80,3 @@ export function downloads(row: Invoice, kind: DocumentKind): { href: string; fil
   };
   return kind === 'invoice-receipt' ? [all.invoice, all.receipt] : [all[kind]];
 }
-
-export const isEmail = (text: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text);

@@ -1,16 +1,11 @@
-// @ts-nocheck
+// Rechnungsdesigns „Matchmaker“ und „True Love“. Sie zeigen nur gespeicherte Beträge und Texte an.
+import type { Row } from '../store/storage.ts';
+import { count, credited, dataOf, date, esc, eur, invoiceTitle } from './format.ts';
 import { payCode } from './pay-code.ts';
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n/100);
-const date=d=>new Date(d+'T12:00:00Z').toLocaleDateString('de-DE');
 
-// This layout is selected only by a brand snapshot saved in the local sandbox.
-// It renders stored amounts and wording; it never changes invoice/accounting data.
-export function matchmakerInvoiceHtml(row){
-  const d=JSON.parse(row.data),brand=d.brandSnapshot,draft=!row.number,cancel=row.kind==='cancellation',sign=cancel?-1:1;
-  const title=cancel?'Stornorechnung':row.kind==='advance'?'Anzahlungsrechnung':row.kind==='final'?'Schlussrechnung':'Rechnung';
-  const advances=cancel?[]:d.advances||[],credited=advances.reduce((s,a)=>s+a.total,0),color=brand.color,code=payCode(row);
-  const text=v=>esc(v).replace(/\n/g,'<br>');
+export function matchmakerInvoiceHtml(row: Row) {
+  const d = dataOf(row), brand = d.brandSnapshot!, { color } = brand, draft = !row.number, cancel = row.kind === 'cancellation', title = invoiceTitle(row.kind);
+  const advances = cancel ? [] : d.advances || [], code = payCode(row), sign = cancel ? -1 : 1;
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(row.number||'Entwurf')} · ${title}</title><style>
   *{box-sizing:border-box}body{margin:0;background:#eeeef0;color:#18181b;font:12px Arial,Helvetica,sans-serif;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .sheet{max-width:794px;margin:24px auto;background:white;padding:48px 56px 38px;min-height:1060px}.toolbar{max-width:794px;margin:20px auto;display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:12px;color:#52525b}button{background:#18181b;color:white;border:0;padding:12px 18px;border-radius:4px;cursor:pointer}
@@ -31,16 +26,16 @@ export function matchmakerInvoiceHtml(row){
   <div class="metadata"><div><div class="eyebrow">Rechnungsdatum</div><strong>${date(d.date)}</strong></div><div><div class="eyebrow">Leistungsdatum</div><strong>${date(d.serviceDate)}</strong></div><div><div class="eyebrow">${cancel?'Stornodatum':'Fällig am'}</div><strong>${date(cancel?d.date:d.dueDate)}</strong></div></div>
   ${d.originalNumber?`<p class="reference">Bezug: Rechnung ${esc(d.originalNumber)}${d.correctionReason?'<br>'+esc(d.correctionReason):''}</p>`:''}
   ${!cancel&&d.intro?`<div class="intro">${esc(d.intro)}</div>`:''}
-  <table><thead><tr><th class="position">Pos.</th><th class="description">Leistung / Beschreibung</th><th class="quantity num">Menge</th><th class="price num">Einzelpreis</th><th class="amount num">Betrag</th></tr></thead><tbody>${d.items.map((x,i)=>`<tr><td class="position">${i+1}</td><td>${esc(x.description)}</td><td class="quantity num">${new Intl.NumberFormat('de-DE').format(x.quantity)} ${esc(x.unit)}</td><td class="num">${eur(x.price)}</td><td class="num amount">${eur(sign*x.amount)}</td></tr>`).join('')}</tbody></table>
-  <section class="settlement"><div class="totals"><div class="totalrow grand"><span>Gesamtbetrag</span><span class="num">${eur(row.total)}</span></div>${advances.map(a=>`<div class="totalrow credit"><span>Anzahlung ${esc(a.number)}<small>bereits bezahlt / verrechnet</small></span><span class="num">- ${eur(a.total)}</span></div>`).join('')}${advances.length?`<div class="totalrow finalsum"><span>Restbetrag</span><span class="num">${eur(row.total-credited)}</span></div>`:''}</div>
+  <table><thead><tr><th class="position">Pos.</th><th class="description">Leistung / Beschreibung</th><th class="quantity num">Menge</th><th class="price num">Einzelpreis</th><th class="amount num">Betrag</th></tr></thead><tbody>${d.items.map((x,i)=>`<tr><td class="position">${i+1}</td><td>${esc(x.description)}</td><td class="quantity num">${count(x.quantity)} ${esc(x.unit)}</td><td class="num">${eur(x.price)}</td><td class="num amount">${eur(sign*x.amount)}</td></tr>`).join('')}</tbody></table>
+  <section class="settlement"><div class="totals"><div class="totalrow grand"><span>Gesamtbetrag</span><span class="num">${eur(row.total)}</span></div>${advances.map(a=>`<div class="totalrow credit"><span>Anzahlung ${esc(a.number)}<small>bereits bezahlt / verrechnet</small></span><span class="num">- ${eur(a.total)}</span></div>`).join('')}${advances.length?`<div class="totalrow finalsum"><span>Restbetrag</span><span class="num">${eur(row.total - credited(d))}</span></div>`:''}</div>
   ${cancel?'<section class="payment">Diese Stornorechnung hebt die oben bezeichnete Rechnung auf. Tatsächliche Rückzahlungen werden gesondert dokumentiert.</section>':`<section class="payment${code?' withcode':''}">${code?code+'<div>':''}<h2 class="paymenttitle">Zahlungsinformationen</h2><p>Bitte begleiche den ${advances.length?'Restbetrag':'Rechnungsbetrag'} bis zum ${date(d.dueDate)}.${row.number?' Gib bei einer Überweisung bitte die Rechnungsnummer als Verwendungszweck an.':''}</p>${d.iban?`<div class="paymentgrid"><div><div class="eyebrow">Bankverbindung</div><strong>${esc(d.sender)}<br>IBAN: ${esc(d.iban)}</strong></div><div><div class="eyebrow">Verwendungszweck</div><strong>${esc(row.number||'Wird beim Ausstellen vergeben')}</strong></div></div>`:''}${code?'<p>Oder den Code mit der Banking-App scannen.</p></div>':''}</section>`}
   ${!cancel&&d.note?`<div class="note">${esc(d.note)}</div>`:''}
-  <footer class="footer"><div><strong>${esc(d.sender)}</strong><br>${text(d.address)}<div class="legal">Steuernummer / USt-IdNr. / Kleinunternehmer-IdNr.:<br>${esc(d.taxId)}</div></div><div><strong>${esc(brand.name)}</strong>${d.email?'<br>'+esc(d.email):''}</div></footer>
+  <footer class="footer"><div><strong>${esc(d.sender)}</strong><br>${esc(d.address).replace(/\n/g, '<br>')}<div class="legal">Steuernummer / USt-IdNr. / Kleinunternehmer-IdNr.:<br>${esc(d.taxId)}</div></div><div><strong>${esc(brand.name)}</strong>${d.email?'<br>'+esc(d.email):''}</div></footer>
   <p class="tax">Steuerbefreiung für Kleinunternehmer gemäß § 19 Abs. 1 UStG. Es wird keine Umsatzsteuer berechnet.</p>
   </section>
   </article></body></html>`;
 }
 
-export function trueLoveInvoiceHtml(row){
+export function trueLoveInvoiceHtml(row: Row) {
   return matchmakerInvoiceHtml(row).replace('<p>Bitte begleiche den ', '<p>Bitte begleicht den ').replace(' Gib bei einer Überweisung bitte die Rechnungsnummer als Verwendungszweck an.</p>', ' Gebt bei einer Überweisung bitte die Rechnungsnummer als Verwendungszweck an.</p>').replace('</style>',`body{background:#f7f5f2}.logo{max-width:220px;max-height:64px}.documenttype{min-width:0;flex:1;max-width:55%}h1{font-size:26px;line-height:1.25}h1,.brandname{font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.5px}.payment,th{background:#f7f5f2}.masthead{border-bottom-width:1px}@media print{body{background:white}.masthead{flex-wrap:nowrap}.documenttype{max-width:55%;text-align:right}.parties{grid-template-columns:1.1fr 1fr}.metadata{grid-template-columns:repeat(3,1fr)}}@media screen and (max-width:620px){.masthead{flex-wrap:wrap}.documenttype{max-width:100%;text-align:left}.logo{max-width:200px}.parties{grid-template-columns:1fr}.metadata{grid-template-columns:1fr 1fr}h1{font-size:26px}}</style>`);
 }

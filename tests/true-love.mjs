@@ -1,51 +1,144 @@
-import { shrinkLogo } from '../server/invoices/logo.ts';
+// Marke „True Love“: Einrichtung mit übernommenem Zugang, Rechnungen, Mails und Bezahllinks im eigenen Design, Sicherung.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import worker from '../server/app/worker.ts';
-import {createStore,sha,berlinDate} from '../server/store/storage.ts';
-import {createServices} from '../server/app/services.ts';
-import {settingsStore} from '../server/store/secrets.ts';
-import {invoiceHtml} from '../server/invoices/html.ts';
-import {emailContent} from '../server/invoices/delivery.ts';
-const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-true-love-')),origin='http://127.0.0.1:8789',date=berlinDate(),archiveRoot=path.join(temp,'archive'),store=createStore(root,path.join(temp,'test')),main=createStore(root,path.join(temp,'main')),mainHash=sha(JSON.stringify(main.read())),settings=settingsStore(store),env={DB:store.DB,BUCKET:store.BUCKET};
-const memory=new Map(),password='fixture-private-password',key='rk_test_'+'a'.repeat(32),account='acct_fixture',vault={get:async id=>memory.get(id)||null,set:async(id,v)=>memory.set(id,v)};
-let sendCount=0,verifyCount=0,verifyFail=false,linkCount=0;const messages=[],priceAmounts=[],links=new Map();
-const transportFactory=options=>({verify:async()=>{verifyCount++;assert.equal(options.auth.pass,password);assert.equal(options.requireTLS,true);if(verifyFail)throw Error(password);},sendMail:async message=>{sendCount++;messages.push(message);return {accepted:message.envelope.to};},close(){}});
-const fetchImpl=async(url,options)=>{const u=new URL(url),p=u.pathname,f=Object.fromEntries(new URLSearchParams(options.body));let v;if(p==='/v1/account')v={id:account};else if(p==='/v1/balance')v={livemode:false};else if(p==='/v1/checkout/sessions')v={object:'list',data:[],has_more:false};else if(p==='/v1/products')v={id:'prod_fixture'};else if(p==='/v1/prices'){priceAmounts.push(Number(f.unit_amount));v={id:'price_fixture'};}else if(p==='/v1/payment_links'){v={id:'plink_fixture'+(++linkCount),url:'https://buy.stripe.com/test_fixture'+linkCount,livemode:false,active:true};links.set(v.id,v);}else if(p.startsWith('/v1/payment_links/'))v=links.get(p.split('/').at(-1));else throw Error(p);return new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}});};
-const serviceOptions={root,store,worker,archiveRoot,driveRoot:path.join(temp,'drive'),environment:{id:'test',testing:true},origin,deliveryOptions:{vault,transportFactory},paymentLinkOptions:{credentials:{get:async()=>key,set:async()=>{}},readCredentials:{get:async()=>({account,key})},fetchImpl,cliEnabled:false}};let services=createServices(serviceOptions);
-async function local(endpoint,body,extra={}){const response=await services.route(new Request(origin+'/api/local/'+endpoint,{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...extra},body:body?JSON.stringify(body):undefined}));const value=await response.json();assert.equal(response.status,200,JSON.stringify(value));return value;}
-async function api(endpoint,body){const request=await services.prepareRequest(new Request(origin+'/api/'+endpoint,{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}));const response=await worker.fetch(request,env);const value=await response.json();assert.equal(response.status,200,JSON.stringify(value));return value;}
-try{
- await api('sender',{sender:'Testunternehmen',address:'Teststraße 1\n60311 Frankfurt',taxId:'TEST',iban:'DE89370400440532013000',email:'legal@example.org'});
- const source=(await local('invoice-profiles',{name:'Matchmaker',from:'source@example.org',color:'#dc2626',invoiceDesign:'matchmaker-v1',smtp:{host:'smtp.example.org',port:465,user:'source@example.org'},password})).profile;
- const sourceBefore=JSON.stringify(settings.get('delivery/profile/'+source.id));
- const logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'tests/fixtures/true-love-logo.png')).toString('base64');
- const input={name:'True Love · Hochzeitsfotografie',from:'wedding@example.org',replyTo:'wedding@example.org',color:'#d50032',invoiceDesign:'true-love-v1',logo,invoiceIntro:'Vielen Dank für euer Vertrauen. Hier findet ihr eure Rechnung für die vereinbarte Hochzeitsbegleitung.',invoiceClosing:'Bei Fragen zu eurer Rechnung bin ich gern für euch da.\nLiebe Grüße\nMark',smtp:{host:'smtp.example.org',port:465,user:'wedding@example.org'},reusePasswordFromProfileId:source.id};
- const profileResult=await local('invoice-profiles',input),profile=profileResult.profile;assert.equal(profileResult.passwordConfigured,true);
- assert.equal((await local('invoice-profiles',input)).profile.id,profile.id,'repeated setup reuses the email profile');assert.equal((await local('invoice-profiles')).profiles.length,2);
- assert.equal(JSON.parse(memory.get(profile.id)).context,sha(JSON.stringify([input.from,input.smtp.host,input.smtp.port,input.smtp.user])));assert.equal(JSON.parse(memory.get(profile.id)).password,password);
- await assert.rejects(()=>local('invoice-profiles',{...input,password}),/entweder/);await assert.rejects(()=>local('invoice-profiles',{...input,smtp:{...input.smtp,host:'other.example.org'}}),/denselben/);await assert.rejects(()=>local('invoice-profiles',{...input,reusePasswordFromProfileId:'missing'}),/denselben/);await assert.rejects(()=>local('invoice-profiles',{...input},{Origin:'http://evil.example.org'}),/nicht akzeptiert/);
- const otherServices=createServices({...serviceOptions,store:main,environment:{id:'main',testing:false}});await assert.rejects(()=>otherServices.route(new Request(origin+'/api/local/invoice-profiles',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(input)})),/Nur in der Testumgebung/);
- await local('invoice-profiles/'+profile.id+'/verify',{});assert.equal(sendCount,0,'verification sends no mail');assert.equal((await local('invoice-profiles')).profiles.find(p=>p.id===profile.id).smtpStatus.state,'verified');verifyFail=true;await assert.rejects(()=>local('invoice-profiles/'+profile.id+'/verify',{}),/SMTP-Anmeldung fehlgeschlagen/);assert.equal((await local('invoice-profiles')).profiles.find(p=>p.id===profile.id).smtpStatus.state,'failed');verifyFail=false;await local('invoice-profiles/'+profile.id+'/verify',{});
- await local('stripe/links/connect',{key});
- const data={sender:'spoof',address:'spoof',taxId:'spoof',iban:'',email:'spoof@example.org',customer:'Testpaar',customerAddress:'Paarstraße 2\n60311 Frankfurt',date,serviceDate:date,dueDate:date,intro:profile.invoiceIntro,note:profile.invoiceClosing,profileId:profile.id,customerEmail:'recipient@example.org',items:[{description:'Hochzeitsbegleitung · 8 Stunden inkl. Bildbearbeitung',quantity:1,unit:'Paket',price:34900}]};
- let advance;
- for(const kind of ['standard','advance','final']){
-  let d={...data};if(kind==='advance')d={...d,items:[{description:'Anzahlung für die vereinbarte Hochzeitsbegleitung',quantity:1,unit:'Pauschale',price:10470}],advanceBasis:{items:data.items,mode:'percent',value:30,total:34900,amount:10470}};if(kind==='final')d={...d,advanceIds:[advance.id]};
-  let row=await api('invoices',{kind,data:d});row=await api('invoices/'+row.id+'/issue',{});await services.reconcile();const frozen=JSON.parse(row.data);assert.equal(frozen.sender,'Testunternehmen');assert.equal(frozen.brandSnapshot.invoiceDesign,'true-love-v1');assert.equal(frozen.brandSnapshot.logo,shrinkLogo(logo),'Rechnung friert das beim Speichern verkleinerte Logo ein');
-  const html=invoiceHtml(row);assert.match(html,/Georgia/);assert.match(html,/#d50032/);assert.ok(html.indexOf('Zahlungsinformationen')>html.indexOf('Gesamtbetrag'));assert.ok(html.lastIndexOf('Steuerbefreiung')>html.indexOf(profile.invoiceClosing.split('\n')[0]));
-  const bytes=fs.readFileSync(path.join(store.state,'issued',row.id+'.pdf'));assert.match(bytes.toString('latin1'),/\/Width 600\b/);fs.mkdirSync(path.join(root,'output/review'),{recursive:true});fs.writeFileSync(path.join(root,'output/review/true-love-'+kind+'.pdf'),bytes);
-  for(const mode of ['pdf-email','stripe-email']){
-   const preview=await local('invoices/'+row.id+'/delivery/preview',{profileId:profile.id,to:data.customerEmail,subject:'Test · '+kind,text:'Hallo ihr beiden,\n\nEigener Text bleibt erhalten.',mode});assert.match(preview.html,/#f7f5f2/);assert.match(preview.html,/Georgia/);assert.match(preview.html,/Eigener Text bleibt erhalten/);assert.equal(!!preview.linkUrl,mode==='stripe-email');
-   const sent=await local('invoices/'+row.id+'/delivery/send',{token:preview.token,confirm:true,resend:true});assert.equal(sent.state,'sent');assert.equal(messages.at(-1).envelope.from,input.from);assert.match(messages.at(-1).raw.toString(),/application\/pdf/);assert.ok(!messages.at(-1).raw.includes(Buffer.from(password)));
+import { invoiceHtml } from '../server/invoices/html.ts';
+import { shrinkLogo } from '../server/invoices/logo.ts';
+import { emailContent } from '../server/invoices/mail.ts';
+import { sha } from '../server/store/storage.ts';
+import { formData, klarbuch, memoryVault, root } from './fixtures/klarbuch.mjs';
+import { day, invoicing, item, keepPdf, sender } from './fixtures/rechnungen.mjs';
+
+const vault = memoryVault(), password = 'fixture-private-password', key = 'rk_test_' + 'a'.repeat(32), account = 'acct_fixture';
+const messages = [], prices = [], links = new Map();
+let verifyFail = false;
+const transportFactory = ({ auth, requireTLS }) => ({
+  async verify() {
+    assert.deepEqual([auth.pass, requireTLS], [password, true]);
+    if (verifyFail) throw Error(password);
+  },
+  sendMail: async message => (messages.push(message), { accepted: message.envelope.to }),
+  close() {},
+});
+const stripe = {
+  '/v1/account': () => ({ id: account }), '/v1/balance': () => ({ livemode: false }),
+  '/v1/checkout/sessions': () => ({ object: 'list', data: [], has_more: false }), '/v1/products': () => ({ id: 'prod_fixture' }),
+  '/v1/prices': form => (prices.push(Number(form.get('unit_amount'))), { id: 'price_fixture' }),
+  '/v1/payment_links': () => {
+    const id = 'plink_fixture' + (links.size + 1), link = { id, url: 'https://buy.stripe.com/test_fixture' + (links.size + 1), livemode: false, active: true };
+    links.set(id, link);
+    return link;
+  },
+};
+const fetchImpl = async (url, { body }) => {
+  const { pathname } = new URL(url);
+  return Response.json(stripe[pathname]?.(new URLSearchParams(body)) ?? links.get(pathname.split('/').at(-1)) ?? assert.fail(pathname));
+};
+const options = {
+  deliveryOptions: { vault, transportFactory },
+  paymentLinkOptions: {
+    credentials: { get: async () => key, set: async () => {} }, readCredentials: { get: async () => ({ account, key }) }, fetchImpl, cliEnabled: false,
+  },
+};
+const book = klarbuch({ name: 'true-love', ...options }), { services, settings } = book;
+const main = klarbuch({ name: 'true-love-main', ...options, environment: { id: 'main', testing: false } });
+const hashOfMain = () => sha(JSON.stringify(main.store.read())), mainHash = hashOfMain();
+const { api, local, issue, pay, preview, deliver, issuedPdf } = invoicing(() => book);
+try {
+  await api('sender', sender);
+  const smtp = user => ({ host: 'smtp.example.org', port: 465, user }), save = values => local('invoice-profiles', values);
+  const source = (await save({
+    name: 'Matchmaker', from: 'source@example.org', color: '#dc2626', invoiceDesign: 'matchmaker-v1', smtp: smtp('source@example.org'), password,
+  })).profile;
+  const storedSource = () => JSON.stringify(settings.get('delivery/profile/' + source.id)), sourceBefore = storedSource();
+  const logo = 'data:image/png;base64,' + fs.readFileSync(path.join(root, 'tests/fixtures/true-love-logo.png')).toString('base64');
+  const input = {
+    name: 'True Love · Hochzeitsfotografie', from: 'wedding@example.org', replyTo: 'wedding@example.org', color: '#d50032',
+    invoiceDesign: 'true-love-v1', logo, smtp: smtp('wedding@example.org'), reusePasswordFromProfileId: source.id,
+    invoiceIntro: 'Vielen Dank für euer Vertrauen. Hier findet ihr eure Rechnung für die vereinbarte Hochzeitsbegleitung.',
+    invoiceClosing: 'Bei Fragen zu eurer Rechnung bin ich gern für euch da.\nLiebe Grüße\nErika',
+  };
+  const { profile, passwordConfigured } = await save(input), saved = async () => (await local('invoice-profiles')).profiles.find(p => p.id === profile.id);
+  assert.equal(passwordConfigured, true);
+  assert.equal((await save(input)).profile.id, profile.id, 'erneutes Einrichten nimmt dieselbe Marke');
+  assert.equal((await local('invoice-profiles')).profiles.length, 2);
+  const context = sha(JSON.stringify([input.from, input.smtp.host, input.smtp.port, input.smtp.user])), secret = JSON.parse(await vault.get(profile.id));
+  assert.deepEqual([secret.context, secret.password], [context, password]);
+  await assert.rejects(() => save({ ...input, password }), /entweder/);
+  await assert.rejects(() => save({ ...input, smtp: { ...input.smtp, host: 'other.example.org' } }), /denselben/);
+  await assert.rejects(() => save({ ...input, reusePasswordFromProfileId: 'missing' }), /denselben/);
+  await assert.rejects(() => local('invoice-profiles', input, { headers: { Origin: 'http://evil.example.org' } }), /nicht akzeptiert/);
+  await assert.rejects(() => main.api('/api/local/invoice-profiles', input), /Nur in der Testumgebung/);
+
+  const verify = () => local('invoice-profiles/' + profile.id + '/verify', {}), state = async () => (await saved()).smtpStatus.state;
+  await verify();
+  assert.equal(await state(), 'verified');
+  verifyFail = true;
+  await assert.rejects(verify, /SMTP-Anmeldung fehlgeschlagen/);
+  assert.equal(await state(), 'failed');
+  verifyFail = false;
+  await verify();
+  assert.equal(messages.length, 0, 'Prüfen verschickt nichts');
+
+  await local('stripe/links/connect', { key });
+  const items = [item('Hochzeitsbegleitung · 8 Stunden inkl. Bildbearbeitung', 34900, 'Paket')];
+  const data = {
+    sender: 'spoof', address: 'spoof', taxId: 'spoof', iban: '', email: 'spoof@example.org', customer: 'Testpaar',
+    customerAddress: 'Paarstraße 2\n60311 Frankfurt', date: day, serviceDate: day, dueDate: day, intro: profile.invoiceIntro,
+    note: profile.invoiceClosing, profileId: profile.id, customerEmail: 'recipient@example.org', items,
+  };
+  let advance;
+  const cases = {
+    standard: () => data, final: () => ({ ...data, advanceIds: [advance.id] }),
+    advance: () => ({
+      ...data, items: [item('Anzahlung für die vereinbarte Hochzeitsbegleitung', 10470)],
+      advanceBasis: { items, mode: 'percent', value: 30, total: 34900, amount: 10470 },
+    }),
+  };
+  for (const kind of ['standard', 'advance', 'final']) {
+    const row = await issue(cases[kind](), kind), frozen = JSON.parse(row.data), html = invoiceHtml(row);
+    await services.reconcile();
+    assert.deepEqual([frozen.sender, frozen.brandSnapshot.invoiceDesign], [sender.sender, 'true-love-v1']);
+    assert.equal(frozen.brandSnapshot.logo, shrinkLogo(logo), 'Rechnung friert das beim Speichern verkleinerte Logo ein');
+    assert.match(html, /Georgia/);
+    assert.match(html, /#d50032/);
+    assert.ok(html.indexOf('Zahlungsinformationen') > html.indexOf('Gesamtbetrag'));
+    assert.ok(html.lastIndexOf('Steuerbefreiung') > html.indexOf(profile.invoiceClosing.split('\n')[0]));
+    const pdf = fs.readFileSync(issuedPdf(row.id));
+    assert.match(pdf.toString('latin1'), /\/Width 600\b/);
+    keepPdf('true-love-' + kind, pdf);
+    for (const mode of ['pdf-email', 'stripe-email']) {
+      const text = 'Hallo ihr beiden,\n\nEigener Text bleibt erhalten.';
+      const shown = await preview(row.id, { profileId: profile.id, to: data.customerEmail, subject: 'Test · ' + kind, text, mode });
+      for (const part of [/#f7f5f2/, /Georgia/, /Eigener Text bleibt erhalten/]) assert.match(shown.html, part);
+      assert.equal(!!shown.linkUrl, mode === 'stripe-email');
+      assert.equal((await deliver(row.id, shown.token)).state, 'sent');
+      const { envelope, raw } = messages.at(-1);
+      assert.equal(envelope.from, input.from);
+      assert.match(raw.toString(), /application\/pdf/);
+      assert.ok(!raw.includes(Buffer.from(password)));
+    }
+    if (kind === 'advance') await pay((advance = row).id, 10470);
+    if (kind === 'final') assert.deepEqual([row.remaining, prices.at(-1)], [24430, 24430]);
+    const confirmation = emailContent({
+      row, profile, subject: 'Zahlung bestätigt', text: 'Vielen Dank', confirmation: { amount: kind === 'final' ? 24430 : row.total },
+    });
+    assert.match(confirmation.html, /Zahlungsbestätigung/);
+    assert.match(confirmation.html, /#f7f5f2/);
   }
-  if(kind==='advance'){advance=row;await api('invoices/'+row.id+'/pay',{date,amount:10470,idempotencyKey:'fixture-advance-payment'});}
-  if(kind==='final'){assert.equal(row.remaining,24430);assert.equal(priceAmounts.at(-1),24430);}
-  const confirmation=emailContent({row,profile,subject:'Zahlung bestätigt',text:'Vielen Dank',confirmation:{amount:kind==='final'?24430:row.total}});assert.match(confirmation.html,/Zahlungsbestätigung/);assert.match(confirmation.html,/#f7f5f2/);
- }
- assert.equal(sendCount,6);assert.equal(JSON.stringify(settings.get('delivery/profile/'+source.id)),sourceBefore,'source brand profile unchanged');
- const snapshot=await services.backup('True Love Test'),bytes=fs.readFileSync(snapshot.path);assert.ok(!bytes.includes(Buffer.from(password)));const form=new FormData();form.set('file',new File([bytes],'backup.zip'));const response=await services.route(new Request(origin+'/api/local/restore/preview',{method:'POST',headers:{Origin:origin},body:form}));const restore=await response.json();assert.equal(response.status,200);await local('restore/confirm',{token:restore.token});assert.equal((await local('invoice-profiles')).profiles.find(p=>p.id===profile.id).logo,shrinkLogo(logo));assert.equal((await local('invoice-profiles')).profiles.find(p=>p.id===profile.id).passwordConfigured,true);assert.equal(sha(JSON.stringify(main.read())),mainHash);
- console.log('PASS: True Love idempotent profile setup, server-only Keychain credential reuse guards, no-email SMTP verification/status, six branded mail/PDF variants, original PNG and frozen legal/brand data, correct final rest link, backup restore and unchanged Matchmaker/main');
-}finally{services.stop();store.close();main.close();fs.rmSync(temp,{recursive:true,force:true});}
+  assert.equal(messages.length, 6);
+  assert.equal(storedSource(), sourceBefore, 'die andere Marke bleibt unverändert');
+
+  const backup = fs.readFileSync((await services.backup('True Love Test')).path);
+  assert.ok(!backup.includes(Buffer.from(password)));
+  const { token } = await local('restore/preview', formData({}, new File([backup], 'backup.zip')));
+  await local('restore/confirm', { token });
+  const restored = await saved();
+  assert.equal(restored.logo, shrinkLogo(logo));
+  assert.equal(restored.passwordConfigured, true);
+  assert.equal(hashOfMain(), mainHash);
+  console.log('PASS: True Love idempotent profile setup, server-only Keychain credential reuse guards, no-email SMTP verification/status, six branded mail/PDF variants, original PNG and frozen legal/brand data, correct final rest link, backup restore and unchanged Matchmaker/main');
+} finally {
+  book.close();
+  main.close();
+}

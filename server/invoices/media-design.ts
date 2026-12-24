@@ -1,25 +1,27 @@
-// @ts-nocheck
 // Rechnungsdesign „Olenberg Media“ für Geschäftskunden (Anrede „Sie“). Zeigt nur gespeicherte Beträge und Texte an.
 // Schrift und QR-Code stecken in der Datei selbst, damit PDF und Vorschau ohne Netz gleich aussehen.
 import fs from 'node:fs';
+import type { Row } from '../store/storage.ts';
+import { count, credited, dataOf, esc, eur as plainEur, invoiceTitle, type InvoiceItem } from './format.ts';
 import { payCode } from './pay-code.ts';
 
-export const MEDIA_DESIGN = 'olenberg-media-v1';
-export const MEDIA_FINAL_INTRO = 'Guten Tag,\nhier ist die Abrechnung des gesamten Auftrags. Ihre bezahlte Anzahlung ist unten abgezogen.';
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const eur = n => (n < 0 ? '−' : '') + new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Math.abs(n) / 100);
-const date = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-let fontData;
+const eur = (cent: number) => (cent < 0 ? '−' : '') + plainEur(Math.abs(cent));
+const date = (day: string) => new Date(day + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+let fontData: string | undefined;
 const font = () => fontData ??= fs.readFileSync(new URL('../../brand/fonts/SchibstedGrotesk-Variable.woff2', import.meta.url)).toString('base64');
 
 /** Eine eigene Zeile „USt-IdNr. DE…“ in der Kundenanschrift gehört nicht ins Anschriftfeld, sondern zu den Rechnungsangaben. */
-export function splitVatId(address) {
+export function splitVatId(address: unknown) {
   let vatId = '';
-  const lines = String(address ?? '').split('\n').filter(line => { const m = line.match(/^\s*USt-?Id(?:-?Nr)?\.?\s*:?\s*([A-Z]{2}[A-Z0-9 ]{2,14})\s*$/i); if (m && !vatId) vatId = m[1].replace(/\s/g, '').toUpperCase(); return !m; });
+  const lines = String(address ?? '').split('\n').filter(line => {
+    const found = line.match(/^\s*USt-?Id(?:-?Nr)?\.?\s*:?\s*([A-Z]{2}[A-Z0-9 ]{2,14})\s*$/i)?.[1];
+    if (found) vatId ||= found.replace(/\s/g, '').toUpperCase();
+    return !found;
+  });
   return { address: lines.join('\n').trim(), vatId };
 }
 
-const css = color => `@font-face{font-family:Schibsted;src:url(data:font/woff2;base64,${font()}) format('woff2');font-weight:400 900}
+const css = (color: string) => `@font-face{font-family:Schibsted;src:url(data:font/woff2;base64,${font()}) format('woff2');font-weight:400 900}
 *{box-sizing:border-box}body{margin:0;background:#efebe7;color:#1b1815;font:400 9.4pt/1.5 Schibsted,Arial,sans-serif;font-variant-numeric:lining-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .toolbar{max-width:210mm;margin:20px auto;display:flex;justify-content:space-between;align-items:center;gap:16px}button{font:inherit;background:#1b1815;color:#fff;border:0;padding:12px 18px;border-radius:6px;cursor:pointer}
 .sheet{width:210mm;max-width:100%;min-height:297mm;margin:24px auto;background:#fff;padding:17mm 20mm 11mm 25mm;display:flex;flex-direction:column}
@@ -37,17 +39,20 @@ h1{font-weight:750;font-size:25pt;line-height:1.1;letter-spacing:-.8pt;margin:0;
 @page{size:A4;margin:17mm 20mm 11mm 25mm}@media print{body{background:#fff}.toolbar{display:none}.sheet{width:auto;margin:0;padding:0;min-height:268mm}.draft{margin-top:0}}
 @media screen and (max-width:620px){.sheet{margin:0;padding:24px 20px;min-height:0}.draft{margin:0 0 20px}.toolbar{padding:0 16px}.top{min-height:0;margin-bottom:28px}.head{flex-direction:column;min-height:0;margin-bottom:28px}.to,.meta{width:100%}.items th,.items td{padding-left:10px}.items td:first-child{width:auto}.payment{flex-direction:column;align-items:flex-start}.footer div{flex-wrap:wrap}}`;
 
-export function mediaInvoiceHtml(row) {
-  const d = JSON.parse(row.data), brand = d.brandSnapshot, draft = !row.number, cancel = row.kind === 'cancellation', advance = row.kind === 'advance';
-  const title = cancel ? 'Stornorechnung' : advance ? 'Anzahlungsrechnung' : row.kind === 'final' ? 'Schlussrechnung' : 'Rechnung';
-  const advances = cancel ? [] : d.advances || [], due = row.total - advances.reduce((sum, a) => sum + a.total, 0), { address, vatId } = splitVatId(d.customerAddress);
+export function mediaInvoiceHtml(row: Row) {
+  const d = dataOf(row), brand = d.brandSnapshot!, draft = !row.number, cancel = row.kind === 'cancellation', advance = row.kind === 'advance';
+  const title = invoiceTitle(row.kind), advances = cancel ? [] : d.advances || [], due = cancel ? row.total : row.total - credited(d);
+  const { address, vatId } = splitVatId(d.customerAddress);
   const words = brand.name.trim().split(/\s+/), last = words.length > 1 ? words.pop() : '';
-  const meta = [['Rechnungsnummer', row.number || 'beim Ausstellen'], ['Rechnungsdatum', date(d.date)], [advance ? 'Geplanter Termin' : 'Leistungsdatum', date(d.serviceDate)], ...(cancel ? [] : [['Fällig am', date(d.dueDate)]]), ...(vatId ? [['USt-IdNr. Kunde', vatId]] : [])];
+  const meta = [
+    ['Rechnungsnummer', row.number || 'beim Ausstellen'], ['Rechnungsdatum', date(d.date)],
+    [advance ? 'Geplanter Termin' : 'Leistungsdatum', date(d.serviceDate)], ['Fällig am', cancel ? '' : date(d.dueDate)], ['USt-IdNr. Kunde', vatId],
+  ].filter(([, value]) => value);
   // „Fotoshooting · am 19.12.“ oder eine zweite Zeile: der erste Teil ist die Leistung, der Rest steht klein darunter.
-  const item = x => {
-    const [, name, more = ''] = x.description.trim().match(/^([\s\S]*?)(?:\n| · )([\s\S]*)$/) || [0, x.description];
+  const item = (x: InvoiceItem) => {
+    const [, name, more = ''] = x.description.trim().match(/^([\s\S]*?)(?:\n| · )([\s\S]*)$/) || ['', x.description];
     const extra = [more, advance && d.advanceBasis?.total ? `Auftragswert ${eur(d.advanceBasis.total)}. Die Anzahlung wird in der Schlussrechnung vollständig abgezogen.` : ''].filter(Boolean).join('\n');
-    return `<tr><td><strong>${esc(name)}</strong>${extra ? `<small>${esc(extra)}</small>` : ''}</td><td>${new Intl.NumberFormat('de-DE').format(x.quantity)} ${esc(x.unit)}</td><td>${eur(x.price)}</td><td>${eur((cancel ? -1 : 1) * x.amount)}</td></tr>`;
+    return `<tr><td><strong>${esc(name)}</strong>${extra ? `<small>${esc(extra)}</small>` : ''}</td><td>${count(x.quantity)} ${esc(x.unit)}</td><td>${eur(x.price)}</td><td>${eur((cancel ? -1 : 1) * x.amount)}</td></tr>`;
   };
   const code = payCode(row, '#1b1815');
   const payment = cancel ? '<section class="payment"><div>Diese Stornorechnung hebt die oben bezeichnete Rechnung auf. Rückzahlungen werden gesondert dokumentiert.</div></section>'
