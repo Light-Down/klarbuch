@@ -9,7 +9,7 @@ import { prepareFile, receiptTypes } from './image';
 import { groupDrafts, isForeign, money, signedAmount, statusOf, vendorOf, whatOf } from './logic';
 import { Mail } from './Mail';
 import { DropZone, initial, ScanIcon } from './parts';
-import type { Draft, PrivateReceipt, ReceiptState } from './types';
+import type { Draft, PrivateReceipt, ReceiptState } from '../../../../server/receipts/types.ts';
 
 export const useDrafts = () => useApi<ReceiptState>('local/receipt-ai', { refetchInterval: query => query.state.data?.drafts.some(item => item.status === 'pending') ? 2000 : false });
 /** Bucht Entwürfe. Der Server meldet je Beleg, was nicht ging. */
@@ -29,6 +29,9 @@ function DraftRow({ item, twin }: { item: Draft; twin?: Draft | undefined }) {
   const meta = item.status === 'pending' ? 'Dauert meist nur ein paar Sekunden' : item.status === 'error' ? item.error : [item.draft?.date && dateShort(item.draft.date), whatOf(item)].filter(Boolean).join(' · ');
   return <Row icon={item.status === 'pending' ? <span className="ko-spinner" /> : initial(title)} title={title} meta={<>{meta}<span className="draft-status"><Status tone={status.tone}>{status.text}</Status></span></>} right={<Amount item={item} />} {...(item.status !== 'pending' && { onClick: () => void navigate('receipts/' + item.id) })} />;
 }
+
+const Rows = ({ items, twins }: { items: Draft[]; twins: Map<string, Draft> }) =>
+  <ul className="plain-list">{items.map(item => <li key={item.id}><DraftRow item={item} twin={twins.get(item.id)} /></li>)}</ul>;
 
 function Ready({ items }: { items: Draft[] }) {
   const book = useBook(), [current, setCurrent] = useState<string | null>(null), sum = items.reduce((total, item) => total + signedAmount(item.booking!.amount, item.draft!.type), 0);
@@ -85,13 +88,13 @@ export function Inbox() {
         return (
           <>
             {state.configured ? <Upload /> : <Callout tone="warn"><p><strong>Zum Einlesen fehlt der KI-Schlüssel.</strong> Mit ihm liest Klarbuch Datum, Betrag und Anbieter selbst aus dem Beleg.</p><Link to="ki" kind="secondary">Zu den KI-Einstellungen</Link></Callout>}
-            {groups.look.length > 0 && <Card title={<>Bitte ansehen <span className="ko-count">{groups.look.length}</span></>} flush className="draft-card"><ul className="plain-list">{groups.look.map(item => <li key={item.id}><DraftRow item={item} twin={groups.twins.get(item.id)} /></li>)}</ul></Card>}
+            {groups.look.length > 0 && <Card title={<>Bitte ansehen <span className="ko-count">{groups.look.length}</span></>} flush className="draft-card"><Rows items={groups.look} twins={groups.twins} /></Card>}
             {groups.ready.length > 0 && <Ready items={groups.ready} />}
             {nothing && state.configured && <Card><Empty title="Alles erledigt"><p>Gerade liegt kein Beleg zum Prüfen an.</p></Empty></Card>}
             {groups.waiting.length > 0 && <details className="ko-card fold">
               <summary>{groups.waiting.length === 1 ? '1 Beleg wartet' : groups.waiting.length + ' Belege warten'} auf die Abbuchung</summary>
               <p className="ko-muted">Hier musst du nichts tun. Sobald die Abbuchung auf dem Konto ist, bucht Klarbuch und hängt den Beleg an. Bei fremder Währung kommt der Euro-Betrag aus der Abbuchung.</p>
-              <ul className="plain-list">{groups.waiting.map(item => <li key={item.id}><DraftRow item={item} twin={groups.twins.get(item.id)} /></li>)}</ul>
+              <Rows items={groups.waiting} twins={groups.twins} />
             </details>}
             {state.private.length > 0 && <PrivateList items={state.private} />}
             {groups.accepted.length > 0 && <p className="ko-muted">In den letzten 24 Stunden übernommen: {plural(groups.accepted.length, 'Beleg', 'Belege')}. Du findest sie unter <Link to="entries">Buchungen</Link>.</p>}

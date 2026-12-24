@@ -5,10 +5,10 @@ import { month, plural, today } from '../../lib/format';
 import { setQuery } from '../../lib/router';
 import { Button, Card, Empty, Loaded, SearchField, Segment, Select } from '../../ui';
 import { byMonth } from './logic';
+import { More, step } from './parts';
 import { Tiles } from './Tiles';
-import type { Library as LibraryData } from './types';
+import type { Library as LibraryData } from '../../../../server/receipts/types.ts';
 
-const step = 50;
 export const useLibrary = (year: string) => useApi<LibraryData>('local/receipts/library?year=' + (year === 'alle' ? '' : encodeURIComponent(year)), { refetchInterval: ({ state }) => state.data?.naming ? 3000 : false });
 
 /** Jahre, in denen es Buchungen gibt, dazu das laufende. */
@@ -37,7 +37,7 @@ export default function Library({ query, year }: { query: URLSearchParams; year:
             {data.naming > 0 && <p className="ko-muted" role="status">Die KI benennt gerade {plural(data.naming, 'Beleg', 'Belege')} …</p>}
             {unclear > 0 && !data.configured && <p className="ko-muted">{plural(unclear, 'Beleg', 'Belege')} ohne klaren Namen. Mit einem KI-Schlüssel benennt Klarbuch sie selbst.</p>}
             {byMonth(items.slice(0, limit)).map(([key, list]) => <section key={key}><h2 className="ko-day">{key ? month(key) : 'Ohne Datum'}</h2><Tiles items={list} configured={data.configured} /></section>)}
-            {items.length > limit && <div className="actions"><Button onClick={() => setLimit(limit + step)}>Mehr anzeigen</Button><span className="ko-muted">{limit} von {items.length}</span></div>}
+            <More limit={limit} total={items.length} onLimit={setLimit} counted />
           </div>
         );
       }}</Loaded>

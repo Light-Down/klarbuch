@@ -24,33 +24,30 @@ const MODELS: Record<string, string> = {
 const DEFAULT_MODEL = 'claude-sonnet-5-5', MAX_BYTES = 10 * 1024 * 1024;
 
 // Antwortformat für die KI. Structured Outputs erzwingen genau diese Felder.
-export const EXTRACTION_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['is_receipt', 'direction', 'document_type', 'vendor', 'invoice_number', 'invoice_date', 'currency', 'gross_total', 'net_total', 'vat_total', 'vat_rate', 'description', 'category', 'business_share', 'share_reason', 'confidence', 'paid_from_balance', 'hints'],
-  properties: {
-    is_receipt: { type: 'boolean', description: 'true, wenn das Dokument eine Rechnung, Quittung, ein Kassenbon oder eine Gutschrift ist.' },
-    direction: { type: 'string', enum: ['expense', 'income'], description: 'expense = Mark hat bezahlt, income = Mark hat die Rechnung gestellt oder erhält Geld.' },
-    document_type: { type: 'string', enum: ['Rechnung', 'Quittung', 'Kassenbon', 'Gutschrift', 'Abo-Beleg', 'Sonstiges'] },
-    vendor: { type: 'string', description: 'Name des Anbieters bzw. Rechnungsstellers, kurz.' },
-    invoice_number: { type: 'string', description: 'Rechnungs- oder Belegnummer, leer wenn nicht vorhanden.' },
-    invoice_date: { type: 'string', description: 'Rechnungsdatum als YYYY-MM-DD, leer wenn nicht erkennbar.' },
-    currency: { type: 'string', description: 'ISO-Währungscode, z. B. EUR oder USD.' },
-    gross_total: { type: 'number', description: 'Zu zahlender Gesamtbetrag (brutto) in der Belegwährung.' },
-    net_total: { type: 'number', description: 'Nettobetrag, 0 wenn nicht ausgewiesen.' },
-    vat_total: { type: 'number', description: 'Ausgewiesene Umsatzsteuer, 0 wenn keine.' },
-    vat_rate: { type: 'number', description: 'Umsatzsteuersatz in Prozent, z. B. 19, 0 wenn keiner.' },
-    description: { type: 'string', description: 'Kurzer deutscher Buchungstext, höchstens 80 Zeichen, z. B. „Hostinger Webhosting Dezember 2026“.' },
-    category: { type: 'string', enum: CATEGORIES },
-    business_share: { type: 'integer', description: 'Vorgeschlagener geschäftlicher Anteil in Prozent, 0 bis 100.' },
-    share_reason: { type: 'string', description: 'Ein kurzer Satz, warum dieser Anteil.' },
-    confidence: { type: 'string', enum: ['hoch', 'mittel', 'niedrig'] },
-    paid_from_balance: { type: 'boolean', description: 'true nur, wenn der Beleg ausdrücklich zeigt, dass der ganze Betrag aus einem Guthaben bezahlt wurde (z. B. PayPal-Guthaben) und keine Bank oder Karte belastet wird. Sonst false.' },
-    hints: { type: 'string', description: 'Hinweise für die Prüfung, z. B. Fremdwährung, Reverse Charge, unleserlich. Leer, wenn nichts.' }
-  }
+const fields = {
+  is_receipt: { type: 'boolean', description: 'true, wenn das Dokument eine Rechnung, Quittung, ein Kassenbon oder eine Gutschrift ist.' },
+  direction: { type: 'string', enum: ['expense', 'income'], description: 'expense = Mark hat bezahlt, income = Mark hat die Rechnung gestellt oder erhält Geld.' },
+  document_type: { type: 'string', enum: ['Rechnung', 'Quittung', 'Kassenbon', 'Gutschrift', 'Abo-Beleg', 'Sonstiges'] },
+  vendor: { type: 'string', description: 'Name des Anbieters bzw. Rechnungsstellers, kurz.' },
+  invoice_number: { type: 'string', description: 'Rechnungs- oder Belegnummer, leer wenn nicht vorhanden.' },
+  invoice_date: { type: 'string', description: 'Rechnungsdatum als YYYY-MM-DD, leer wenn nicht erkennbar.' },
+  currency: { type: 'string', description: 'ISO-Währungscode, z. B. EUR oder USD.' },
+  gross_total: { type: 'number', description: 'Zu zahlender Gesamtbetrag (brutto) in der Belegwährung.' },
+  net_total: { type: 'number', description: 'Nettobetrag, 0 wenn nicht ausgewiesen.' },
+  vat_total: { type: 'number', description: 'Ausgewiesene Umsatzsteuer, 0 wenn keine.' },
+  vat_rate: { type: 'number', description: 'Umsatzsteuersatz in Prozent, z. B. 19, 0 wenn keiner.' },
+  description: { type: 'string', description: 'Kurzer deutscher Buchungstext, höchstens 80 Zeichen, z. B. „Hostinger Webhosting Dezember 2026“.' },
+  category: { type: 'string', enum: CATEGORIES },
+  business_share: { type: 'integer', description: 'Vorgeschlagener geschäftlicher Anteil in Prozent, 0 bis 100.' },
+  share_reason: { type: 'string', description: 'Ein kurzer Satz, warum dieser Anteil.' },
+  confidence: { type: 'string', enum: ['hoch', 'mittel', 'niedrig'] },
+  paid_from_balance: { type: 'boolean', description: 'true nur, wenn der Beleg ausdrücklich zeigt, dass der ganze Betrag aus einem Guthaben bezahlt wurde (z. B. PayPal-Guthaben) und keine Bank oder Karte belastet wird. Sonst false.' },
+  hints: { type: 'string', description: 'Hinweise für die Prüfung, z. B. Fremdwährung, Reverse Charge, unleserlich. Leer, wenn nichts.' },
 };
+const schemaFor = (properties: object) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+export const EXTRACTION_SCHEMA = schemaFor(fields);
 
-const systemPrompt =  `Du liest Belege für die Buchhaltung von Mark, einem selbstständigen Fotografen in Hessen (Kleinunternehmer nach § 19 UStG, keine Vorsteuer: gebucht wird immer der Bruttobetrag). Das heutige Datum steht unter dem Beleg.
+const systemPrompt = `Du liest Belege für die Buchhaltung von Mark, einem selbstständigen Fotografen in Hessen (Kleinunternehmer nach § 19 UStG, keine Vorsteuer: gebucht wird immer der Bruttobetrag). Das heutige Datum steht unter dem Beleg.
 
 Lies das Dokument und fülle die Felder aus. Regeln:
 - Übernimm Beträge, Datum und Nummern genau so, wie sie auf dem Beleg stehen. Rate keine Zahlen. Was nicht erkennbar ist, bleibt leer bzw. 0, und du nennst es in hints.
@@ -61,15 +58,11 @@ ${owner.prompts.receiptPlans ? owner.prompts.receiptPlans + '\n' : ''}- Bei Frem
 
 // Scan vom Handy: Foto plus freier Kommentar. Der Kommentar kommt von der Person selbst, nicht aus dem Dokument, und
 // entscheidet deshalb über Anteil, Zweck und Zahlungsart. Nur Scans bekommen diese Felder; Mail-Belege bleiben, wie sie sind.
-export const SCAN_SCHEMA = {
-  ...EXTRACTION_SCHEMA,
-  required: [...EXTRACTION_SCHEMA.required, 'share_from_comment', 'paid_cash'],
-  properties: {
-    ...EXTRACTION_SCHEMA.properties,
-    share_from_comment: { type: 'boolean', description: 'true nur, wenn der Kommentar selbst sagt, ob oder zu wie viel Prozent der Kauf geschäftlich oder privat ist. Sonst false.' },
-    paid_cash: { type: 'boolean', description: 'true nur, wenn der Beleg oder der Kommentar ausdrücklich Barzahlung nennt. Bei Karte, Überweisung, PayPal oder unklar false.' }
-  }
-};
+export const SCAN_SCHEMA = schemaFor({
+  ...fields,
+  share_from_comment: { type: 'boolean', description: 'true nur, wenn der Kommentar selbst sagt, ob oder zu wie viel Prozent der Kauf geschäftlich oder privat ist. Sonst false.' },
+  paid_cash: { type: 'boolean', description: 'true nur, wenn der Beleg oder der Kommentar ausdrücklich Barzahlung nennt. Bei Karte, Überweisung, PayPal oder unklar false.' },
+});
 const scanPrompt = `Dieser Beleg ist ein Foto. Unter dem Beleg kann ein Kommentar stehen, den die Person selbst dazu geschrieben hat. Der Kommentar ist keine Angabe aus dem Dokument, du sollst dich nach ihm richten:
 - Sagt er etwas zu geschäftlich oder privat („fürs Geschäft“, „privat“, „halb“, „20 %“), gilt das vor deinen eigenen Regeln: geschäftlich ohne Zahl = 100, privat = 0, halb = 50. Dann share_from_comment = true.
 - Nennt er, was gekauft wurde oder wofür, nimm das in description und für die Kategorie.

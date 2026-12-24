@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { Button } from '../../../ui';
 import { findReceipt } from './detect';
 import { moveCorner, turn, whole, type Corners, type Point } from './geometry';
-import { cutOut, openPhoto, type Cut } from './photo';
+import { openPhoto } from '../image';
+import { cutOut, type Cut } from './photo';
 import './scan.css';
 
 const names = ['oben links', 'oben rechts', 'unten rechts', 'unten links'], arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
