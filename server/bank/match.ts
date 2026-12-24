@@ -15,7 +15,7 @@ import { merchantOf } from '../finance/finance.ts';
 import { bookingFor, fxCandidates, missingFor } from '../receipts/receipt-ai.ts';
 import type { DraftFields as Draft, Extraction, Origin } from '../receipts/types.ts';
 import { settingsStore } from '../store/secrets.ts';
-import { berlinDate, currentDb, type Store } from '../store/storage.ts';
+import { berlinDate, currentDb, type Row, type Store } from '../store/storage.ts';
 import {
   findBankForDraft,
   findEntryForDraft,
@@ -61,7 +61,7 @@ interface Waiting {
   from: Partial<NonNullable<Origin>>;
 }
 interface ReceiptInbox {
-  attachTo(id: string, entryId: string, reason: string): Promise<Entry>;
+  attachTo(id: string, entryId: string, reason: string): Promise<Row>;
   accept(id: string): Promise<string>;
   discard(id: string): boolean;
   filePrivate(id: string, reason: string): boolean;

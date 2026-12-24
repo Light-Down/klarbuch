@@ -13,6 +13,7 @@ import { berlinDate, currentDb, sha, type Row, type Store } from '../store/stora
 import {
   bookingFor, CATEGORIES, daysBetween, dayText, detectType, draftFrom, euroText, missingFor, normalizeExtraction, validateDraft,
 } from './draft.ts';
+import type { Meter } from '../ai/usage.ts';
 import { createLibrary } from './library.ts';
 import type { AiState, Draft, DraftFields, Extraction, FxHit, Origin, Rule, ScanAnswer } from './types.ts';
 
@@ -114,7 +115,6 @@ export function fxCandidates(d: DraftFields | null, extraction: Extraction | nul
 
 export interface Reading { bytes: Uint8Array; contentType: string; fileName: string; today: string; scan?: { comment: string } }
 export interface Read { result: unknown; model?: string; usage?: { input: number; output: number } }
-export type Meter = (kind: string, model: string, usage: unknown) => void;
 interface ExtractorOptions { apiKey: string; model: string; baseURL?: string; meter?: Meter }
 
 function sourceBlock(bytes: Uint8Array, contentType: string): Anthropic.ContentBlockParam {

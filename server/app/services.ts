@@ -1,4 +1,3 @@
-// @ts-nocheck Bis die Bereiche ihre Typen haben, danach entfernen.
 // Verdrahtet alle Bereiche und beantwortet die Wege unter /api/local/…, die zu keinem Bereich gehören.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +13,6 @@ import { createMatcher } from '../bank/match.ts';
 import { createIncomeOverview } from '../books/income-overview-route.ts';
 import { createContractSync } from '../crm/contract-sync.ts';
 import { createCrm } from '../crm/crm.ts';
-import { createOnlineSync } from '../crm/online-sync.ts';
 import { createPaymentLinks } from '../crm/payment-links.ts';
 import { createStripeSandbox } from '../crm/stripe.ts';
 import { createFinance } from '../finance/finance.ts';
@@ -229,7 +227,6 @@ export function createServices({
     autoDeliver: delivery.autoSend, notifyOwner: delivery.notifyOwner,
   });
   const crm = createCrm({ store, origin, delivery, contracts });
-  const online = createOnlineSync({ store, environment, origin, reconcile, backup, archiveRoot, driveRoot });
 
   // Zahlungseingänge aus Stripe von selbst buchen, wenn das für die Rechnung eingeschaltet ist.
   let booking = false;
@@ -334,7 +331,7 @@ export function createServices({
     },
   };
   const modules: Module[] = [
-    crm, contracts, online, incomeOverview, incomeTax, receiptAi, bank, mailReceipts, ask, assist, aiUsage, stage, liveCopy, staticFiles(root),
+    crm, contracts, incomeOverview, incomeTax, receiptAi, bank, mailReceipts, ask, assist, aiUsage, stage, liveCopy, staticFiles(root),
     finance, createDraftTrash({ store, settings }), historical, paymentLinks, invoicePdf, delivery, ersatz, local,
   ];
   async function route(request: Request) {
@@ -361,7 +358,6 @@ export function createServices({
     // Bank und Mail haben eigene Zeitpläne (start()).
     contractQuick: contracts.quick,
     contractSync: contracts.sync,
-    onlineSync: online.background,
     periodic: async () => {
       await stripe.retryEvidence();
       await paymentLinks.syncSafe();
@@ -376,7 +372,6 @@ export function createServices({
       mailReceipts.start();
       await matcher.run();
       await contracts.sync();
-      await online.background();
       await stripe.retryEvidence();
       await reconcile();
       await paymentLinks.start();

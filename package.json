@@ -8,8 +8,7 @@
     "dev:web": "npm --prefix web run dev",
     "probe": "node scripts/probe-lokal.mjs",
     "typecheck": "node web/node_modules/typescript/bin/tsc -p server && npm --prefix web run typecheck",
-    "test:all": "npm run build && node scripts/run-tests.mjs offline",
-    "test:online": "npm run build && KLARBUCH_ONLINE_REQUIRED=1 node scripts/run-tests.mjs online"
+    "test:all": "npm run build && node scripts/run-tests.mjs offline"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.0",

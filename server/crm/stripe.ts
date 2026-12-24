@@ -484,14 +484,14 @@ export function createStripeSandbox({
    * übernommen werden nur Zahlungen, die zur erwarteten Rechnung passen. Alles andere bleibt Handarbeit.
    */
   async function autoImport(expected: { transactionId: string; invoiceId: string; date: string }[]) {
-    if (!expected.length) return { transactions: 0 };
+    if (!expected.length) return { transactions: 0, payments: 0 };
     const to = today(), from = expected.map(item => (validDate(item.date) && item.date <= to ? item.date : to)).sort()[0];
     const { token, rows } = await prepare({ from, to }), items = new Map<string, { id: string; invoiceId: string }>();
     for (const { transactionId: id, invoiceId } of expected) {
       const row = rows.find(candidate => candidate.id === id);
       if (row?.importable && row.kind === 'receipt' && row.invoiceId === invoiceId) items.set(id, { id, invoiceId });
     }
-    return items.size ? confirm({ token, items: [...items.values()] }) : { transactions: 0 };
+    return items.size ? confirm({ token, items: [...items.values()] }) : { transactions: 0, payments: 0 };
   }
   return { route, retryEvidence, autoImport };
 }

@@ -225,11 +225,8 @@ server.listen(port, '127.0.0.1', () => {
 const MINUTE = 60 * 1000, timers: NodeJS.Timeout[] = [];
 const every = (time: number, run: (running: NonNullable<typeof services>) => unknown) =>
   timers.push(setInterval(() => services && enqueue(() => run(services!)), time).unref());
-// Nur der billige Änderungs-Check (und in Testumgebungen der Online-Abgleich).
-every(MINUTE, async running => {
-  if (environment.testing) await running.onlineSync();
-  if (running.needsBackup()) scheduleBackup();
-});
+// Nur der billige Änderungs-Check.
+every(MINUTE, running => running.needsBackup() && scheduleBackup());
 // Kurzer Blick auf neue Verträge (Kunde wartet auf den Bezahl-Knopf), stündlich der volle Abgleich.
 every(MINUTE / 3, running => running.contractQuick());
 every(60 * MINUTE, running => running.contractSync());
