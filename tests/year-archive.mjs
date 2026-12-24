@@ -2,7 +2,7 @@
 // und wird nie überschrieben oder aufgeräumt.
 import { spawnSync } from 'node:child_process'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import worker from '../server/app/worker.ts'; import { createStore, berlinDate, sha } from '../server/store/storage.ts';
-import { createServices, backupsToRemove } from '../server/app/services.ts'; import { cloudUpload, csvTable } from '../server/store/year-archive.ts'; import { readZip } from '../server/store/zip-read.ts';
+import { createServices } from '../server/app/services.ts'; import { backupsToRemove } from '../server/store/backup.ts'; import { cloudUpload, csvTable } from '../server/store/year-archive.ts'; import { readZip } from '../server/store/zip-read.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-jahr-')), origin = 'http://127.0.0.1:8787';
 const memory = () => { const m = new Map(); return { async get(id) { return m.get(id) ?? null; }, async set(id, v) { m.set(id, v); } }; };

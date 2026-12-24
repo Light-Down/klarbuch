@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { isLost, onConnectionBack } from '../lib/connection';
+import { Button, Card } from '../ui';
 
 const reloadKey = 'klarbuch-neu-geladen';
 /** Datei eines Bildschirms kam nicht an: keine Verbindung, oder es gibt inzwischen eine neue Version von Klarbuch. */
@@ -23,21 +24,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     }).catch(() => {});
   }
   override render() {
-    const failed = this.state.failed;
+    const { failed } = this.state;
     if (failed === 'no') return this.props.children;
-    if (failed === 'load') return (
-      <div className="card" role="alert">
-        <h1>Dieser Bildschirm ist noch nicht geladen.</h1>
-        <p>Dafür braucht Klarbuch kurz eine Verbindung.</p>
-        <button type="button" className="button button-primary" onClick={() => this.setState({ failed: 'no' })}>Erneut versuchen</button>
-      </div>
-    );
-    return (
-      <div className="card" role="alert">
-        <h1>Dieser Bildschirm konnte nicht geladen werden.</h1>
-        <p>Deine Daten sind davon nicht betroffen. Oft hilft es, die Seite neu zu laden.</p>
-        <button type="button" className="button button-primary" onClick={() => location.reload()}>Neu laden</button>
-      </div>
-    );
+    const [title, text, action, run] = failed === 'load'
+      ? ['Dieser Bildschirm ist noch nicht geladen.', 'Dafür braucht Klarbuch kurz eine Verbindung.', 'Erneut versuchen', () => this.setState({ failed: 'no' })] as const
+      : ['Dieser Bildschirm konnte nicht geladen werden.', 'Deine Daten sind davon nicht betroffen. Oft hilft es, die Seite neu zu laden.', 'Neu laden', () => location.reload()] as const;
+    return <Card><div className="stack" role="alert"><h1>{title}</h1><p>{text}</p><div className="actions"><Button kind="primary" onClick={run}>{action}</Button></div></div></Card>;
   }
 }
