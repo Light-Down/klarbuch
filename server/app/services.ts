@@ -189,7 +189,7 @@ export function createServices({
     store, receiptAi, renderPdf, workDir: tempRoot,
     prefilter: assist.mailPrefilter, observe: finance.mailSignal, ...options.mailOptions,
   });
-  const incomeOverview = createIncomeOverview({ root, environment, store, archiveRoot, tempRoot, exportReport });
+  const incomeOverview = createIncomeOverview({ root, store, archiveRoot, tempRoot, exportReport });
   const paymentLinks = createPaymentLinks({
     ...options.paymentLinkOptions, environment, store, worker, origin,
     beforeCreate: reconcile,

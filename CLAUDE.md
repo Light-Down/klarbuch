@@ -47,7 +47,7 @@ npm run typecheck                 # Server und Oberfläche
 | `server/tax/` | Einkommensteuer (alle Jahre, `TAX_RULES`), ELSTER-Hilfe, Kleinunternehmer-Grenzen |
 | `server/invoices/` | Rechnungen, Rechnungsbild, E-Rechnung, PDF, Versand |
 | `server/crm/` | Kunden, Verträge von der Website, Stripe-Zahlungen und Bezahllinks |
-| `server/finance/` | Bereich Finanzen: Abos, Planung; liest Umsätze nur |
+| `server/finance/` | Bereich Finanzen: Abos, Planung; liest Umsätze nur. `calc` rechnet ohne Node und läuft auch in der Oberfläche |
 
 Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 
