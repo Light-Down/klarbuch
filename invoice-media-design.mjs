@@ -30,7 +30,7 @@ const css = color => `@font-face{font-family:Schibsted;src:url(data:font/woff2;b
 .toolbar{max-width:210mm;margin:20px auto;display:flex;justify-content:space-between;align-items:center;gap:16px}button{font:inherit;background:#1b1815;color:#fff;border:0;padding:12px 18px;border-radius:6px;cursor:pointer}
 .sheet{width:210mm;max-width:100%;min-height:297mm;margin:24px auto;background:#fff;padding:17mm 20mm 11mm 25mm;display:flex;flex-direction:column}
 .draft{background:#faf5f0;color:#655f59;text-align:center;font-size:7.8pt;line-height:6.5mm;margin:-14mm 0 7.5mm}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;min-height:30mm}.logo{display:block;max-width:60mm;max-height:22mm;object-fit:contain}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;min-height:30mm}.logo{display:block;max-width:54mm;max-height:22mm;object-fit:contain}
 .wordmark{font-weight:800;font-size:23pt;line-height:.98;letter-spacing:-.9pt}.wordmark span{display:block;color:${color}}.contact{text-align:right;color:#655f59;font-size:.88em;line-height:1.55;overflow-wrap:anywhere}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;min-height:41mm}.to{width:85mm;overflow-wrap:anywhere}.return{font-size:6.8pt;color:#655f59;margin-bottom:2.5mm}.to strong{font-size:1.12em}.address{white-space:pre-line}
 .meta{width:72mm;border-collapse:collapse}.meta td{padding:.7mm 0;vertical-align:top}.meta td:first-child{color:#655f59}.meta td:last-child{text-align:right}
