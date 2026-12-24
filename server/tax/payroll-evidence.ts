@@ -1,10 +1,21 @@
-// @ts-nocheck
-export function validatePayrollEvidence(value){
- if(!value||value.version!==1||!Array.isArray(value.main)||!Array.isArray(value.minijob)||!Array.isArray(value.files)||value.main.length>120||value.minijob.length>120||value.files.length>120||JSON.stringify(value).length>150000)throw Error('Ungültige Abrechnungsnachweise.');
- const money=x=>Number.isSafeInteger(x)&&x>=0&&x<=999999900;
- for(const r of value.main){if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(r.period)||!['gross','taxableGross','wageTax','churchTax','soli','health','pension','unemployment','care','net','payout'].every(k=>money(r[k]))||r.taxableGross>r.gross||typeof r.file!=='string'||r.file.length>300||!Number.isInteger(r.page)||r.page<1)throw Error('Ungültige Gehaltswerte.');}
- for(const r of value.minijob){if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(r.period)||!/^20\d{2}-\d{2}-\d{2}$/.test(r.date)||!money(r.amount)||typeof r.file!=='string'||r.file.length>300)throw Error('Ungültiger Minijob-Kontonachweis.');}
- for(const f of value.files)if(typeof f.name!=='string'||f.name.length>300||!/^[a-f0-9]{64}$/.test(f.sha256))throw Error('Ungültige Quelldatei.');
- if(new Set(value.main.map(r=>r.period)).size!==value.main.length)throw Error('Doppelte Gehaltsmonate.');
- return {version:1,main:value.main,minijob:value.minijob,files:value.files};
+/** Prüft eingelesene Gehaltsabrechnungen und Minijob-Eingänge, bevor sie zur Steuerplanung gespeichert werden. */
+export function validatePayrollEvidence(value: any) {
+  const need = (ok: unknown, message: string) => { if (!ok) throw Error(message); };
+  const list = (rows: unknown) => Array.isArray(rows) && rows.length <= 120, period = (text: string) => /^20\d{2}-(0[1-9]|1[0-2])$/.test(text);
+  const money = (x: unknown) => Number.isSafeInteger(x) && Number(x) >= 0 && Number(x) <= 999999900;
+  const text = (x: unknown) => typeof x === 'string' && x.length <= 300;
+  need(
+    value?.version === 1 && list(value.main) && list(value.minijob) && list(value.files) && JSON.stringify(value).length <= 150000,
+    'Ungültige Abrechnungsnachweise.',
+  );
+  const { main, minijob, files } = value, amounts = ['gross', 'taxableGross', 'wageTax', 'churchTax', 'soli', 'health', 'pension', 'unemployment', 'care', 'net', 'payout'];
+  for (const r of main) {
+    const ok = period(r.period) && amounts.every(k => money(r[k])) && r.taxableGross <= r.gross && text(r.file) && Number.isInteger(r.page) && r.page >= 1;
+    need(ok, 'Ungültige Gehaltswerte.');
+  }
+  for (const r of minijob)
+    need(period(r.period) && /^20\d{2}-\d{2}-\d{2}$/.test(r.date) && money(r.amount) && text(r.file), 'Ungültiger Minijob-Kontonachweis.');
+  for (const f of files) need(text(f.name) && /^[a-f0-9]{64}$/.test(f.sha256), 'Ungültige Quelldatei.');
+  need(new Set(main.map((r: any) => r.period)).size === main.length, 'Doppelte Gehaltsmonate.');
+  return { version: 1, main, minijob, files };
 }

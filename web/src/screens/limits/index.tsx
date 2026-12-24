@@ -1,12 +1,22 @@
 // Kleinunternehmer-Grenzen: Anzeige und Angaben dazu, gleich für Übersicht, Steuern, Jahresübersicht und Einstellungen.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import { euro, euroWhole } from '../../lib/format';
 import { Button, Callout, Dialog, Meter, MoneyField, TextField } from '../../ui';
-import { limits, limitStates, type TurnoverLimit } from './rules';
+import type { TurnoverLimit } from '../../../../server/tax/model.ts';
+import { limits, limitStates, turnoverText } from './rules';
 import './limits.css';
 
-export { limitStates, turnoverText, type TurnoverLimit } from './rules';
+export { limitStates, turnoverText, type TurnoverLimit };
+
+/** Balken mit Betrag und Grenze darüber. */
+export const LimitBar = ({ name, value, limit, warn, label = name, children }: { name: string; value: number; limit: number; warn: boolean; label?: string; children: ReactNode }) => (
+  <div className="ko-meter">
+    <div className="limit-head"><span>{name}</span><span className="num"><b>{euroWhole(value)}</b> <span className="ko-muted">von {euroWhole(limit)}</span></span></div>
+    <Meter label={label} value={Math.max(0, value)} max={limit} warn={warn} />
+    {children}
+  </div>
+);
 
 /** Balken je Grenze. facts zeigt zusätzlich Vorjahr und eigene Steuerplanung. */
 export function LimitMeters({ tax, facts }: { tax: TurnoverLimit; facts?: boolean }) {
@@ -16,12 +26,10 @@ export function LimitMeters({ tax, facts }: { tax: TurnoverLimit; facts?: boolea
       {!ready ? <p className="ko-muted">Umsatz {tax.year} bisher: <span className="num">{euroWhole(tax.current)}</span>. {state.text}</p> : <>
         {tax.status !== 'ok' && <Callout tone={state.tone}><p>{state.text}</p></Callout>}
         {limits(tax).map(item => (
-          <div key={item.name} className="ko-meter">
-            <div className="limit-head"><span>{item.name}</span><span className="num"><b>{euroWhole(item.value)}</b> <span className="ko-muted">von {euroWhole(item.limit)}</span></span></div>
-            <Meter label={item.name} value={Math.max(0, item.value)} max={item.limit} warn={item.warn} />
+          <LimitBar key={item.name} {...item}>
             <div className="ko-meter__legend"><span>{item.meaning}</span><span>{item.value > item.limit ? <b className="num--neg">{euroWhole(item.value - item.limit)} drüber</b> : 'Noch ' + euroWhole(item.limit - item.value) + ' Luft'}</span></div>
             {item.notes.map(note => <p key={note.text} className={note.bad ? 'limit-note num--neg' : 'limit-note ko-muted'}>{note.text}</p>)}
-          </div>
+          </LimitBar>
         ))}
       </>}
       {facts && <dl className="limit-facts"><div><dt>Umsatz im Vorjahr</dt><dd className="num">{euro(tax.prior)}</dd></div><div><dt>Steuern noch zurücklegen (deine eigene Schätzung)</dt><dd className="num">{euro(tax.reserve)}</dd></div></dl>}
