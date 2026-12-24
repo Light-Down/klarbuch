@@ -1,4 +1,3 @@
-// @ts-nocheck Bis die Bereiche ihre Typen haben, danach entfernen.
 // Verdrahtet alle Bereiche und beantwortet die Wege unter /api/local/…, die zu keinem Bereich gehören.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,5 +1,6 @@
 // KI: Vorschläge für alles, was die festen Regeln und der Verlauf nicht klären.
 import Anthropic from '@anthropic-ai/sdk';
+import type { Meter } from '../ai/usage.ts';
 import { fail } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
 import { fallbackSuggestion } from './suggest.ts';
@@ -81,7 +82,6 @@ interface AiItem {
   confidence?: string;
   note_for_mark?: string;
 }
-export type Meter = (feature: string, model: string, usage: unknown) => void;
 type Classifier = (request: { transactions: BankTx[]; invoices: OpenInvoice[]; today: string }) => Promise<{ items: AiItem[] }>;
 export type ClassifierFactory = (options: { apiKey: string; model: string; meter: Meter }) => Classifier;
 

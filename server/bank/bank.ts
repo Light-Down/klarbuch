@@ -6,13 +6,14 @@
 // Aufteilung: connection (Bank), ledger (Umsätze und Buchen), suggest und rules (Vorschläge ohne KI), classify (KI),
 // match und compare (Abgleich mit Belegen und Buchungen), readable (Kurzfassung), schedule (Termine).
 import { randomBytes } from 'node:crypto';
+import type { Meter } from '../ai/usage.ts';
 import { errorInfo, fail, json } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
 import { runtimeState, splitSettings } from '../app/runtime.ts';
 import { esc } from '../store/html.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
 import { berlinDate, type Row, type Store } from '../store/storage.ts';
-import { anthropicClassifier, dropDateRemark, normalizeAi, type ClassifierFactory, type Meter } from './classify.ts';
+import { anthropicClassifier, dropDateRemark, normalizeAi, type ClassifierFactory } from './classify.ts';
 import { findBankForDraft } from './compare.ts';
 import { bankRequest, checkPrivateKey, isDay, packKey, parseTransaction, REDIRECT_URL } from './connection.ts';
 import { createLedger, isBooked, maskIban, type Worker } from './ledger.ts';

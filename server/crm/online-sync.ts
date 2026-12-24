@@ -10,7 +10,7 @@ import {decorateInvoice} from '../invoices/invoices.ts';
 import {validateInvoice} from '../invoices/html.ts';
 
 // Test-only rollout. No configuration or remote access is used by the main environment.
-export function createOnlineSync({store,environment,origin,reconcile,backup,fetchImpl=fetch,configOverride=null,tokenOverride=null,archiveRoot=null,driveRoot=null}){
+export function createOnlineSync({store,environment,origin,reconcile,backup,fetchImpl=fetch,configOverride=null,tokenOverride=null,archiveRoot=null,driveRoot=null}:Record<string,any>){
  const settings=settingsStore(store),vault=secretVault(store.dataRoot,'online-sync'),file=path.join(store.dataRoot,'online-sync.json');let running=false,lastError=null;
  const enabled=()=>environment.testing&&(!!configOverride||fs.existsSync(file))&&!isLiveCopy(store,environment);
  const config=()=>configOverride||(fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):null);

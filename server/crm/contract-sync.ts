@@ -38,8 +38,8 @@ interface Options {
   allowTestFixture?: boolean;
   importLead?: (lead: Row) => void;
   reconcileCrm?: () => unknown;
-  autoDeliver?: (invoiceId: string, options: { profileId?: string; to: string; mode: string }) => Promise<Prepared>;
-  localRoute?: (request: Request) => Promise<Response>;
+  autoDeliver?: (invoiceId: string, options: { profileId: string; to: string; mode: string }) => Promise<Prepared>;
+  localRoute?: (request: Request) => Promise<Response | null>;
   notifyOwner?: (profileId: string | null, mail: { subject: string; text: string }) => Promise<unknown>;
 }
 
@@ -242,7 +242,7 @@ export function createContractSync({
     if (!row.number) {
       if (!localRoute) fail('Entwurf kann nicht automatisch entfernt werden.');
       const remove = postRequest(origin, '/api/local/invoices/' + encodeURIComponent(row.id) + '/delete-draft', { version: row.version });
-      await answer(await localRoute(remove), 'Entwurf konnte nicht entfernt werden.');
+      await answer((await localRoute(remove))!, 'Entwurf konnte nicht entfernt werden.');
       lines.push('Der Rechnungsentwurf wurde in den Papierkorb verschoben.');
       return 'draft_trashed';
     }

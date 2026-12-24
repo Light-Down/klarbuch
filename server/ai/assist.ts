@@ -11,7 +11,7 @@ import { checkOrigin, errorInfo, fail, json } from '../app/common.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/storage.ts';
 import { grossOf } from '../bank/match.ts';
-import { clip, euro, germanDate } from '../bank/shared.ts';
+import { clip, euro, germanDate, type Suggestion } from '../bank/shared.ts';
 import { cachedSystem } from './knowledge.ts';
 import { learnedMailRows, deriveRules, ruleFor, pdfText, pdfPart } from '../receipts/mail-rules.ts';
 import type { MailPart, ParsedMail } from '../receipts/mime.ts';
@@ -308,13 +308,13 @@ export function createAssist({
   const directionOf = (tx: Row) => tx.amount < 0 ? 'out' : 'in';
   // Alte Regeln haben noch keine Richtung, sie galten immer für Abbuchungen.
   const ruleId = ({ key, direction }: Pick<Rule, 'key' | 'direction'>) => key + '|' + (direction || 'out');
-  function learnedRule(tx: Row) {
+  function learnedRule(tx: Row): (Suggestion & { rule: string }) | null {
     const key = txKey(tx), direction = directionOf(tx), rule = key && stored().rules.find(r => ruleId(r) === ruleId({ key, direction }));
     if (!rule) return null;
-    const known = { confidence: 'hoch', source: 'regel', auto: true, rule: rule.key }, reason = 'Deine Regel für „' + rule.label + '“';
+    const known = { confidence: 'hoch', source: 'regel', auto: true, rule: rule.key } as const, reason = 'Deine Regel für „' + rule.label + '“';
     if (rule.kind === 'private') return { kind: 'private', reason: reason + ': privat. Automatisch aussortiert.', ...known };
     if (direction !== 'out') return null;
-    return { kind: 'expense', description: rule.description, category: rule.category, share: rule.share, reason: reason + '.', ...known };
+    return { kind: 'expense', description: rule.description!, category: rule.category!, share: rule.share!, reason: reason + '.', ...known };
   }
   function ruleSuggestions() {
     if (!hasTable(db, 'bank_transactions')) return [];
