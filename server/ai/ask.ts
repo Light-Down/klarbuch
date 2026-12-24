@@ -1,11 +1,13 @@
-// @ts-nocheck
 // Fragen an Klarbuch: Claude beantwortet Fragen zu den eigenen Buchhaltungsdaten (nur lesen).
 // Mit der Frage geht ein kurzer Überblick mit (Jahressummen, Kategorien, offene Rechnungen). Was Claude darüber hinaus
 // braucht, holt es sich mit den Werkzeugen aus server/ai/ask-tools.ts. Rechnen tut immer Klarbuch, nicht das Sprachmodell.
 import Anthropic from '@anthropic-ai/sdk';
-import { json, fail } from '../app/common.ts';
+import { errorInfo, fail, json } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
-import { TOOLS, createAskTools } from './ask-tools.ts';
+import type { Row } from '../store/storage.ts';
+import { postBody } from './assist.ts';
+import { TOOLS, createAskTools, type ToolOptions } from './ask-tools.ts';
+import type { Meter } from './usage.ts';
 
 // Nachdenken zählt bei Claude zum Antwortlimit. Ist es zu knapp, endet die Antwort, bevor ein Wort dasteht.
 // Bezahlt wird nur, was gebraucht wird, daher darf das Limit großzügig sein.
@@ -31,56 +33,72 @@ Form der Antwort (Klarbuch zeigt sie als Karte an):
 - Listen höchstens fünf Posten, je Zeile „- Name: Betrag“.
 - Letzte Zeilen: „Quelle: “ und genau eine Ansicht aus Rechnungen, Buchungen, Belege, Bankkonto, Jahresübersicht, Monatsbericht, Steuern, Finanzen, Kunden; danach „Weiter: “ mit zwei kurzen Folgefragen, getrennt durch „ | “.`;
 
-export function anthropicAsker({ apiKey, model, baseURL, meter = () => {} }) {
-  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000, ...(baseURL ? { baseURL } : {}) });
-  return async ({ overview, question, history, call }) => {
-    const messages = [...history.flatMap(h => [{ role: 'user', content: h.q }, { role: 'assistant', content: h.a }]),
-      { role: 'user', content: [{ type: 'text', text: 'Überblick aus Klarbuch:\n' + JSON.stringify(overview) }, { type: 'text', text: 'Frage: ' + question }] }];
-    let room = ROOM;
-    for (let round = 0; ;) {
-      const r = await client.messages.create({
+type Tools = ReturnType<typeof createAskTools>;
+interface Question { overview: unknown; question: string; history: { q: string; a: string }[]; call: Tools['call'] }
+
+export function anthropicAsker({ apiKey, model, baseURL, meter }: { apiKey: string; model: string; baseURL?: string; meter: Meter }) {
+  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000, ...(baseURL && { baseURL }) });
+  async function useTool({ id, name, input }: Anthropic.ToolUseBlock, call: Tools['call']): Promise<Anthropic.ToolResultBlockParam> {
+    const result = { type: 'tool_result', tool_use_id: id } as const;
+    try { return { ...result, content: JSON.stringify(await call(name, input)) }; }
+    catch (e) {
+      const { status, message } = errorInfo(e);
+      if (!status) console.error('Frag Klarbuch, ' + name + ':', message || e);
+      return { ...result, is_error: true, content: status ? message! : 'Diese Abfrage ist fehlgeschlagen.' };
+    }
+  }
+  return async ({ overview, question, history, call }: Question) => {
+    const messages: Anthropic.MessageParam[] = [
+      ...history.flatMap(({ q, a }) => [{ role: 'user', content: q } as const, { role: 'assistant', content: a } as const]),
+      { role: 'user', content: [{ type: 'text', text: 'Überblick aus Klarbuch:\n' + JSON.stringify(overview) }, { type: 'text', text: 'Frage: ' + question }] },
+    ];
+    let room = ROOM, round = 0;
+    for (;;) {
+      const reply = await client.messages.create({
         model, max_tokens: room, output_config: { effort: 'low' }, tools: TOOLS,
         // Regeln und Werkzeuge sind immer gleich und kommen ab der zweiten Anfrage aus dem Zwischenspeicher.
         system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }], messages,
         // Nach der letzten erlaubten Runde muss eine Antwort kommen.
-        ...(round >= MAX_ROUNDS && { tool_choice: { type: 'none' } })
+        ...(round >= MAX_ROUNDS && { tool_choice: { type: 'none' } }),
       });
-      meter('fragen', r.model, r.usage);
-      if (r.stop_reason === 'refusal') return { answer: 'Darauf kann ich nicht antworten.' };
-      if (r.stop_reason === 'tool_use' && round < MAX_ROUNDS) {
+      meter('fragen', reply.model, reply.usage);
+      if (reply.stop_reason === 'refusal') return 'Darauf kann ich nicht antworten.';
+      if (reply.stop_reason === 'tool_use' && round < MAX_ROUNDS) {
         round++;
-        const results = await Promise.all(r.content.filter(b => b.type === 'tool_use').map(async b => {
-          try { return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(await call(b.name, b.input)) }; }
-          catch (e) { if (!e?.status) console.error('Frag Klarbuch, ' + b.name + ':', e?.message || e); return { type: 'tool_result', tool_use_id: b.id, is_error: true, content: e?.status ? e.message : 'Diese Abfrage ist fehlgeschlagen.' }; }
-        }));
+        const results = await Promise.all(reply.content.filter(block => block.type === 'tool_use').map(block => useTool(block, call)));
         // Die Antwort geht vollständig zurück, auch die Denk-Blöcke. Das verlangt die Schnittstelle.
-        messages.push({ role: 'assistant', content: r.content }, { role: 'user', content: results });
+        messages.push({ role: 'assistant', content: reply.content }, { role: 'user', content: results });
         continue;
       }
-      const answer = r.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-      if (answer && r.stop_reason !== 'max_tokens') return { answer };
+      const answer = reply.content.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
+      if (answer && reply.stop_reason !== 'max_tokens') return answer;
       // Abgeschnitten oder leer: einmal mit mehr Platz, dann eine klare Meldung. Nie eine leere Antwort.
-      console.error('Frag Klarbuch: keine vollständige Antwort (' + r.stop_reason + ', ' + (r.usage?.output_tokens ?? '?') + ' Tokens).');
+      console.error('Frag Klarbuch: keine vollständige Antwort (' + reply.stop_reason + ', ' + (reply.usage?.output_tokens ?? '?') + ' Tokens).');
       if (room === MORE_ROOM) fail('Claude ist mit dieser Frage nicht fertig geworden. Bitte etwas genauer fragen, zum Beispiel mit Zeitraum.', 502);
       room = MORE_ROOM;
     }
   };
 }
 
-export const isAsk = (method, pathname) => method === 'POST' && pathname === '/api/local/ask';
+const PATH = '/api/local/ask';
+export const isAsk = (method: string | undefined, pathname: string) => method === 'POST' && pathname === PATH;
 
-export function createAsk({ store, worker, origin, receiptAi, askerFactory = anthropicAsker, meter = () => {}, today, transactions, incomeTax }) {
-  const { call, overview } = createAskTools({ store, worker, origin, transactions, incomeTax, ...(today && { today }) });
-  async function route(request) {
-    const u = new URL(request.url);
-    if (u.pathname !== '/api/local/ask') return null;
-    if (request.method !== 'POST' || request.headers.get('Origin') !== u.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);
-    const body = await request.json().catch(() => ({}));
-    const question = String(body.question || '').trim();
+interface Options extends ToolOptions {
+  receiptAi: { apiKey(): Promise<string | null>; model(): string };
+  askerFactory?: typeof anthropicAsker; meter: Meter;
+}
+export function createAsk({ receiptAi, askerFactory = anthropicAsker, meter, ...options }: Options) {
+  const { call, overview } = createAskTools(options);
+  async function route(request: Request) {
+    if (new URL(request.url).pathname !== PATH) return null;
+    const body = await postBody(request), question = String(body.question || '').trim();
     if (!question || question.length > 1000) fail('Bitte eine Frage mit bis zu 1.000 Zeichen stellen.');
-    const history = (Array.isArray(body.history) ? body.history : []).slice(-6).map(h => ({ q: String(h.q || '').slice(0, 1000), a: String(h.a || '').slice(0, 4000) })).filter(h => h.q && h.a);
-    const key = await receiptAi.apiKey(); if (!key) fail('Bitte zuerst den Claude-Schlüssel unter Belege → KI-Einstellungen hinterlegen.');
-    try { const out = await askerFactory({ apiKey: key, model: receiptAi.model(), meter })({ overview: await overview(), question, history, call }); return json({ answer: out.answer }); }
+    const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
+      .map((h: Row) => ({ q: String(h.q || '').slice(0, 1000), a: String(h.a || '').slice(0, 4000) })).filter(h => h.q && h.a);
+    const apiKey = await receiptAi.apiKey();
+    if (!apiKey) fail('Bitte zuerst den Claude-Schlüssel unter Belege → KI-Einstellungen hinterlegen.');
+    const ask = askerFactory({ apiKey, model: receiptAi.model(), meter });
+    try { return json({ answer: await ask({ overview: await overview(), question, history, call }) }); }
     catch (e) {
       if (!(e instanceof Anthropic.APIError)) throw e;
       console.error('Frag Klarbuch:', e.status || '', e.message);

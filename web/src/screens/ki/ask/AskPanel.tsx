@@ -4,7 +4,7 @@ import { useApi, useRead } from '../../../api/client';
 import { Button, Link } from '../../../ui';
 import { useModal } from '../../../ui/modal';
 import type { Notes } from '../types';
-import { Spark } from './AskButton';
+import { Path, Spark } from './AskButton';
 import './ask.css';
 import { parseAnswer, sources, type Block } from './parse';
 import { ask, askAgain, closeAsk, newConversation, setDraft, useAsk, type Turn } from './store';
@@ -15,8 +15,9 @@ const prompts: Record<string, string[]> = {
   finance: ['Wofür gebe ich am meisten aus?', 'Was kosten mich meine Abos im Monat?', 'Welche Abbuchungen gab es in den letzten 30 Tagen?', 'Wie viel Gewinn habe ich dieses Jahr?']
 };
 const small = () => matchMedia('(max-width: 900px)').matches;
-const Path = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const followSource = () => { if (small()) closeAsk(); };
+const needsKey = 'Für Fragen braucht Klarbuch einen Claude-Schlüssel.';
+const KeyLink = () => <Link kind="secondary" small to="ki?tab=einstellungen" onClick={closeAsk}>Schlüssel eintragen</Link>;
 
 /** Fettes hervorheben, Rechnungsnummern zur Rechnung verlinken. */
 function Inline({ text, invoices }: { text: string; invoices: Map<string, string> }) {
@@ -36,9 +37,9 @@ function Part({ block, invoices }: { block: Block; invoices: Map<string, string>
 function Reply({ turn, last, invoices }: { turn: Turn; last: boolean; invoices: Map<string, string> }) {
   if (turn.error) return (
     <div role="alert" className="ask-failed">
-      <p>{turn.needsKey ? 'Für Fragen braucht Klarbuch einen Claude-Schlüssel.' : turn.error}</p>
+      <p>{turn.needsKey ? needsKey : turn.error}</p>
       <div className="actions">
-        {turn.needsKey && <Link kind="secondary" small to="ki?tab=einstellungen" onClick={closeAsk}>Schlüssel eintragen</Link>}
+        {turn.needsKey && <KeyLink />}
         <Button small onClick={() => askAgain(turn)}>Nochmal fragen</Button>
       </div>
     </div>
@@ -97,7 +98,7 @@ export default function AskPanel({ area }: { area: string }) {
         {!turns.length && (
           <div className="ko-ai__hello">
             <h3>Was möchtest du wissen?</h3>
-            {notes?.aiReady === false && <div className="ko-callout callout-warn"><div><p>Für Fragen braucht Klarbuch einen Claude-Schlüssel.</p><Link kind="secondary" small to="ki?tab=einstellungen" onClick={closeAsk}>Schlüssel eintragen</Link></div></div>}
+            {notes?.aiReady === false && <div className="ko-callout callout-warn"><div><p>{needsKey}</p><KeyLink /></div></div>}
             <div className="ko-ai__prompts">{(prompts[area] ?? prompts.accounting!).map(text => <button key={text} type="button" onClick={() => void ask(text)}><Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><span>{text}</span></button>)}</div>
           </div>
         )}
