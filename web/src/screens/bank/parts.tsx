@@ -1,16 +1,32 @@
 // Kleine Teile, die Karte, Blatt und Listen gemeinsam haben.
-import { Money } from '../../ui';
-import { dateShort, euro, today, addDays } from '../../lib/format';
+import { Money, SearchField, Segment } from '../../ui';
+import { addDays, date, dateShort, euro, today } from '../../lib/format';
+import { setQuery } from '../../lib/router';
 import { isChanged, sentence, type Decision } from './decision';
 import type { BankState, Tx } from './types';
 
 export const nameOf = (tx: Tx) => tx.title || tx.party || tx.text || 'Ohne Namen';
-export const isTransfer = (tx: Tx) => tx.title === 'Umbuchung';
+const isTransfer = (tx: Tx) => tx.title === 'Umbuchung';
 export const dayName = (day: string) => day === today() ? 'heute' : day === addDays(today(), -1) ? 'gestern' : dateShort(day);
 export const initial = (tx: Tx) => nameOf(tx).replace(/[^\p{L}\d]/gu, '').charAt(0).toUpperCase() || '?';
 
 /** Umbuchungen zwischen eigenen Konten sind weder Einnahme noch Ausgabe. */
 export const Amount = ({ tx }: { tx: Tx }) => isTransfer(tx) ? <span className="num">± {euro(Math.abs(tx.amount))}</span> : <Money cent={tx.amount} signed />;
+
+/** Wofür, über welchen Dienst und wann, in einer Zeile. */
+export const about = (tx: Tx, day: string) => [tx.what, tx.via && 'über ' + tx.via, day].filter(Boolean).join(' · ');
+/** Kopf im Blatt: der Betrag groß, darunter die Kurzfassung. */
+export const Sum = ({ tx }: { tx: Tx }) => <div className="bank-sum"><strong><Amount tx={tx} /></strong><span className="ko-muted">{about(tx, date(tx.date))}</span></div>;
+
+/** Umschalter und Suche über einer Liste. Beides steht in der Adresse, 'alle' heißt ohne Filter. */
+export function Filter<K extends string>({ label, kinds, kind, searchLabel, search }: { label: string; kinds: readonly (readonly [K, string])[]; kind: K; searchLabel: string; search: string }) {
+  return (
+    <div className="bank-filter">
+      <Segment label={label} value={kind} options={kinds} onValue={art => setQuery({ art: art === 'alle' ? null : art })} />
+      <SearchField label={searchLabel} placeholder="Name, Zweck oder Betrag" value={search} onValue={q => setQuery({ q })} />
+    </div>
+  );
+}
 
 export const doneText = (tx: Tx) => tx.status === 'booked' ? (tx.result?.number ? 'Zahlung zu ' + tx.result.number : 'gebucht') : tx.decision?.kind === 'skip' ? 'schon erfasst' : 'privat';
 
