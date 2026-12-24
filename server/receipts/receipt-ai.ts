@@ -7,11 +7,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import { errorInfo, fail, json, now, uuid } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
 import { ownerRule } from '../bank/rules.ts';
-import { norm, squash } from '../bank/shared.ts';
+import { addDays, clip, norm, squash } from '../bank/shared.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
 import { berlinDate, currentDb, sha, type Row, type Store } from '../store/storage.ts';
 import {
-  addDays, bookingFor, CATEGORIES, clip, daysBetween, dayText, detectType, draftFrom, euroText, missingFor, normalizeExtraction, validateDraft,
+  bookingFor, CATEGORIES, daysBetween, dayText, detectType, draftFrom, euroText, missingFor, normalizeExtraction, validateDraft,
 } from './draft.ts';
 import { createLibrary } from './library.ts';
 import type { AiState, Draft, DraftFields, Extraction, FxHit, Origin, Rule, ScanAnswer } from './types.ts';

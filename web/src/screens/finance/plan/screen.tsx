@@ -4,8 +4,7 @@ import { addMonths, monthOf, planRate, type Finance, type OutlookRow, type Plan 
 import type { ScreenProps } from '../..';
 import { useAction } from '../../../api/client';
 import { euro, euroInput, euroWhole, month as monthName, plural } from '../../../lib/format';
-import { Button, Card, confirm, Empty, MoneyField, Select, Status, TextField, useWide } from '../../../ui';
-import { Facts, FormDialog, type Fact } from '../../entries/parts';
+import { Button, Card, confirm, Empty, MoneyField, Select, Status, TextField, useWide, Facts, FormDialog, type Fact } from '../../../ui';
 import { addPlan, changePlan } from '../actions';
 import { partNames, planState } from '../calc';
 import { FinancePage, monthLong, monthShort } from '../parts';

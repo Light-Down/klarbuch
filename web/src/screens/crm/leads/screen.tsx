@@ -4,7 +4,7 @@ import type { ScreenProps } from '../..';
 import { api, useAction } from '../../../api/client';
 import { date, today } from '../../../lib/format';
 import { setQuery } from '../../../lib/router';
-import { Button, Card, Dialog, Empty, Link, Loaded, PageHead, Select, Status, TextArea, TextField } from '../../../ui';
+import { Button, Card, FormDialog, Empty, Link, Loaded, PageHead, Select, Status, TextArea, TextField } from '../../../ui';
 import { inFilter, isDue, isLead, lastActivity, leadGroups, matches, sourceNames, stageNames, stages, type Crm, type LeadFilter, type Project } from '../crm';
 import { CustomerFile } from '../CustomerFile';
 import { useCrm } from '../data';
@@ -15,8 +15,7 @@ function NewLead({ onClose }: { onClose: () => void }) {
   const [lead, setLead] = useState(emptyLead), set = (key: keyof typeof emptyLead) => (value: string) => setLead(old => ({ ...old, [key]: value }));
   const save = useAction(() => api('local/crm/leads', { body: lead }), { success: 'Lead gespeichert.', onDone: () => { setQuery({ q: null, status: null }); onClose(); } });
   return (
-    <Dialog title="Neuer Lead" onClose={onClose} busy={save.busy} dirty={JSON.stringify(lead) !== JSON.stringify(emptyLead)} onSubmit={() => void save.run()}
-      footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy}>Lead speichern</Button></>}>
+    <FormDialog title="Neuer Lead" onClose={onClose} busy={save.busy} dirty={JSON.stringify(lead) !== JSON.stringify(emptyLead)} onSubmit={() => void save.run()} action="Lead speichern">
       <div className="form-grid">
         <TextField label="Name" fieldClass="full" value={lead.name} onValue={set('name')} required maxLength={120} autoComplete="off" autoFocus />
         <TextField label="E-Mail" type="email" value={lead.email} onValue={set('email')} maxLength={254} autoComplete="off" />
@@ -26,7 +25,7 @@ function NewLead({ onClose }: { onClose: () => void }) {
         <TextArea label="Anfrage" fieldClass="full" value={lead.message} onValue={set('message')} maxLength={3000} rows={4} />
       </div>
       {save.error && <p className="ko-field__error" role="alert">{save.error.message}</p>}
-    </Dialog>
+    </FormDialog>
   );
 }
 

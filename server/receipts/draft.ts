@@ -1,16 +1,14 @@
 // Ein ausgelesener Beleg als Entwurf: Felder, Prüfung, Anteil. Ohne Datenbank, KI und Node, denn die Oberfläche rechnet damit auch.
-import { businessPart } from '../bank/shared.ts';
+import { businessPart, clip } from '../bank/shared.ts';
 import { fail, today as berlinToday } from '../app/common.ts';
 import type { DraftFields, Extraction } from './types.ts';
 
 export const CATEGORIES = ['Software & Abos', 'Büro & Telefon', 'Material & Waren', 'Fahrtkosten', 'Versicherungen', 'Zahlungsgebühren', 'Sonstiges'];
 
 const noon = (day: string) => Date.parse(day + 'T12:00:00Z');
-export const addDays = (day: string, days: number) => new Date(noon(day) + days * 864e5).toISOString().slice(0, 10);
 export const daysBetween = (from: string, to: string) => (noon(to) - noon(from)) / 864e5;
 export const euroText = (cent: number) => (cent / 100).toFixed(2).replace('.', ',') + ' €';
 export const dayText = (day: string) => day.split('-').reverse().join('.');
-export const clip = (value: unknown, length: number) => String(value ?? '').trim().slice(0, length);
 const isDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(noon(day));
 
 /** Prüft die Antwort der KI, bevor daraus ein Entwurf wird. Nichts davon wird ungeprüft gebucht. */

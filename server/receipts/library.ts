@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import { fail, json, now } from '../app/common.ts';
 import type { Settings } from '../store/secrets.ts';
 import { currentDb, readJson, type Row, type Store } from '../store/storage.ts';
-import { clip, dayText, detectType } from './draft.ts';
+import { clip } from '../bank/shared.ts';
+import { dayText, detectType } from './draft.ts';
 import type { Extraction, LibraryItem } from './types.ts';
 
 interface Invoice { number: string; kind: string; customer: string; data: string }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { ownerText, ownerTextInScript } from './owner.ts';
 import type { IncomingHttpHeaders } from 'node:http';
+import { esc } from '../store/html.ts';
 import { encodingFor, packSync, suffix, type Encoding } from './pack.ts';
 import type { Profile } from './environments.ts';
 
@@ -27,9 +28,6 @@ const types: Record<string, string> = {
     webmanifest: 'application/manifest+json; charset=utf-8',
   },
   packed = new Set(['js', 'css', 'svg', 'webmanifest']);
-const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-export const attribute = (text: string) =>
-  text.replace(/[&<>"]/g, c => entities[c]);
 const notBuilt =
   '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Klarbuch</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 20px"><h1>Die Oberfläche ist noch nicht gebaut.</h1><p>Bitte im Klarbuch-Ordner <code>npm run build</code> ausführen und die Seite neu laden.</p>';
 
@@ -134,7 +132,7 @@ export function createNeu({ root, profile }: { root: string; profile: Profile })
       .replace(
         '</head>',
         () =>
-          `<meta name="klarbuch-umgebung" content="${attribute(rewrite(settings))}">${screenFiles(pathname)}</head>`,
+          `<meta name="klarbuch-umgebung" content="${esc(rewrite(settings))}">${screenFiles(pathname)}</head>`,
       )
       .replace(/<body([^>]*)>/, tag => tag + banner);
     const encoding = encodingFor(asked['accept-encoding']);

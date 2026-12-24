@@ -2,8 +2,7 @@
 import { useApi } from '../../api/client';
 import type { Entry } from '../../api/types';
 import { euro, plural } from '../../lib/format';
-import { Callout, Card, Link, Loaded } from '../../ui';
-import { Facts } from '../entries/parts';
+import { Callout, Card, Link, Loaded, Facts } from '../../ui';
 import type { Asset } from '../assets/types';
 
 interface Annual {

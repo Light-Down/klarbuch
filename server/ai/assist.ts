@@ -11,7 +11,7 @@ import { checkOrigin, errorInfo, fail, json } from '../app/common.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/storage.ts';
 import { grossOf } from '../bank/match.ts';
-import { euro, germanDate } from '../bank/shared.ts';
+import { clip, euro, germanDate } from '../bank/shared.ts';
 import { cachedSystem } from './knowledge.ts';
 import { learnedMailRows, deriveRules, ruleFor, pdfText, pdfPart } from '../receipts/mail-rules.ts';
 import type { MailPart, ParsedMail } from '../receipts/mime.ts';
@@ -36,7 +36,6 @@ const letters: Record<string, string> = { ä: 'a', ö: 'o', ü: 'u', ß: 'ss' };
 const flat = (value: unknown) => String(value || '').toLowerCase().replace(/[äöüß]/g, letter => letters[letter]!);
 export const squash = (value: unknown) => flat(value).replace(/[^a-z0-9]/g, '');
 const words = (value: unknown) => flat(value).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^\d+$/.test(w));
-const clip = (value: unknown, length: number) => String(value ?? '').trim().slice(0, length);
 const day = (...date: [year: number, month: number, day: number]) => new Date(Date.UTC(...date)).toISOString().slice(0, 10);
 const isPrivate = (entry: Row) => entry.classification === 'private';
 

@@ -2,7 +2,8 @@
 // (Konto zuerst), nur Barzahlungen werden gleich gebucht. Ohne Netz, mit nachgebauter KI-Antwort.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { addDays, anthropicExtractor, applyRules, draftFrom, EXTRACTION_SCHEMA, normalizeExtraction, SCAN_SCHEMA } from '../server/receipts/receipt-ai.ts';
+import { addDays } from '../server/bank/shared.ts';
+import { anthropicExtractor, applyRules, draftFrom, EXTRACTION_SCHEMA, normalizeExtraction, SCAN_SCHEMA } from '../server/receipts/receipt-ai.ts';
 import { berlinDate } from '../server/store/storage.ts';
 import { entryForm, formData, klarbuch, memoryVault } from './fixtures/klarbuch.mjs';
 

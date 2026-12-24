@@ -6,6 +6,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { fail } from '../app/common.ts';
 import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/storage.ts';
 import { CATEGORIES, INTERVALS, merchantOf, perMonth } from '../finance/finance.ts';
+import { clip } from '../finance/merchants.ts';
 import { grossOf } from '../bank/match.ts';
 import { parseJson } from './assist.ts';
 
@@ -15,7 +16,6 @@ const eur = (cents: number) => number.format(cents / 100) + ' €';
 const letters: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
 const plain = (value: unknown) =>
   String(value ?? '').toLowerCase().replace(/[äöüß]/g, letter => letters[letter]!).replace(/[^a-z0-9]+/g, ' ').trim();
-const clip = (value: unknown, length: number) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, length);
 const total = (rows: Row[], of = (row: Row): number => row.amount) => rows.reduce((sum, row) => sum + of(row), 0);
 const line = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' | ');
 const span = (rows: { date: string }[], none: string) => rows.length ? rows.at(-1)!.date + ' bis ' + rows[0]!.date : none;

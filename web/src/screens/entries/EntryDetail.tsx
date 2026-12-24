@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { api, invoiceData, useAction } from '../../api/client';
 import type { Entry, Invoice } from '../../api/types';
 import { date } from '../../lib/format';
-import { Button, Dialog, Link, Status, TextField } from '../../ui';
+import { Button, Dialog, Link, Status, TextField, Facts, FormDialog } from '../../ui';
 import { countsAsTurnover, fromPayment, missesReceipt } from './list';
-import { EntryMoney, Facts, FormDialog } from './parts';
+import { EntryMoney } from './parts';
 
 const classificationName = { operating: 'Betrieblich', asset: 'Anlage', private: 'Privat' } as const;
 export const receiptUrl = (id: string) => '/api/file/' + encodeURIComponent(id);

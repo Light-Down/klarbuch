@@ -2,8 +2,7 @@
 import { useState } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { date } from '../../lib/format';
-import { Button, Card, Loaded, Select, Status, TextField, Toggle, useLeaveGuard } from '../../ui';
-import { Pairs } from './Pairs';
+import { Button, Card, Loaded, Select, Status, TextField, Toggle, useLeaveGuard, Facts } from '../../ui';
 import { count, percent, usd } from './numbers';
 import type { AiSettings, Notes, Stage, StageMode } from './types';
 
@@ -66,7 +65,7 @@ function StageForm({ data }: { data: Stage }) {
       </form>
       <div className="ki-stage-stats">
         {stats.calls ? (
-          <Pairs className="ki-pairs" rows={[
+          <Facts className="ki-pairs" rows={[
             ['Anfragen' + (stats.since ? ' seit ' + date(stats.since) : ''), count(stats.calls)],
             ['Allein entschieden', count(stats.sure)],
             ['Gleich wie Haiku', stats.compared > 0 && percent(stats.agreed / stats.compared) + ' von ' + count(stats.compared)],

@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { api, useAction } from '../../api/client';
 import type { Entry } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
-import { Callout, DateField, MoneyField, Select, TextArea, TextField } from '../../ui';
-import { FormDialog } from '../entries/parts';
+import { Callout, DateField, MoneyField, Select, TextArea, TextField, FormDialog } from '../../ui';
 import type { Asset } from './types';
 
 const methods = [

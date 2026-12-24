@@ -4,6 +4,7 @@ import { fail } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
 import { fallbackSuggestion } from './suggest.ts';
 import {
+  clip,
   DAY,
   dayMs,
   EXPENSE_CATEGORIES,
@@ -117,10 +118,6 @@ export const anthropicClassifier: ClassifierFactory = ({ apiKey, model, meter })
   };
 };
 
-const clip = (value: unknown, length: number) =>
-  String(value ?? '')
-    .trim()
-    .slice(0, length);
 /** Prüft die KI-Antwort; nichts davon wird ungeprüft gebucht. */
 export function normalizeAi(x: Partial<AiItem> | undefined, tx: Tx, invoices: OpenInvoice[]): Suggestion {
   const income = tx.amount > 0,

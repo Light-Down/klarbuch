@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { errorInfo, fail, json } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
 import { runtimeState, splitSettings } from '../app/runtime.ts';
+import { esc } from '../store/html.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
 import { berlinDate, type Row, type Store } from '../store/storage.ts';
 import { anthropicClassifier, dropDateRemark, normalizeAi, type ClassifierFactory, type Meter } from './classify.ts';
@@ -95,7 +96,6 @@ interface Options {
   changed?: () => void;
 }
 
-const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 /** Seite, auf der man nach der Freigabe bei der Bank landet. Bei Erfolg geht es von allein zurück zu Klarbuch. */
 const returnPage = (title: string, text: string, ok = false) =>
   new Response(
@@ -103,7 +103,7 @@ const returnPage = (title: string, text: string, ok = false) =>
       ok ? '<meta http-equiv="refresh" content="2;url=/neu/bank">' : ''
     }<title>Klarbuch · ${title}</title>
 <body style="font:16px system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;color:#263b32"><h1 style="font-size:22px">${title}</h1>
-<p>${escapeHtml(text)}</p><p><a href="/neu/bank" style="color:#216352">Zurück zu Klarbuch</a></p></body>`,
+<p>${esc(text)}</p><p><a href="/neu/bank" style="color:#216352">Zurück zu Klarbuch</a></p></body>`,
     {
       status: ok ? 200 : 400,
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
