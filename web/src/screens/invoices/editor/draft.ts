@@ -2,10 +2,13 @@
 import { invoiceData } from '../../../api/client.ts';
 import type { Invoice } from '../../../api/types.ts';
 import { addDays, daysBetween, today } from '../../../lib/format.ts';
-import type { Brand, InvoiceKind } from './brands.ts';
+import { isEmail } from '../logic.ts';
+import { wordingOf, type Brand, type InvoiceKind } from './brands.ts';
 import { advanceAmount, isValidAdvance, itemsTotal, lineTotal, numberInput, parseNumber, remainingAfter, type AdvanceMode, type Item } from './calc.ts';
 
-export interface Sender { sender: string; address: string; taxId: string; iban: string; email: string }
+const senderFields = ['sender', 'address', 'taxId', 'iban', 'email'] as const, links = ['sourceAdvanceId', 'crmProjectId', 'originalNumber', 'correctionReason', 'sourceContractId', 'sourceContractNumber'] as const;
+export type Sender = Record<typeof senderFields[number], string>;
+const senderOf = (value: (key: typeof senderFields[number]) => string) => Object.fromEntries(senderFields.map(key => [key, value(key)])) as Sender;
 
 /** Gespeicherte Rechnungsdaten, soweit der Editor sie kennt. */
 export interface StoredData extends Partial<Sender> {
@@ -35,7 +38,7 @@ export interface Draft {
   date: string; serviceDate: string; dueDate: string;
   intro: string; note: string;
   /** Verweise, die das Formular nicht zeigt, aber beim Speichern erhalten muss. */
-  links: Pick<StoredData, 'sourceAdvanceId' | 'crmProjectId' | 'originalNumber' | 'correctionReason' | 'sourceContractId' | 'sourceContractNumber'>;
+  links: Pick<StoredData, typeof links[number]>;
 }
 
 export const maxLines = 50;
@@ -44,29 +47,19 @@ export const newLine = (item: Partial<Item> = {}): Line => ({ key: 'zeile-' + ++
 export const lineItem = (line: Line): Item => ({ description: line.description.trim(), quantity: parseNumber(line.quantity) ?? 0, unit: line.unit.trim(), price: line.price ?? 0 });
 export const isBlank = (line: Line) => !line.description.trim() && !line.price;
 
-export const advanceText = (brand: Brand | undefined) => brand?.invoiceDesign === 'true-love-v1' ? 'Anzahlung für die vereinbarte Hochzeitsbegleitung' : brand?.invoiceDesign === 'olenberg-media-v1' ? 'Anzahlung für den vereinbarten Auftrag' : 'Anzahlung für den vereinbarten Foto-Walk';
-
-/** Vorschläge für Einleitung und Abschluss je Marke und Rechnungsart. */
-export function textDefaults(brand: Brand | undefined, kind: InvoiceKind): { intro: string; note: string } {
-  const wedding = brand?.invoiceDesign === 'true-love-v1', editorial = wedding || brand?.invoiceDesign === 'matchmaker-v1';
-  let intro = brand?.invoiceIntro ?? '';
-  if (editorial && kind === 'advance') intro = wedding ? 'Vielen Dank für euer Vertrauen. Wie vereinbart berechne ich euch folgende Anzahlung für eure Hochzeitsbegleitung.' : 'Vielen Dank für deine Buchung. Wie vereinbart berechne ich dir folgende Anzahlung.';
-  if (editorial && kind === 'final') intro = wedding ? 'Vielen Dank für euer Vertrauen. Hier findet ihr die Abrechnung eurer Hochzeitsbegleitung. Eure bereits bezahlte Anzahlung wird unten berücksichtigt.' : 'Vielen Dank für dein Vertrauen. Hier findest du die Abrechnung der vereinbarten Leistungen. Bereits bezahlte Anzahlungen werden unten berücksichtigt.';
-  if (brand?.invoiceDesign === 'olenberg-media-v1' && kind === 'advance') intro = 'Guten Tag,\nvielen Dank für Ihren Auftrag. Wie vereinbart berechne ich vorab eine Anzahlung.';
-  if (brand?.invoiceDesign === 'olenberg-media-v1' && kind === 'final') intro = 'Guten Tag,\nhier ist die Abrechnung des gesamten Auftrags. Ihre bezahlte Anzahlung ist unten abgezogen.';
-  return { intro, note: brand?.invoiceClosing ?? '' };
-}
+/** Vorschläge für Einleitung, Abschluss und Anzahlung je Marke und Rechnungsart. */
+const suggestions = (brand: Brand | undefined, kind: InvoiceKind) => {
+  const { intro, advance } = wordingOf(brand);
+  return { intro: intro?.[kind] ?? brand?.invoiceIntro ?? '', note: brand?.invoiceClosing ?? '', advance };
+};
 
 /** Wechselt Marke oder Rechnungsart. Vorgeschlagene Texte ziehen mit, eigene Texte bleiben stehen. */
 export function changeSetup(draft: Draft, change: Partial<Pick<Draft, 'kind' | 'profileId'>>, brands: readonly Brand[]): Draft {
-  const brandOf = (id: string) => brands.find(brand => brand.id === id);
-  const next = { ...draft, ...change }, before = textDefaults(brandOf(draft.profileId), draft.kind), after = textDefaults(brandOf(next.profileId), next.kind);
-  const swap = (text: string, old: string, fresh: string) => !text.trim() || text === old ? fresh : text;
+  const next = { ...draft, ...change }, of = ({ profileId, kind }: Draft) => suggestions(brands.find(brand => brand.id === profileId), kind), before = of(draft), after = of(next);
+  const swap = (text: string, key: keyof typeof before) => !text.trim() || text === before[key] ? after[key] : text;
   return {
-    ...next,
-    intro: swap(draft.intro, before.intro, after.intro), note: swap(draft.note, before.note, after.note),
-    advance: { ...draft.advance, description: swap(draft.advance.description, advanceText(brandOf(draft.profileId)), advanceText(brandOf(next.profileId))) },
-    plainAdvance: change.kind ? false : draft.plainAdvance
+    ...next, intro: swap(draft.intro, 'intro'), note: swap(draft.note, 'note'),
+    advance: { ...draft.advance, description: swap(draft.advance.description, 'advance') }, plainAdvance: change.kind ? false : draft.plainAdvance
   };
 }
 
@@ -79,19 +72,17 @@ export function changeDate(draft: Draft, date: string): Draft {
 
 /** Formular aus gespeicherten Daten. `stored`: ein vorhandener Entwurf, sonst eine Vorlage für eine neue Rechnung. */
 export function toDraft(data: StoredData, kind: InvoiceKind, sender: Partial<Sender>, stored: boolean): Draft {
-  const basis = data.advanceBasis, day = today(), text = (key: keyof Sender) => data[key] ?? sender[key] ?? '';
-  const links: Draft['links'] = {};
-  for (const key of ['sourceAdvanceId', 'crmProjectId', 'originalNumber', 'correctionReason', 'sourceContractId', 'sourceContractNumber'] as const) if (data[key]) links[key] = data[key];
+  const basis = data.advanceBasis, day = today();
   return {
-    kind, links,
+    kind, links: Object.fromEntries(links.filter(key => data[key]).map(key => [key, data[key]])),
     customer: data.customer ?? '', customerEmail: data.customerEmail ?? '', customerAddress: data.customerAddress ?? '',
     profileId: data.profileId ?? '',
-    sender: { sender: text('sender'), address: text('address'), taxId: text('taxId'), iban: text('iban'), email: text('email') },
+    sender: senderOf(key => data[key] ?? sender[key] ?? ''),
     lines: (basis?.items ?? data.items ?? [{}]).map(newLine),
     plainAdvance: stored && kind === 'advance' && !basis,
     advance: {
       mode: basis?.mode ?? 'euro', euro: basis?.mode === 'euro' ? basis.value : null, percent: basis?.mode === 'percent' ? numberInput(basis.value) : '',
-      description: basis ? data.items?.[0]?.description ?? '' : advanceText(undefined)
+      description: basis ? data.items?.[0]?.description ?? '' : wordingOf(undefined).advance
     },
     advanceIds: data.advanceIds ?? [],
     date: data.date ?? day, serviceDate: data.serviceDate ?? day, dueDate: data.dueDate ?? addDays(data.date ?? day, 14),
@@ -101,10 +92,8 @@ export function toDraft(data: StoredData, kind: InvoiceKind, sender: Partial<Sen
 
 /** Inhalt einer vorhandenen Rechnung als Vorlage: ohne Nummer, Verweise und Verrechnung, mit heutigem Datum. */
 export function copyOf(invoice: Invoice): { data: StoredData; kind: InvoiceKind } {
-  const source = invoiceData(invoice) as StoredData, { customer, customerEmail, customerAddress, intro, note, profileId, items, advanceBasis, crmProjectId } = source;
-  const picked = { customer, customerEmail, customerAddress, intro, note, profileId, items, advanceBasis, crmProjectId };
-  const data = Object.fromEntries(Object.entries(picked).filter(([, value]) => value !== undefined)) as StoredData;
-  return { data, kind: invoice.kind === 'cancellation' ? 'standard' : invoice.kind };
+  const source = invoiceData(invoice) as StoredData, kept = ['customer', 'customerEmail', 'customerAddress', 'intro', 'note', 'profileId', 'items', 'advanceBasis', 'crmProjectId'] as const;
+  return { data: Object.fromEntries(kept.filter(key => source[key] !== undefined).map(key => [key, source[key]])), kind: invoice.kind === 'cancellation' ? 'standard' : invoice.kind };
 }
 
 const usesBasis = (draft: Draft) => draft.kind === 'advance' && !draft.plainAdvance;
@@ -131,25 +120,24 @@ export function sumsOf(draft: Draft, invoices: readonly Invoice[]): Sums {
 
 /** Rechnungsdaten für Speichern und Vorschau. Die Marke setzt der Server ein. */
 export function toData(draft: Draft): StoredData {
-  const items = draft.lines.map(lineItem), trimmed = (text: string) => text.trim(), value = advanceValue(draft);
+  const items = draft.lines.map(lineItem), value = advanceValue(draft);
   const data: StoredData = {
     ...draft.links,
-    sender: trimmed(draft.sender.sender), address: trimmed(draft.sender.address), taxId: trimmed(draft.sender.taxId), iban: trimmed(draft.sender.iban), email: trimmed(draft.sender.email),
-    customer: trimmed(draft.customer), customerEmail: trimmed(draft.customerEmail), customerAddress: trimmed(draft.customerAddress),
+    ...senderOf(key => draft.sender[key].trim()),
+    customer: draft.customer.trim(), customerEmail: draft.customerEmail.trim(), customerAddress: draft.customerAddress.trim(),
     date: draft.date, serviceDate: draft.serviceDate, dueDate: draft.dueDate,
-    intro: trimmed(draft.intro), note: trimmed(draft.note), profileId: draft.profileId,
+    intro: draft.intro.trim(), note: draft.note.trim(), profileId: draft.profileId,
     items, advanceIds: draft.kind === 'final' ? draft.advanceIds : []
   };
   if (usesBasis(draft) && value !== null) {
     const { mode } = draft.advance, total = itemsTotal(items), amount = advanceAmount(total, mode, value);
     data.advanceBasis = { items, mode, value, total, amount } as NonNullable<StoredData['advanceBasis']>;
-    data.items = [{ description: trimmed(draft.advance.description), quantity: 1, unit: 'Pauschale', price: amount }];
+    data.items = [{ description: draft.advance.description.trim(), quantity: 1, unit: 'Pauschale', price: amount }];
   }
   return data;
 }
 
 export type Problems = Record<string, string>;
-const isEmail = (text: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text);
 /** Was vor dem Speichern noch fehlt, je Feld ein Satz. Reihenfolge wie im Formular. */
 export function problemsOf(draft: Draft, sums: Sums): Problems {
   const problems: Problems = {};

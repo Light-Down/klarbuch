@@ -4,11 +4,10 @@ import { api, ApiError, useAction, useRead } from '../../api/client';
 import type { Payment } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
 import { Button, Callout, DateField, Dialog, MoneyField, TextArea } from '../../ui';
-import { buildItems, paymentEffect, paymentName, type Item, type Row } from './logic';
+import { buildItems, invoicePath, paymentEffect, paymentName, type Item, type Row } from './logic';
 import { Icon, StateBadge } from './parts';
 
-const path = (id: string, action: string) => 'invoices/' + encodeURIComponent(id) + '/' + action;
-const Problem = ({ error }: { error: Error | null }) => error && <div className="ko-callout callout-bad" role="alert"><p>{error.message}</p></div>;
+export const Problem = ({ error }: { error: Error | null }) => error && <div className="ko-callout callout-bad" role="alert"><p>{error.message}</p></div>;
 
 export function PaymentSums({ item }: { item: Item }) {
   const { row } = item, settled = row.paid_amount - row.direct_paid, share = row.total > 0 ? Math.min(100, Math.round(row.paid_amount / row.total * 1000) / 10) : 0;
@@ -43,7 +42,7 @@ export function PaymentDialog({ item: opened, action, onClose }: { item: Item; a
   const { row, data } = item, refund = action === 'refund', preset = refund ? opened.row.direct_paid : opened.row.remaining;
   // Eine Kennung je geöffnetem Formular: Kommt derselbe Auftrag doppelt an, bucht der Server nur einmal.
   const [key] = useState(() => crypto.randomUUID()), [amount, setAmount] = useState<number | null>(preset), [day, setDay] = useState(today), [first] = useState(today);
-  const save = useAction(() => api<Row>(path(row.id, action), { body: { date: day, amount, idempotencyKey: key } }), {
+  const save = useAction(() => api<Row>(invoicePath(row.id, action), { body: { date: day, amount, idempotencyKey: key } }), {
     success: refund ? 'Rückzahlung dokumentiert.' : 'Zahlung als Einnahme gespeichert.', onDone: onClose, onError: () => true
   });
   // Ging nur die Antwort verloren, steht die Zahlung nach dem Neuladen schon da.
@@ -89,10 +88,8 @@ function ReasonDialog({ title, text, action, withDate, minDate, work, success, o
 
 export const CancelDialog = ({ item, onClose }: { item: Item; onClose: () => void }) => <ReasonDialog title="Rechnung stornieren" action="Rechnung stornieren" withDate minDate={item.data.date}
   text={item.row.number + ' für ' + item.data.customer + ': Es wird eine eigene Stornorechnung erstellt. Das Original bleibt erhalten. Tatsächliche Rückzahlungen erfasst du anschließend separat. Für eine korrigierte Rechnung kannst du danach einen Ersatzentwurf erstellen.'}
-  work={(reason, date) => api(path(item.row.id, 'cancel'), { body: { reason, date } })} success="Rechnung storniert. Die Stornorechnung liegt in der Liste." onClose={onClose} />;
+  work={(reason, date) => api(invoicePath(item.row.id, 'cancel'), { body: { reason, date } })} success="Rechnung storniert. Die Stornorechnung liegt in der Liste." onClose={onClose} />;
 
 export const VoidDialog = ({ payment, onClose }: { payment: Payment; onClose: () => void }) => <ReasonDialog title={payment.kind === 'refund' ? 'Fehlerhafte Rückzahlung stornieren' : 'Fehlerhafte Zahlung stornieren'} action="Erfassung stornieren"
   text={paymentName(payment) + ' über ' + euro(payment.amount) + ' vom ' + date(payment.date) + '. Nur für eine falsch erfasste Zahlung. Die zugehörige Buchung wird mit Historie storniert. Wenn tatsächlich Geld zurückgezahlt wurde, nutze stattdessen „Rückzahlung“.'}
   work={reason => api('payments/' + encodeURIComponent(payment.id) + '/void', { body: { reason } })} success="Korrektur mit Historie dokumentiert." onClose={onClose} />;
-
-export { Problem };

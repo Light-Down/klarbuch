@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../api/client';
 import { Status } from '../../../ui';
+import { Icon } from '../parts';
 import type { InvoiceKind } from './brands';
 import type { StoredData } from './draft';
 import { PaperFrame } from './PaperFrame';
@@ -32,7 +33,7 @@ export function Preview({ data, kind, ready, hint }: { data: StoredData; kind: I
       {ready && html
         ? <div className={loading || problem ? 'preview-paper preview-old' : 'preview-paper'}><PaperFrame html={html} title="Vorschau der Rechnung" width={820} /></div>
         : <div className="preview-empty">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5" /></svg>
+          <Icon name="doc" />
           <p>{ready ? 'Die Vorschau wird erstellt …' : hint ?? 'Die Vorschau erscheint, sobald Kunde und eine Leistung eingetragen sind.'}</p>
         </div>}
     </section>

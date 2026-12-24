@@ -2,8 +2,7 @@
 // Nachtrag, am Rechner und am Handy. Jedes Ergebnis wird über die API geprüft, die Summen unabhängig nachgerechnet.
 import assert from 'node:assert/strict';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
-import { buildItems, can, giroCode, nextStep, paymentEffect, search, todos, totals } from '../../web/src/screens/invoices/logic.ts';
-import { qrCode } from '../../web/src/screens/invoices/qr.ts';
+import { buildItems, can, giroCode, nextStep, paymentEffect, qrCode, search, todos, totals } from '../../web/src/screens/invoices/logic.ts';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), year = today.slice(0, 4);
 const ago = n => { const day = new Date(Date.parse(today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10); return day < year + '-01-01' ? year + '-01-01' : day; };

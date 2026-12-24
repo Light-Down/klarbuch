@@ -16,6 +16,10 @@ export interface Data extends Omit<InvoiceData, 'historical'> {
   historical?: { reference: string; evidence: string };
 }
 
+/** Weg oder Adresse einer Rechnung: „invoices/<id>[/aktion]“. */
+export const invoicePath = (id: string, action = '') => 'invoices/' + encodeURIComponent(id) + (action && '/' + action);
+export const isEmail = (text: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text);
+
 export type Group = 'draft' | 'open' | 'paid' | 'cancelled';
 export type State = 'draft' | 'open' | 'partial' | 'paid' | 'cancelled' | 'overdue';
 
@@ -122,4 +126,4 @@ export function paymentEffect(row: Pick<Row, 'remaining' | 'direct_paid'>, actio
 
 export const paymentName = (payment: Payment) => payment.kind === 'refund' ? 'Rückzahlung' : 'Zahlung';
 
-export { giroCode } from '../../../../server/invoices/qr-code.ts';
+export { giroCode, qrCode } from '../../../../server/invoices/qr-code.ts';

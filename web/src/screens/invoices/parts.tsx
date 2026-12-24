@@ -10,7 +10,9 @@ const paths = {
   flag: 'M4 22V4m0 0h13l-2 4 2 4H4',
   bank: 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18',
   back: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
-  mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm-1 2 9 6 9-6'
+  up: 'm6 15 6-6 6 6',
+  down: 'm6 9 6 6 6-6',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'
 } as const;
 export const Icon = ({ name }: { name: keyof typeof paths }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 

@@ -15,7 +15,7 @@ function checksum(data: number[], degree: number) {
   let divisor = range(degree).map(i => Number(i === degree - 1)), root = 1;
   for (let i = 0; i < degree; i++, root = multiply(root, 2)) divisor = divisor.map((value, j) => multiply(value, root) ^ (divisor[j + 1] ?? 0));
   return data.reduce((rest, byte) => {
-    const factor = byte ^ rest[0];
+    const factor = byte ^ rest[0]!;
     return divisor.map((value, i) => (rest[i + 1] ?? 0) ^ multiply(value, factor));
   }, range(degree).map(() => 0));
 }
@@ -31,7 +31,7 @@ function capacity(version: number) {
 
 export function qrCode(text: string) {
   const bytes = [...new TextEncoder().encode(text)];
-  const roomIn = (version: number) => capacity(version) - checkWords[version - 1] * blockCount[version - 1];
+  const roomIn = (version: number) => capacity(version) - checkWords[version - 1]! * blockCount[version - 1]!;
   const lengthBits = (version: number) => version < 10 ? 8 : 16;
   const version = range(13, 1).find(version => 4 + lengthBits(version) + bytes.length * 8 <= roomIn(version) * 8);
   if (!version) throw Error('Der Text ist zu lang für einen QR-Code.');
@@ -46,7 +46,7 @@ export function qrCode(text: string) {
   const data = range(room).map(at => bits.slice(at * 8, at * 8 + 8).reduce((byte, bit) => byte << 1 | bit, 0));
 
   // In Blöcke teilen, Prüfbytes anhängen, verschränken.
-  const blocks = blockCount[version - 1], check = checkWords[version - 1], short = Math.floor(room / blocks), longFrom = blocks - room % blocks;
+  const blocks = blockCount[version - 1]!, check = checkWords[version - 1]!, short = Math.floor(room / blocks), longFrom = blocks - room % blocks;
   const start = (block: number) => block * short + Math.max(0, block - longFrom);
   const parts = range(blocks).map(block => data.slice(start(block), start(block + 1))), checks = parts.map(part => checksum(part, check));
   const interleave = (lists: number[][], length: number) => range(length).flatMap(i => lists.flatMap(list => list[i] ?? []));
@@ -55,8 +55,8 @@ export function qrCode(text: string) {
   const size = version * 4 + 17, empty = () => range(size).map(() => range(size).map(() => false)), grid = empty(), fixed = empty();
   const set = (x: number, y: number, dark: boolean) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return;
-    grid[y][x] = dark;
-    fixed[y][x] = true;
+    grid[y]![x] = dark;
+    fixed[y]![x] = true;
   };
   /** Quadratische Ringe um eine Mitte; light nennt die hellen. */
   const rings = (cx: number, cy: number, radius: number, light: number[]) => {
@@ -95,8 +95,8 @@ export function qrCode(text: string) {
     if (right === 6) right = 5;
     for (const step of range(size)) for (const x of [right, right - 1]) {
       const y = ((right + 1) & 2) === 0 ? size - 1 - step : step;
-      if (fixed[y][x] || i >= stream.length * 8) continue;
-      grid[y][x] = ((stream[i >>> 3] >>> (7 - (i & 7))) & 1) === 1;
+      if (fixed[y]![x] || i >= stream.length * 8) continue;
+      grid[y]![x] = ((stream[i >>> 3]! >>> (7 - (i & 7))) & 1) === 1;
       i++;
     }
   }
@@ -106,7 +106,7 @@ export function qrCode(text: string) {
   ];
   /** Dreht die Module der Maske um; zweimal angewandt hebt sich das auf. */
   const apply = (mask: number) => {
-    for (const y of range(size)) for (const x of range(size)) if (!fixed[y][x] && masks[mask](x, y) === 0) grid[y][x] = !grid[y][x];
+    for (const y of range(size)) for (const x of range(size)) if (!fixed[y]![x] && masks[mask]!(x, y) === 0) grid[y]![x] = !grid[y]![x];
     format(mask);
   };
   const scores = masks.map((_, mask) => {
@@ -128,8 +128,8 @@ function penalty(grid: boolean[][]) {
     score += 40 * [...line.matchAll(/(?=10111010000|00001011101)/g)].length;
   }
   for (const y of range(size - 1)) for (const x of range(size - 1)) {
-    const color = grid[y][x];
-    if (color === grid[y][x + 1] && color === grid[y + 1][x] && color === grid[y + 1][x + 1]) score += 3;
+    const color = grid[y]![x];
+    if (color === grid[y]![x + 1] && color === grid[y + 1]![x] && color === grid[y + 1]![x + 1]) score += 3;
   }
   const dark = rows.join('').replaceAll('0', '').length;
   return score + Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;

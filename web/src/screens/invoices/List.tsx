@@ -6,14 +6,14 @@ import { navigate, setQuery } from '../../lib/router';
 import { Button, Callout, Card, Dialog, Empty, Kpi, KpiRow, Link, Loaded, Menu, Meter, PageHead, SearchField, Segment, Select, useWide } from '../../ui';
 import { stepLabel, useInvoiceActions } from './actions';
 import './invoices.css';
-import { active, buildItems, can, days, deletedDrafts, groupName, inYear, kindName, nextStep, search, todos, totals, type Group, type Item, type Row, type Step } from './logic';
+import { kindTitle } from './editor/brands';
+import { active, buildItems, can, days, deletedDrafts, groupName, inYear, invoicePath, kindName, nextStep, search, todos, totals, type Group, type Item, type Row, type Step } from './logic';
 import { Icon, ItemIcon, StateBadge } from './parts';
 import { StripeNotice } from './stripe';
 
 const HistoricalDialog = lazy(() => import('./HistoricalDialog'));
 type Actions = ReturnType<typeof useInvoiceActions>;
 const groups = ['draft', 'open', 'paid', 'cancelled'] as const;
-const detail = (item: Item) => 'invoices/' + encodeURIComponent(item.row.id);
 const pageSize = 50;
 
 export default function List({ query }: { query: URLSearchParams }) {
@@ -36,6 +36,8 @@ export default function List({ query }: { query: URLSearchParams }) {
   );
 }
 
+const toned = (cent: number, tone: string) => <span className={cent > 0 ? tone : undefined}>{euro(cent)}</span>;
+
 function Content({ rows, query, actions }: { rows: Row[]; query: URLSearchParams; actions: Actions }) {
   const day = today(), thisYear = day.slice(0, 4), wide = useWide();
   const all = useMemo(() => active(buildItems(rows, day)), [rows, day]);
@@ -52,9 +54,9 @@ function Content({ rows, query, actions }: { rows: Row[]; query: URLSearchParams
     <TaxNotice year={thisYear} />
     <StripeNotice rows={rows} />
     <div className="inv-kpis"><KpiRow>
-      <Kpi label="Noch offen" value={<span className={sums.open ? 'inv-warn' : undefined}>{euro(sums.open)}</span>} foot={sums.openCount ? plural(sums.openCount, 'Rechnung wartet', 'Rechnungen warten') + ' auf Zahlung' : 'Alles bezahlt'} />
-      <Kpi label="Überfällig" value={<span className={sums.overdue ? 'inv-bad' : undefined}>{euro(sums.overdue)}</span>} foot={sums.overdueCount ? plural(sums.overdueCount, 'Rechnung', 'Rechnungen') + ' über dem Zahlungsziel' : 'Nichts überfällig'} />
-      <Kpi label={'Erhalten' + period} value={<span className={sums.received > 0 ? 'num--pos' : undefined}>{euro(sums.received)}</span>} foot={sums.billed ? <>{sums.percent} % von {euro(sums.billed)} berechnet<Meter value={sums.percent} max={100} label={sums.percent + ' Prozent erhalten'} /></> : 'Noch nichts berechnet'} />
+      <Kpi label="Noch offen" value={toned(sums.open, 'inv-warn')} foot={sums.openCount ? plural(sums.openCount, 'Rechnung wartet', 'Rechnungen warten') + ' auf Zahlung' : 'Alles bezahlt'} />
+      <Kpi label="Überfällig" value={toned(sums.overdue, 'inv-bad')} foot={sums.overdueCount ? plural(sums.overdueCount, 'Rechnung', 'Rechnungen') + ' über dem Zahlungsziel' : 'Nichts überfällig'} />
+      <Kpi label={'Erhalten' + period} value={toned(sums.received, 'num--pos')} foot={sums.billed ? <>{sums.percent} % von {euro(sums.billed)} berechnet<Meter value={sums.percent} max={100} label={sums.percent + ' Prozent erhalten'} /></> : 'Noch nichts berechnet'} />
     </KpiRow></div>
     {elsewhere > 0 && <Callout><p>Aus anderen Jahren sind noch {euro(elsewhere)} offen.</p><Button small onClick={() => setQuery({ jahr: 'alle', zustand: 'open' })}>Alle offenen zeigen</Button></Callout>}
     {tasks.length > 0 && <Tasks tasks={tasks} actions={actions} />}
@@ -77,14 +79,17 @@ function Content({ rows, query, actions }: { rows: Row[]; query: URLSearchParams
 /** Steht die Kleinunternehmer-Prüfung aus oder ist sie überschritten, betrifft das neue Rechnungen. */
 function TaxNotice({ year }: { year: string }) {
   const status = useApi<{ status: string }>('tax?year=' + year).data?.status;
-  if (status === 'unconfigured') return <Callout><p>Bitte die Kleinunternehmer-Grenzen einrichten und deinen Status prüfen.</p><Link to="taxes" kind="secondary" small>Zur Steuerseite</Link></Callout>;
-  if (status === 'ineligible' || status === 'exceeded') return <Callout tone="bad"><p>Kleinunternehmergrenze überschritten: Neue Rechnungen mit Kleinunternehmer-Hinweis sind gesperrt, bis die steuerliche Situation geklärt ist. Reguläre Umsatzsteuer wird hier noch nicht unterstützt.</p><Link to="taxes" kind="secondary" small>Zur Steuerseite</Link></Callout>;
-  return null;
+  const blocked = status === 'ineligible' || status === 'exceeded';
+  if (!blocked && status !== 'unconfigured') return null;
+  return <Callout tone={blocked ? 'bad' : 'info'}>
+    <p>{blocked ? 'Kleinunternehmergrenze überschritten: Neue Rechnungen mit Kleinunternehmer-Hinweis sind gesperrt, bis die steuerliche Situation geklärt ist. Reguläre Umsatzsteuer wird hier noch nicht unterstützt.' : 'Bitte die Kleinunternehmer-Grenzen einrichten und deinen Status prüfen.'}</p>
+    <Link to="taxes" kind="secondary" small>Zur Steuerseite</Link>
+  </Callout>;
 }
 
-function StepButton({ step, item, actions, kind = 'secondary' }: { step: Step; item: Item; actions: Actions; kind?: 'secondary' | 'ghost' }) {
+function StepButton({ step, item, actions }: { step: Step; item: Item; actions: Actions }) {
   const busy = actions.busyId === item.row.id;
-  return <Button small kind={kind} busy={busy} onClick={() => void actions.run(step, item)}>{stepLabel(step, item, busy)}</Button>;
+  return <Button small busy={busy} onClick={() => void actions.run(step, item)}>{stepLabel(step, item, busy)}</Button>;
 }
 
 function Tasks({ tasks, actions }: { tasks: ReturnType<typeof todos>; actions: Actions }) {
@@ -92,20 +97,20 @@ function Tasks({ tasks, actions }: { tasks: ReturnType<typeof todos>; actions: A
   return (
     <Card title={<>Zu erledigen <span className="ko-count">{tasks.length}</span></>}>
       <ul className="inv-tasks">{(all ? tasks : tasks.slice(0, limit)).map(({ type, item }) => {
-        const { row, data } = item, name = <Link to={detail(item)}><strong>{data.customer}</strong></Link>, number = <span className="ko-mono">{row.number}</span>;
+        const { row, data } = item, name = <Link to={invoicePath(item.row.id)}><strong>{data.customer}</strong></Link>, number = <span className="ko-mono">{row.number}</span>;
         return (
           <li key={row.id}>
             {type === 'final' ? <span className="ko-todo__icon"><Icon name="flag" /></span> : <ItemIcon item={item} />}
-            <div className="ko-todo__text">
-              {type === 'late' ? <>{name} schuldet noch {euro(item.remaining)} aus {number}.<small>Seit {days(item.lateDays)} überfällig, fällig war der {date(data.dueDate)}.</small></>
-                : type === 'draft' ? <>{name}: {row.kind === 'standard' ? 'Rechnung' : row.kind === 'advance' ? 'Anzahlungsrechnung' : 'Schlussrechnung'} über {euro(row.total)} ist noch ein Entwurf.{data.sourceContractId && <small>Aus dem Vertrag {data.sourceContractNumber}. Bitte den Shootingtag ({date(data.serviceDate)}) prüfen.</small>}</>
-                  : <>{name} hat die Anzahlung {number} bezahlt.<small>Die Schlussrechnung fehlt noch.</small></>}
-            </div>
-            <div className="actions">
-              {type === 'late' ? <><StepButton step="pay" item={item} actions={actions} /><Button small kind="ghost" onClick={() => void actions.run('send', item)}>Erneut senden</Button></>
-                : type === 'draft' ? <><StepButton step="issue" item={item} actions={actions} /><Link to={detail(item) + '/edit'} kind="ghost" small>Bearbeiten</Link></>
-                  : <StepButton step="final" item={item} actions={actions} />}
-            </div>
+            {type === 'late' ? <>
+              <div className="ko-todo__text">{name} schuldet noch {euro(item.remaining)} aus {number}.<small>Seit {days(item.lateDays)} überfällig, fällig war der {date(data.dueDate)}.</small></div>
+              <div className="actions"><StepButton step="pay" item={item} actions={actions} /><Button small kind="ghost" onClick={() => void actions.run('send', item)}>Erneut senden</Button></div>
+            </> : type === 'draft' ? <>
+              <div className="ko-todo__text">{name}: {kindTitle(row.kind)} über {euro(row.total)} ist noch ein Entwurf.{data.sourceContractId && <small>Aus dem Vertrag {data.sourceContractNumber}. Bitte den Shootingtag ({date(data.serviceDate)}) prüfen.</small>}</div>
+              <div className="actions"><StepButton step="issue" item={item} actions={actions} /><Link to={invoicePath(row.id, 'edit')} kind="ghost" small>Bearbeiten</Link></div>
+            </> : <>
+              <div className="ko-todo__text">{name} hat die Anzahlung {number} bezahlt.<small>Die Schlussrechnung fehlt noch.</small></div>
+              <div className="actions"><StepButton step="final" item={item} actions={actions} /></div>
+            </>}
           </li>
         );
       })}</ul>
@@ -114,21 +119,27 @@ function Tasks({ tasks, actions }: { tasks: ReturnType<typeof todos>; actions: A
   );
 }
 
-const Amount = ({ item: { row, state } }: { item: Item }) => row.total < 0 ? <span className="num num--neg">− {euro(-row.total)}</span> : state === 'paid' ? <span className="num num--pos">+ {euro(row.total)}</span> : <span className="num">{euro(row.total)}</span>;
-const Tags = ({ item: { row, data } }: { item: Item }) => <>{(row.kind === 'advance' || row.kind === 'final') && <span className="ko-tag">{kindName[row.kind]}</span>}{data.historical && <span className="ko-badge ko-badge--backfilled">Nachgetragen</span>}</>;
-const rest = (item: Item) => item.remaining > 0 && item.remaining !== item.row.total && 'noch ' + euro(item.remaining) + ' offen';
+function Amount({ item: { row: { total }, state } }: { item: Item }) {
+  const [tone, sign] = total < 0 ? ['num num--neg', '− '] : state === 'paid' ? ['num num--pos', '+ '] : ['num', ''];
+  return <span className={tone}>{sign}{euro(Math.abs(total))}</span>;
+}
+/** Anzahlung, Schlussrechnung und nachgetragene Rechnungen sind gekennzeichnet. */
+const tagsOf = ({ row, data }: Item) => [
+  (row.kind === 'advance' || row.kind === 'final') && <span key="kind" className="ko-tag">{kindName[row.kind]}</span>,
+  data.historical && <span key="old" className="ko-badge ko-badge--backfilled">Nachgetragen</span>
+].filter(Boolean);
 
 function Rows({ items }: { items: Item[] }) {
   return <ul className="inv-rows">{items.map(item => {
-    const { row, data } = item, due = item.remaining > 0 && data.dueDate, note = item.data.historical ? '' : item.sub;
+    const { row, data } = item, due = item.remaining > 0 && data.dueDate, note = data.historical ? '' : item.sub, tags = tagsOf(item);
     return (
-      <li key={row.id}><Link to={detail(item)} className="row">
+      <li key={row.id}><Link to={invoicePath(item.row.id)} className="row">
         <ItemIcon item={item} />
         <span className="row-main">
           <span className="row-title">{data.customer}</span>
           <span className="row-meta">{row.number && <><span className="ko-mono">{row.number}</span> · </>}{due ? 'fällig ' + date(data.dueDate) : date(data.date)}</span>
           {note && <span className="row-meta">{note}</span>}
-          {(row.kind === 'advance' || row.kind === 'final' || data.historical) && <span className="inv-tags"><Tags item={item} /></span>}
+          {tags.length > 0 && <span className="inv-tags">{tags}</span>}
         </span>
         <span className="row-right"><Amount item={item} /><StateBadge item={item} /></span>
       </Link></li>
@@ -144,12 +155,12 @@ function Table({ items, actions }: { items: Item[]; actions: Actions }) {
         const { row, data } = item, allowed = can(item), step: Step | null = allowed.draft ? 'issue' : allowed.pay ? 'pay' : allowed.final && !item.final?.number ? 'final' : row.status === 'cancelled' ? nextStep(item).step : null;
         const meta = [!data.historical && item.sub, item.remaining > 0 && data.dueDate && 'fällig ' + date(data.dueDate)].filter(Boolean).join(' · ');
         return (
-          <tr key={row.id} onClick={event => { if (!(event.target as Element).closest('a,button,[role=menu]') && !getSelection()?.toString()) void navigate(detail(item)); }}>
+          <tr key={row.id} onClick={event => { if (!(event.target as Element).closest('a,button,[role=menu]') && !getSelection()?.toString()) void navigate(invoicePath(item.row.id)); }}>
             <td className="ko-mono">{row.number ?? <span className="ko-subtle">Entwurf</span>}</td>
-            <td><Link to={detail(item)} className="ko-table__title">{data.customer}</Link>{meta && <div className="ko-table__meta">{meta}</div>}</td>
+            <td><Link to={invoicePath(item.row.id)} className="ko-table__title">{data.customer}</Link>{meta && <div className="ko-table__meta">{meta}</div>}</td>
             <td className="num">{date(data.date)}</td>
-            <td><span className="inv-tags"><StateBadge item={item} /><Tags item={item} /></span></td>
-            <td className="is-num"><Amount item={item} />{rest(item) && <div className="ko-table__meta">{rest(item)}</div>}</td>
+            <td><span className="inv-tags"><StateBadge item={item} />{tagsOf(item)}</span></td>
+            <td className="is-num"><Amount item={item} />{item.remaining > 0 && item.remaining !== row.total && <div className="ko-table__meta">noch {euro(item.remaining)} offen</div>}</td>
             <td><div className="inv-row-actions">{step && <StepButton step={step} item={item} actions={actions} />}<Menu label={'Weitere Aktionen für ' + (row.number ?? 'Entwurf ' + data.customer)} items={actions.menu(item, step)} /></div></td>
           </tr>
         );

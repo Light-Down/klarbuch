@@ -53,7 +53,7 @@
 .inv-mails li { display: grid; gap: 4px; padding: var(--space-3) 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .inv-mails li:first-child { padding-top: 0; }
 .inv-mails li:last-child { padding-bottom: 0; border-bottom: 0; }
-.inv-mail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); font-size: 13px; }
+.inv-mails .delivery-top { font-size: 13px; }
 
 .inv-who { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .inv-who strong { font-size: 17px; }
