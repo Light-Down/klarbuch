@@ -1,5 +1,129 @@
-// @ts-nocheck
-import {json,now,today,uuid,validDate,fail,audit,changed} from '../app/common.ts';
-export function depreciation(asset,year){if(asset.archived||asset.method==='pending'||year<Number(asset.date.slice(0,4)))return 0;const base=Math.round(asset.cost*asset.business_percent/100);if(asset.method==='immediate')return year===Number(asset.date.slice(0,4))?base:0;const start=Number(asset.date.slice(0,4))*12+Number(asset.date.slice(5,7))-1,end=start+asset.years*12,from=Math.max(start,year*12),until=Math.min(end,(year+1)*12);if(until<=from)return 0;const before=Math.round(base*Math.max(0,from-start)/(asset.years*12)),after=Math.round(base*(until-start)/(asset.years*12));return after-before}
-export async function assetsRoute(request,env){const p=decodeURIComponent(new URL(request.url).pathname),m=request.method,db=env.DB;if(p==='/api/assets'&&m==='GET')return json((await db.prepare('SELECT * FROM assets WHERE archived=0 ORDER BY date DESC').all()).results);if(p==='/api/assets'&&m==='POST'){const d=await request.json(),id=d.id||uuid(),old=d.id?await db.prepare('SELECT * FROM assets WHERE id=? AND archived=0').bind(id).first():null;if(d.id&&!old)fail('Anlage nicht gefunden.',404);if(typeof d.name!=='string'||!d.name.trim()||d.name.length>150||!validDate(d.date)||d.date>today()||!Number.isSafeInteger(d.cost)||d.cost<=0||d.cost>999999900||!Number.isInteger(d.business_percent)||d.business_percent<1||d.business_percent>100||!Number.isInteger(d.years)||d.years<1||d.years>30||!['linear','immediate','pending'].includes(d.method)||typeof(d.note||'')!=='string'||(d.note||'').length>1000)fail('Bitte Anschaffungsdatum, Kosten, Nutzungsanteil und Nutzungsdauer prüfen.');if(old&&(typeof d.reason!=='string'||!d.reason.trim()))fail('Bitte einen Korrekturgrund angeben.');if(old&&d.version!==old.version)fail('Anlage inzwischen geändert. Bitte neu laden.',409);const entryId=old?.entry_id||d.entry_id||uuid(),linked=await db.prepare('SELECT * FROM entries WHERE id=? AND archived=0').bind(entryId).first();if(d.entry_id&&!linked)fail('Die gewählte Anschaffungsbuchung fehlt.');if(linked&&(linked.type!=='expense'||linked.id.startsWith('payment:')||linked.id.startsWith('invpay:')))fail('Bitte eine normale Ausgabenbuchung als Anschaffung wählen.');if(!old&&linked&&(linked.amount!==d.cost||linked.date!==d.date))fail('Datum und Kosten müssen zur gewählten Anschaffungsbuchung passen.');if((await db.prepare('SELECT id FROM assets WHERE entry_id=? AND archived=0 AND id<>?').bind(entryId,id).first()))fail('Diese Ausgabe ist schon einer Anlage zugeordnet.');const row={id,name:d.name.trim(),date:d.date,cost:d.cost,business_percent:d.business_percent,years:d.years,method:d.method,entry_id:entryId,note:d.note||'',version:(old?.version||0)+1,archived:0,created:old?.created||now()},entry={...(linked||{id:entryId,type:'expense',category:'Ausrüstung',note:'Anschaffung aus dem Anlagenverzeichnis',file_key:null,file_name:null,created:now(),archived:0,turnover:0}),date:d.date,description:'Anschaffung · '+d.name.trim(),amount:d.cost,classification:'asset',version:(linked?.version||0)+1};const stmts=[];if(old){const cond='EXISTS (SELECT 1 FROM assets WHERE id=? AND version=? AND archived=0)',vals=[id,old.version];stmts.push(audit(db,'asset',id,'correct',old,row,d.reason,cond,vals));stmts.push(db.prepare('UPDATE assets SET name=?,date=?,cost=?,business_percent=?,years=?,method=?,note=?,version=version+1 WHERE id=? AND version=? AND archived=0').bind(row.name,row.date,row.cost,row.business_percent,row.years,row.method,row.note,id,old.version))}else stmts.push(db.prepare('INSERT INTO assets (id,name,date,cost,business_percent,years,method,entry_id,note,version,archived,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(...Object.values(row)),audit(db,'asset',id,'create',null,row));if(linked){stmts.push(audit(db,'entry',entryId,'asset_assignment',linked,entry,d.reason||'Zuordnung einer Anschaffung'));stmts.push(db.prepare('UPDATE entries SET date=?,description=?,amount=?,classification=?,version=version+1 WHERE id=? AND version=?').bind(entry.date,entry.description,entry.amount,'asset',entryId,linked.version))}else stmts.push(db.prepare('INSERT INTO entries (id,date,description,type,amount,category,note,file_key,file_name,created,classification,turnover,version,archived) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(entry.id,entry.date,entry.description,entry.type,entry.amount,entry.category,entry.note,entry.file_key,entry.file_name,entry.created,entry.classification,entry.turnover,entry.version,entry.archived),audit(db,'entry',entryId,'create',null,entry));const guardId=uuid(),clauses=['NOT EXISTS (SELECT 1 FROM assets WHERE entry_id=? AND archived=0 AND id<>?)'],guardValues=[entryId,id];if(old){clauses.push('EXISTS (SELECT 1 FROM assets WHERE id=? AND version=? AND archived=0)');guardValues.push(id,old.version)}if(linked){clauses.push('EXISTS (SELECT 1 FROM entries WHERE id=? AND version=? AND archived=0)');guardValues.push(entryId,linked.version)}stmts.unshift(db.prepare('INSERT INTO operation_guards (id,ok) SELECT ?,CASE WHEN '+clauses.join(' AND ')+' THEN 1 ELSE 0 END').bind(guardId,...guardValues));stmts.push(db.prepare('DELETE FROM operation_guards WHERE id=?').bind(guardId));const result=await db.batch(stmts);if(old&&!changed(result[2]))fail('Anlage gleichzeitig verändert. Bitte neu laden.',409);if(linked&&!changed(result[result.length-2]))fail('Buchung gleichzeitig verändert. Bitte neu laden.',409);return json(row)}
-if(p.startsWith('/api/assets/')&&m==='DELETE'){const id=p.split('/').pop(),old=await db.prepare('SELECT * FROM assets WHERE id=? AND archived=0').bind(id).first();if(!old)fail('Anlage nicht gefunden.',404);const {reason}=await request.json();if(typeof reason!=='string'||!reason.trim()||reason.length>500)fail('Bitte einen Archivierungsgrund angeben.');const result=await db.batch([audit(db,'asset',id,'archive',old,{...old,archived:1,version:old.version+1},reason,'EXISTS (SELECT 1 FROM assets WHERE id=? AND version=? AND archived=0)',[id,old.version]),db.prepare('UPDATE assets SET archived=1,version=version+1 WHERE id=? AND version=? AND archived=0').bind(id,old.version)]);if(!changed(result[1]))fail('Anlage inzwischen verändert. Bitte neu laden.',409);return json({ok:true})}return null}
+import { audit, fail, json, now, today, uuid, validDate } from '../app/common.ts';
+import type { Env } from '../app/worker.ts';
+import { archiveRow, insert, isPaymentEntry, readReason, unchanged, update, type Asset, type Entry } from './rows.ts';
+
+/** Abschreibung im Jahr in Cent, monatsgenau ab Anschaffung und nur für den geschäftlichen Anteil. */
+export function depreciation(asset: Asset, year: number) {
+  const bought = Number(asset.date.slice(0, 4));
+  if (asset.archived || asset.method === 'pending' || year < bought) return 0;
+  const base = Math.round((asset.cost * asset.business_percent) / 100);
+  if (asset.method === 'immediate') return year === bought ? base : 0;
+  const months = asset.years * 12,
+    start = bought * 12 + Number(asset.date.slice(5, 7)) - 1;
+  // Bis Jahresende aufgelaufen minus Vorjahr: So ergibt die Summe aller Jahre trotz Rundung genau die Kosten.
+  const until = (month: number) => Math.round((base * Math.min(months, Math.max(0, month - start))) / months);
+  return until((year + 1) * 12) - until(year * 12);
+}
+
+const activeRow = <T>(db: Env['DB'], table: string, id: string) =>
+  db.prepare(`SELECT * FROM ${table} WHERE id=? AND archived=0`).bind(id).first<T>();
+const whole = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
+
+async function saveAsset(request: Request, db: Env['DB']) {
+  const d = await request.json(),
+    id: string = d.id || uuid(),
+    old = d.id ? await activeRow<Asset>(db, 'assets', id) : null;
+  if (d.id && !old) fail('Anlage nicht gefunden.', 404);
+  const note = d.note || '',
+    name = typeof d.name === 'string' ? d.name.trim() : '';
+  const valid =
+    name &&
+    d.name.length <= 150 &&
+    validDate(d.date) &&
+    d.date <= today() &&
+    whole(d.cost, 1, 999999900) &&
+    whole(d.business_percent, 1, 100) &&
+    whole(d.years, 1, 30) &&
+    ['linear', 'immediate', 'pending'].includes(d.method) &&
+    typeof note === 'string' &&
+    note.length <= 1000;
+  if (!valid) fail('Bitte Anschaffungsdatum, Kosten, Nutzungsanteil und Nutzungsdauer prüfen.');
+  if (old && (typeof d.reason !== 'string' || !d.reason.trim())) fail('Bitte einen Korrekturgrund angeben.');
+  if (old && d.version !== old.version) fail('Anlage inzwischen geändert. Bitte neu laden.', 409);
+
+  // Zu jeder Anlage gehört genau eine Ausgabe: eine gewählte vorhandene oder eine neu angelegte.
+  const entryId: string = old?.entry_id || d.entry_id || uuid(),
+    linked = await activeRow<Entry>(db, 'entries', entryId);
+  if (d.entry_id && !linked) fail('Die gewählte Anschaffungsbuchung fehlt.');
+  if (linked && (linked.type !== 'expense' || isPaymentEntry(linked.id)))
+    fail('Bitte eine normale Ausgabenbuchung als Anschaffung wählen.');
+  if (!old && linked && (linked.amount !== d.cost || linked.date !== d.date))
+    fail('Datum und Kosten müssen zur gewählten Anschaffungsbuchung passen.');
+  if (await db.prepare('SELECT id FROM assets WHERE entry_id=? AND archived=0 AND id<>?').bind(entryId, id).first())
+    fail('Diese Ausgabe ist schon einer Anlage zugeordnet.');
+
+  const row: Asset = {
+    id,
+    name,
+    date: d.date,
+    cost: d.cost,
+    business_percent: d.business_percent,
+    years: d.years,
+    method: d.method,
+    entry_id: entryId,
+    note,
+    version: (old?.version || 0) + 1,
+    archived: 0,
+    created: old?.created || now(),
+  };
+  const fresh = {
+    id: entryId,
+    type: 'expense' as const,
+    category: 'Ausrüstung',
+    note: 'Anschaffung aus dem Anlagenverzeichnis',
+    file_key: null,
+    file_name: null,
+    created: now(),
+    archived: 0,
+    turnover: 0,
+  };
+  const entry: Entry = {
+    ...(linked || fresh),
+    date: d.date,
+    description: 'Anschaffung · ' + name,
+    amount: d.cost,
+    classification: 'asset',
+    version: (linked?.version || 0) + 1,
+  };
+  // Der Wächter prüft als Erstes in derselben Transaktion, dass sich seit dem Lesen nichts geändert hat; sonst bricht alles ab.
+  const guard = uuid(),
+    guards = ['NOT EXISTS (SELECT 1 FROM assets WHERE entry_id=? AND archived=0 AND id<>?)'],
+    values: unknown[] = [entryId, id];
+  for (const [table, before] of [
+    ['assets', old],
+    ['entries', linked],
+  ] as const)
+    if (before) {
+      guards.push(unchanged(table));
+      values.push(before.id, before.version);
+    }
+  await db.batch([
+    db.prepare(`INSERT INTO operation_guards (id,ok) SELECT ?,CASE WHEN ${guards.join(' AND ')} THEN 1 ELSE 0 END`).bind(guard, ...values),
+    old
+      ? update(db, 'assets', row, ['name', 'date', 'cost', 'business_percent', 'years', 'method', 'note', 'version'], old.version)
+      : insert(db, 'assets', row),
+    audit(db, 'asset', id, old ? 'correct' : 'create', old, row, old ? d.reason : ''),
+    linked
+      ? update(db, 'entries', entry, ['date', 'description', 'amount', 'classification', 'version'], linked.version)
+      : insert(db, 'entries', entry),
+    linked
+      ? audit(db, 'entry', entryId, 'asset_assignment', linked, entry, d.reason || 'Zuordnung einer Anschaffung')
+      : audit(db, 'entry', entryId, 'create', null, entry),
+    db.prepare('DELETE FROM operation_guards WHERE id=?').bind(guard),
+  ]);
+  return json(row);
+}
+
+export async function assetsRoute(request: Request, env: Env) {
+  const pathname = decodeURIComponent(new URL(request.url).pathname),
+    db = env.DB;
+  if (pathname === '/api/assets' && request.method === 'GET')
+    return json((await db.prepare('SELECT * FROM assets WHERE archived=0 ORDER BY date DESC').all()).results);
+  if (pathname === '/api/assets' && request.method === 'POST') return saveAsset(request, db);
+  if (!pathname.startsWith('/api/assets/') || request.method !== 'DELETE') return null;
+  const old = await activeRow<Asset>(db, 'assets', pathname.split('/').pop()!);
+  if (!old) fail('Anlage nicht gefunden.', 404);
+  const reason = await readReason(request, 'Bitte einen Archivierungsgrund angeben.');
+  if (!(await archiveRow(db, 'assets', 'asset', 'archive', old, reason))) fail('Anlage inzwischen verändert. Bitte neu laden.', 409);
+  return json({ ok: true });
+}
