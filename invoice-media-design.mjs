@@ -1,7 +1,7 @@
 // Rechnungsdesign „Olenberg Media“ für Geschäftskunden (Anrede „Sie“). Zeigt nur gespeicherte Beträge und Texte an.
 // Schrift und QR-Code stecken in der Datei selbst, damit PDF und Vorschau ohne Netz gleich aussehen.
 import fs from 'node:fs';
-import { giroCode, qrCode } from './qr-code.mjs';
+import { payCode } from './invoice-pay-code.mjs';
 
 export const MEDIA_DESIGN = 'olenberg-media-v1';
 export const MEDIA_FINAL_INTRO = 'Guten Tag,\nhier ist die Abrechnung des gesamten Auftrags. Ihre bezahlte Anzahlung ist unten abgezogen.';
@@ -18,13 +18,6 @@ export function splitVatId(address) {
   return { address: lines.join('\n').trim(), vatId };
 }
 
-function qrSvg(text) {
-  const grid = qrCode(text), size = grid.length;
-  let path = '';
-  grid.forEach((line, y) => { for (let x = 0; x < size; x++) if (line[x]) { let run = 1; while (line[x + run]) run++; path += `M${x} ${y}h${run}v1h-${run}z`; x += run; } });
-  return `<svg class="qr" viewBox="0 0 ${size} ${size}" role="img" aria-label="QR-Code für die Überweisung" shape-rendering="crispEdges"><path fill="#1b1815" d="${path}"/></svg>`;
-}
-
 const css = color => `@font-face{font-family:Schibsted;src:url(data:font/woff2;base64,${font()}) format('woff2');font-weight:400 900}
 *{box-sizing:border-box}body{margin:0;background:#efebe7;color:#1b1815;font:400 9.4pt/1.5 Schibsted,Arial,sans-serif;font-variant-numeric:lining-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .toolbar{max-width:210mm;margin:20px auto;display:flex;justify-content:space-between;align-items:center;gap:16px}button{font:inherit;background:#1b1815;color:#fff;border:0;padding:12px 18px;border-radius:6px;cursor:pointer}
@@ -39,6 +32,7 @@ h1{font-weight:750;font-size:25pt;line-height:1.1;letter-spacing:-.8pt;margin:0;
 .settlement{break-inside:avoid}.totals{width:92mm;max-width:100%;margin:3mm 0 0 auto}.totals div{display:flex;justify-content:space-between;gap:5mm;padding:1.1mm 0}.totals small{display:block;font-size:1em;color:#655f59}.totals span:last-child{white-space:nowrap}.totals .due{font-weight:700;font-size:1.5em;line-height:1.3;border-top:.35mm solid #1b1815;margin-top:1.5mm;padding-top:2.5mm}
 .tax{color:#655f59;font-size:.92em;margin:5mm 0 0}.payment{display:flex;gap:7mm;align-items:center;margin-top:8mm;background:#faf5f0;padding:5mm 6mm;break-inside:avoid}.qr{width:27mm;height:27mm;display:block;flex:none}.payment h2{font-size:1.12em;font-weight:700;margin:0 0 1.5mm}.payment dl{display:grid;grid-template-columns:auto 1fr;gap:.3mm 5mm;margin:0}.payment dt{color:#655f59}.payment dd{margin:0;overflow-wrap:anywhere}.payment p{margin:1.5mm 0 0;color:#655f59;font-size:.9em}
 .note{margin:7mm 0 0;break-inside:avoid}.footer{margin-top:auto;padding-top:10mm;break-inside:avoid}.footer div{border-top:.2mm solid #dddad6;padding-top:3mm;display:flex;justify-content:space-between;gap:8mm;color:#655f59;font-size:7.4pt;line-height:1.55}.footer span{white-space:pre-line}
+.long .top{min-height:25mm}.long .head{min-height:34mm}.long .items{margin-top:5mm}.long .items td{padding-top:2.4mm;padding-bottom:2.4mm}.long .payment{margin-top:5mm}.long .note{margin-top:5mm}.long .footer{padding-top:5mm}
 @page{size:A4;margin:17mm 20mm 11mm 25mm}@media print{body{background:#fff}.toolbar{display:none}.sheet{width:auto;margin:0;padding:0;min-height:268mm}.draft{margin-top:0}}
 @media screen and (max-width:620px){.sheet{margin:0;padding:24px 20px;min-height:0}.draft{margin:0 0 20px}.toolbar{padding:0 16px}.top{min-height:0;margin-bottom:28px}.head{flex-direction:column;min-height:0;margin-bottom:28px}.to,.meta{width:100%}.items th,.items td{padding-left:10px}.items td:first-child{width:auto}.payment{flex-direction:column;align-items:flex-start}.footer div{flex-wrap:wrap}}`;
 
@@ -54,11 +48,11 @@ export function mediaInvoiceHtml(row) {
     const extra = [more, advance && d.advanceBasis?.total ? `Auftragswert ${eur(d.advanceBasis.total)}. Die Anzahlung wird in der Schlussrechnung vollständig abgezogen.` : ''].filter(Boolean).join('\n');
     return `<tr><td><strong>${esc(name)}</strong>${extra ? `<small>${esc(extra)}</small>` : ''}</td><td>${new Intl.NumberFormat('de-DE').format(x.quantity)} ${esc(x.unit)}</td><td>${eur(x.price)}</td><td>${eur((cancel ? -1 : 1) * x.amount)}</td></tr>`;
   };
-  const code = !cancel && d.iban && giroCode({ name: d.sender || '', iban: d.iban, cent: due, reference: row.number || 'Rechnungsnummer folgt' });
+  const code = payCode(row, '#1b1815');
   const payment = cancel ? '<section class="payment"><div>Diese Stornorechnung hebt die oben bezeichnete Rechnung auf. Rückzahlungen werden gesondert dokumentiert.</div></section>'
     : due <= 0 ? '<section class="payment"><div>Der Betrag ist mit Ihrer Anzahlung vollständig bezahlt.</div></section>'
-    : `<section class="payment">${code ? qrSvg(code) : ''}<div><h2>Bitte bis ${date(d.dueDate)} überweisen</h2><dl><dt>Empfänger</dt><dd>${esc(d.sender)}</dd>${d.iban ? `<dt>IBAN</dt><dd>${esc(d.iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 '))}</dd>` : ''}<dt>Verwendungszweck</dt><dd>${esc(row.number || 'Rechnungsnummer, kommt beim Ausstellen')}</dd></dl>${code ? '<p>Oder den Code mit der Banking-App scannen.</p>' : ''}</div></section>`;
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(row.number || 'Entwurf')} · ${title}</title><style>${css(brand.color)}</style></head><body><div class="toolbar"><span>${draft ? 'Rechnungsentwurf' : 'Rechnung ' + esc(row.number)}</span><button onclick="window.print()">Drucken / als PDF speichern</button></div><article class="sheet media">
+    : `<section class="payment">${code}<div><h2>Bitte bis ${date(d.dueDate)} überweisen</h2><dl><dt>Empfänger</dt><dd>${esc(d.sender)}</dd>${d.iban ? `<dt>IBAN</dt><dd>${esc(d.iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 '))}</dd>` : ''}<dt>Verwendungszweck</dt><dd>${esc(row.number || 'Rechnungsnummer, kommt beim Ausstellen')}</dd></dl>${code ? '<p>Oder den Code mit der Banking-App scannen.</p>' : ''}</div></section>`;
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(row.number || 'Entwurf')} · ${title}</title><style>${css(brand.color)}</style></head><body><div class="toolbar"><span>${draft ? 'Rechnungsentwurf' : 'Rechnung ' + esc(row.number)}</span><button onclick="window.print()">Drucken / als PDF speichern</button></div><article class="sheet media${d.items.length > 3 ? ' long' : ''}">
 ${draft ? '<div class="draft">Entwurf, noch nicht ausgestellt. Die Rechnungsnummer kommt beim Ausstellen.</div>' : ''}
 <header class="top">${brand.logo ? `<img class="logo" src="${esc(brand.logo)}" alt="${esc(brand.name)}">` : `<div class="wordmark">${esc(words.join(' '))}${last ? `<span>${esc(last)}</span>` : ''}</div>`}<div class="contact">${[d.sender, d.email, brand.phone].filter(Boolean).map(esc).join('<br>')}</div></header>
 <div class="head"><div class="to"><div class="return">${[d.sender, ...String(d.address || '').split('\n')].filter(Boolean).map(esc).join(' · ')}</div><strong>${esc(d.customer || 'Empfänger')}</strong><div class="address">${esc(address)}</div></div><table class="meta">${meta.map(([name, value]) => `<tr><td>${name}</td><td>${esc(value)}</td></tr>`).join('')}</table></div>

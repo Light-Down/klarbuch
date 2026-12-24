@@ -13,7 +13,7 @@ process.env.KLARBUCH_OWNER_CONFIG = path.join(root, 'owner.example.json');
 const offline = [
   ['local-flows'], ['local-server'], ['local-environments'], ['stripe-sandbox'],
   ['invoice-delivery'], ['invoice-delivery', '--live'], ['live-mode'], ['smtp-delivery'], ['mailboxes'], ['draft-trash'],
-  ['payment-confirmation'], ['payment-statement'], ['true-love'], ['media-design'], ['historical-invoices'], ['finance-flows'],
+  ['payment-confirmation'], ['payment-statement'], ['true-love'], ['media-design'], ['pay-code'], ['historical-invoices'], ['finance-flows'],
   ['contract-sync'], ['contract-auto-send'], ['contract-stripe-deposit'], ['crm'],
   ['income-tax'], ['tax-elster'], ['tax-export'], ['receipt-ai'], ['mail-receipts'], ['ask'], ['einvoice'], ['income-overview'], ['pdf-exit'], ['ersatz'], ['bank'], ['bank-readable'], ['quiet-refresh-mirror'], ['backup-retention'], ['idle-load'], ['ai-assist'], ['ai-cost'], ['mail-rules'], ['match'], ['scan'], ['finance'], ['live-copy'], ['remote-access'], ['neu-browser']
 ];
