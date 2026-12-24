@@ -1,16 +1,14 @@
 // Bankanbindung über Enable Banking: ohne Netz, mit nachgebauter API und nachgebauter KI.
-import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { generateKeyPairSync, createVerify } from 'node:crypto';
-import worker from '../server/app/worker.ts'; import { createStore, berlinDate } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts';
-import { currentSlot, editDistance, packKey, unpackKey, signJwt, parseTransaction, ruleSuggestion, normalizeAi, checkPrivateKey, validateDecision, REDIRECT_URL } from '../server/bank/bank.ts';
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
+import { createVerify } from 'node:crypto';
+import { packKey, unpackKey, signJwt, parseTransaction, checkPrivateKey, REDIRECT_URL } from '../server/bank/connection.ts';
+import { currentSlot } from '../server/bank/schedule.ts';
+import { editDistance, ruleSuggestion, validateDecision } from '../server/bank/suggest.ts';
+import { normalizeAi } from '../server/bank/classify.ts';
+import { addTx, bankTx as tx, day, json, pem, publicKey, today } from './fixtures/bank.mjs';
+import { invoiceData, klarbuch, memoryVault, root } from './fixtures/klarbuch.mjs';
 
-const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-bank-')), origin = 'http://127.0.0.1:8789', today = berlinDate();
-const store = createStore(root, path.join(temp, 'data')), env = { DB: store.DB, BUCKET: store.BUCKET };
-const day = n => new Date(Date.parse(today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
-const memory = () => { const m = new Map(); return { async get(id) { return m.get(id) ?? null; }, async set(id, v) { m.set(id, v); }, m }; };
-const vault = memory(), aiVault = memory();
+const vault = memoryVault(), aiVault = memoryVault();
 
 // Nachgebaute Enable-Banking-API
 const calls = []; let transactions = [], rateLimited = false;
@@ -21,16 +19,15 @@ const fetchImpl = async (url, init) => {
   assert.deepEqual([head.alg, head.kid, body.iss, body.aud], ['RS256', '00000000-0000-4000-8000-000000000000', 'enablebanking.com', 'api.enablebanking.com']);
   assert.ok(body.exp - body.iat <= 86400);
   calls.push({ method: init.method, path: u.pathname + u.search, body: init.body ? JSON.parse(init.body) : null });
-  const reply = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
-  if (u.pathname === '/auth') return reply(200, { url: 'https://tilisy.enablebanking.com/welcome?sessionid=x', authorization_id: 'a' });
-  if (u.pathname === '/sessions') return init.body.includes('falsch') ? reply(400, { error: 'INVALID', message: 'bad code' }) : reply(200, { session_id: 'sess-1', accounts: [{ uid: 'acc-1', account_id: { iban: 'DE89370400440532013000' }, name: 'Mark', currency: 'EUR' }], aspsp: { name: 'Beispielbank', country: 'DE' }, access: { valid_until: new Date(Date.now() + 90 * 864e5).toISOString() } });
+  if (u.pathname === '/auth') return json({ url: 'https://tilisy.enablebanking.com/welcome?sessionid=x', authorization_id: 'a' });
+  if (u.pathname === '/sessions') return init.body.includes('falsch') ? json({ error: 'INVALID', message: 'bad code' }, 400) : json({ session_id: 'sess-1', accounts: [{ uid: 'acc-1', account_id: { iban: 'DE89370400440532013000' }, name: 'Mark', currency: 'EUR' }], aspsp: { name: 'Beispielbank', country: 'DE' }, access: { valid_until: new Date(Date.now() + 90 * 864e5).toISOString() } });
   if (u.pathname.startsWith('/accounts/acc-1/transactions')) {
-    if (rateLimited) return reply(429, { error: 'ASPSP_RATE_LIMIT_EXCEEDED', message: 'limit' });
-    if (!u.searchParams.get('continuation_key')) return reply(200, { transactions: transactions.slice(0, 2), continuation_key: 'next' });
-    return reply(200, { transactions: transactions.slice(2), continuation_key: null });
+    if (rateLimited) return json({ error: 'ASPSP_RATE_LIMIT_EXCEEDED', message: 'limit' }, 429);
+    if (!u.searchParams.get('continuation_key')) return json({ transactions: transactions.slice(0, 2), continuation_key: 'next' });
+    return json({ transactions: transactions.slice(2), continuation_key: null });
   }
-  if (u.pathname.startsWith('/sessions/') && init.method === 'DELETE') return reply(200, { message: 'OK' });
-  return reply(404, { message: 'unbekannt' });
+  if (u.pathname.startsWith('/sessions/') && init.method === 'DELETE') return json({ message: 'OK' });
+  return json({ message: 'unbekannt' }, 404);
 };
 const aiCalls = [];
 const classifierFactory = ({ apiKey, model }) => async ({ transactions: txs, invoices }) => {
@@ -41,12 +38,9 @@ const classifierFactory = ({ apiKey, model }) => async ({ transactions: txs, inv
     : { id: t.id, kind: 'income', invoice_number: 'ERFUNDEN-1', description: 'Eingang', category: 'Dienstleistungen', business_share: 100, reason: '', confidence: 'niedrig' }) };
 };
 
-const services = createServices({ root, store, worker, origin, environment: { id: 'test', testing: true }, archiveRoot: path.join(temp, 'archive'), driveRoot: null, paymentLinkOptions: { cliEnabled: false }, receiptAiOptions: { vault: aiVault }, bankOptions: { vault, aiVault, fetchImpl, classifierFactory } });
+const { api, send, close, db, services } = klarbuch({ name: 'bank', receiptAiOptions: { vault: aiVault }, bankOptions: { vault, aiVault, fetchImpl, classifierFactory } });
 services.structure(today.slice(0, 4));
-const req = (url, body, o = origin) => new Request(origin + url, { method: body === undefined ? 'GET' : 'POST', headers: { ...(o ? { Origin: o } : {}), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-async function bank(endpoint, body) { const r = await services.route(req('/api/local/bank' + endpoint, body)); const v = await r.json(); if (r.status !== 200) throw Error(v.error || r.status); return v; }
-async function api(p, method = 'GET', body) { const r = await worker.fetch(new Request(origin + p, { method, headers: { Origin: origin, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }), env); const v = await r.json(); assert.equal(r.status, 200, p + ' ' + JSON.stringify(v)); return v; }
-const tx = (o) => ({ entry_reference: o.ref, transaction_amount: { amount: o.amount, currency: 'EUR' }, credit_debit_indicator: o.dir, status: o.status || 'BOOK', booking_date: o.date || day(1), creditor: o.dir === 'DBIT' ? { name: o.party } : null, debtor: o.dir === 'CRDT' ? { name: o.party } : null, debtor_account: o.dir === 'CRDT' ? { iban: 'DE02120300000000202051' } : null, remittance_information: o.text ? [o.text] : [] });
+const bank = (endpoint, body) => api('/api/local/bank' + endpoint, body);
 
 try {
   // Hilfsfunktionen
@@ -78,8 +72,8 @@ try {
   assert.throws(() => validateDecision({ kind: 'expense', description: 'x', category: 'y', share: 50 }, { amount: 500 }, inv), /Eingang kann keine Ausgabe/);
 
   // Offene Rechnung anlegen
-  const data = { sender: 'Mark', address: 'Str. 1\n12345 Ort', taxId: '1', iban: '', email: '', customer: 'Anna Muster', customerAddress: 'Str. 2\n12345 Ort', date: day(10), serviceDate: day(10), dueDate: day(-10), note: '', items: [{ description: 'Hochzeit', quantity: 1, unit: 'Pauschale', price: 50000 }], advanceIds: [] };
-  let invoice = await api('/api/invoices', 'POST', { data, kind: 'standard' }); invoice = await api('/api/invoices/' + invoice.id + '/issue', 'POST', {});
+  let invoice = await api('/api/invoices', { data: invoiceData({ customer: 'Anna Muster', date: day(10), serviceDate: day(10), dueDate: day(-10) }), kind: 'standard' });
+  invoice = await api('/api/invoices/' + invoice.id + '/issue', {});
 
   // Einrichtung
   let s = await bank(''); assert.equal(s.keyStored, false); assert.equal(s.connected, false); assert.equal(s.redirectUrl, REDIRECT_URL);
@@ -87,7 +81,7 @@ try {
   await assert.rejects(() => bank('/connect', {}), /Schlüsseldatei/);
   await assert.rejects(() => bank('/settings', { privateKey: 'nope' }), /keine private/);
   await assert.rejects(() => bank('/settings', { appId: 'kurz' }), /Application ID/);
-  await assert.rejects(() => services.route(req('/api/local/bank/settings', { privateKey: pem }, 'https://evil.example')), /akzeptiert/);
+  await assert.rejects(() => send('/api/local/bank/settings', { privateKey: pem }, { headers: { Origin: 'https://evil.example' } }), /akzeptiert/);
   await bank('/settings', { privateKey: pem });
   s = await bank(''); assert.equal(s.keyStored, true); assert.ok(!JSON.stringify(s).includes('PRIVATE KEY'), 'Schlüssel geht nie an den Browser');
 
@@ -98,10 +92,10 @@ try {
   assert.equal(auth.redirect_url, REDIRECT_URL); assert.match(auth.state, /^kb8789\./); assert.deepEqual(auth.aspsp, { name: 'Beispielbank', country: 'DE' }); assert.equal(auth.psu_type, 'personal');
   assert.ok(Date.parse(auth.access.valid_until) <= Date.now() + 181 * 864e5);
   // Falscher state wird abgelehnt
-  let r = await services.route(req('/bank/rueckkehr?code=abcdefgh123&state=kb8789.falsch'));
+  let r = await send('/bank/rueckkehr?code=abcdefgh123&state=kb8789.falsch');
   assert.equal(r.status, 400); assert.match(await r.text(), /passt nicht/);
   // Abbruch bei der Bank
-  r = await services.route(req('/bank/rueckkehr?error=access_denied&state=' + auth.state)); assert.match(await r.text(), /abgebrochen/);
+  r = await send('/bank/rueckkehr?error=access_denied&state=' + auth.state); assert.match(await r.text(), /abgebrochen/);
   assert.equal((await bank('')).pending, false);
   await bank('/connect', { psuType: 'business', since: day(30) });
   const state = calls.filter(x => x.path === '/auth').at(-1).body.state;
@@ -115,7 +109,7 @@ try {
     tx({ ref: 't6', amount: '75.00', dir: 'CRDT', party: 'Unbekannt GmbH', text: 'Gutschrift' })
   ];
   // Rückkehr per eingefügter Adresse (falls die Weiterleitungsseite fehlt)
-  aiVault.m.set('anthropic', 'sk-ant-test');
+  await aiVault.set('anthropic', 'sk-ant-test');
   const back = await bank('/return', { url: REDIRECT_URL + '?state=' + encodeURIComponent(state) + '&code=gutercode123' });
   assert.equal(back.accounts, 1);
   assert.deepEqual(calls.find(x => x.path === '/sessions').body, { code: 'gutercode123' });
@@ -130,13 +124,13 @@ try {
   // Eindeutige Rechnungszahlung (Nummer + Betrag) wird automatisch gebucht, mit Notiz
   assert.equal(by('Anna').status, 'booked', 'automatisch gebucht'); assert.equal(by('Anna').suggestion.source, 'regel'); assert.equal(by('Anna').suggestion.invoiceId, invoice.id); assert.equal(by('Anna').suggestion.auto, true);
   let paid = (await api('/api/invoices')).find(i => i.id === invoice.id); assert.equal(paid.status, 'paid'); assert.equal(paid.remaining, 0);
-  const notes = (await services.route(req('/api/local/bank/notes')).then(r => r.json()));
+  const notes = (await bank('/notes'));
   assert.ok(notes.notes.some(n => n.kind === 'gebucht' && n.txId === by('Anna').id && /zu Rechnung/.test(n.title)), 'Notiz zur automatischen Buchung');
   const question = notes.notes.find(n => n.kind === 'frage' && n.txId === by('Unbekannt').id);
   assert.ok(question && question.status === 'open', 'Frage zum unbekannten Eingang'); assert.match(question.text, /nicht passend|keine passende/);
   assert.ok(notes.notes.some(n => n.kind === 'plan' && /1 Zahlung habe ich automatisch/.test(n.text)), 'Zusammenfassung des Abrufs');
   assert.equal(notes.open, 1); assert.ok(notes.nextFetch);
-  await bank('/notes/' + question.id + '/done', {}); assert.equal((await services.route(req('/api/local/bank/notes')).then(r => r.json())).open, 0);
+  await bank('/notes/' + question.id + '/done', {}); assert.equal((await bank('/notes')).open, 0);
   assert.equal(by('Stripe').suggestion.kind, 'skip');
   assert.equal(by('Hostinger').suggestion.kind, 'expense'); assert.equal(by('Hostinger').suggestion.source, 'ki');
   assert.equal(by('REWE').suggestion.kind, 'private');
@@ -170,7 +164,7 @@ try {
   assert.match((await bank('')).lastError, /keine weiteren Abrufe/);
 
   // Rückkehr-Route ist vom Origin-Schutz ausgenommen, aber nur als GET
-  await assert.rejects(() => services.route(new Request(origin + '/api/local/bank/fetch', { method: 'POST', headers: { Origin: 'https://example.com' } })), /akzeptiert/);
+  await assert.rejects(() => send('/api/local/bank/fetch', undefined, { method: 'POST', headers: { Origin: 'https://example.com' } }), /akzeptiert/);
 
   // Trennen
   await bank('/disconnect', {}); assert.ok(calls.some(x => x.method === 'DELETE' && x.path === '/sessions/sess-1'));
@@ -180,15 +174,18 @@ try {
   assert.match(page, /kb\(8787\|8789\|8794\)/); assert.match(page, /127\.0\.0\.1/); assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|sendBeacon/);
   // Entscheidung aus der KI-Liste: privat oder geschäftlich mit Anteil
   {
-    const db = store.sqlite, at = new Date().toISOString();
-    const add = (id, amount, party) => { db.prepare("INSERT INTO bank_transactions (id,account,date,amount,currency,status,party,iban,text,created,updated,version) VALUES (?,?,?,?,?,'open',?,'',?,?,?,1)").run(id, 'acc', '2026-11-30', amount, 'EUR', party, 'Test', at, at); db.prepare("INSERT INTO ai_notes (id,created,kind,title,text,tx_id,status,updated) VALUES (?,?,'frage','t','x',?,'open',?)").run(id.slice(0, 24), at, id, at); return id.slice(0, 24); };
-    const nInternet = add('a'.repeat(32), -4000, 'Vodafone Internet'), nPrivate = add('b'.repeat(32), -1299, 'Netflix');
-    let list = (await services.route(req('/api/local/bank/notes')).then(r => r.json()));
+    const add = (sign, amount, party) => {
+      const id = addTx(db, sign, { amount, party, text: 'Test' }), at = new Date().toISOString();
+      db.prepare("INSERT INTO ai_notes (id,created,kind,title,text,tx_id,status,updated) VALUES (?,?,'frage','t','x',?,'open',?)").run(id.slice(0, 24), at, id, at);
+      return id.slice(0, 24);
+    };
+    const nInternet = add('a', -4000, 'Vodafone Internet'), nPrivate = add('b', -1299, 'Netflix');
+    let list = (await bank('/notes'));
     const ni = list.notes.find(n => n.id === nInternet); assert.equal(ni.txStatus, 'open'); assert.equal(ni.txAmount, -4000); assert.ok(list.categories.expense.length);
     await bank('/notes/' + nInternet + '/decide', { decision: { kind: 'expense', description: 'Internet', category: list.categories.expense[0], share: 20 } });
     const e = (await api('/api/entries')).find(x => x.description === 'Internet'); assert.equal(e.amount, 800, 'nur 20 % gebucht');
     await bank('/notes/' + nPrivate + '/decide', { decision: { kind: 'private', reason: 'Privat' } });
-    list = (await services.route(req('/api/local/bank/notes')).then(r => r.json()));
+    list = (await bank('/notes'));
     assert.equal(list.notes.find(n => n.id === nPrivate).txStatus, 'ignored'); assert.equal(list.notes.find(n => n.id === nPrivate).status, 'done'); assert.equal(list.notes.find(n => n.id === nInternet).txStatus, 'booked');
     await assert.rejects(() => bank('/notes/' + nPrivate + '/decide', { decision: { kind: 'private' } }), /schon erledigt/);
   }
@@ -207,15 +204,16 @@ try {
   }
   // Klar private Umsätze und bekannte Geschäftsabos werden ohne Rückfrage sortiert
   {
-    const db = store.sqlite, at = new Date().toISOString();
-    const add = (id, amount, party, text) => db.prepare("INSERT INTO bank_transactions (id,account,date,amount,currency,status,party,iban,text,created,updated,version) VALUES (?,?,?,?,?,'open',?,'',?,?,?,1)").run(id, 'acc', '2026-11-30', amount, 'EUR', party, text, at, at);
-    add('c'.repeat(32), -1275, 'Beispielverband e.V.', 'Beitrag'); add('d'.repeat(32), 15000, 'Beispielamt Service-Haus', 'Zuschuss'); add('e'.repeat(32), 124230, 'Beispiel Ruecklage', ''); add('f'.repeat(32), 90000, 'Muster-Wach GmbH', 'Lohn'); add('1'.repeat(32), -2900, 'PayPal Europe', 'Seohelfer Muster Marketing'); add('2'.repeat(32), -999, 'AMAZON EU', 'Bestellung');
-    add('4'.repeat(32), -1500, 'Muster Marketing Digital LLC', 'Abo'); await bank('/book', { items: [{ id: '4'.repeat(32), decision: { kind: 'expense', description: 'Seohelfer schon da', category: 'Software & Abos', share: 100 } }] });
-    add('3'.repeat(32), -1500, 'PayPal Europe', 'Muster Marketing Digital Seohelfer');
+    const add = (sign, amount, party, text) => addTx(db, sign, { amount, party, text });
+    add('c', -1275, 'Beispielverband e.V.', 'Beitrag'); add('d', 15000, 'Beispielamt Service-Haus', 'Zuschuss'); add('e', 124230, 'Beispiel Ruecklage', '');
+    add('f', 90000, 'Muster-Wach GmbH', 'Lohn'); add('1', -2900, 'PayPal Europe', 'Seohelfer Muster Marketing'); add('2', -999, 'AMAZON EU', 'Bestellung');
+    const known = add('4', -1500, 'Muster Marketing Digital LLC', 'Abo');
+    await bank('/book', { items: [{ id: known, decision: { kind: 'expense', description: 'Seohelfer schon da', category: 'Software & Abos', share: 100 } }] });
+    add('3', -1500, 'PayPal Europe', 'Muster Marketing Digital Seohelfer');
     const r = await bank('/sort-obvious', {}); assert.equal(r.privat, 5, '4 neue + der wieder geöffnete REWE-Einkauf'); assert.equal(r.booked, 1); assert.deepEqual(r.errors, []);
     assert.equal(db.prepare("SELECT status FROM bank_transactions WHERE id=?").get('2'.repeat(32)).status, 'open', 'Einkäufe bleiben eine Frage');
     assert.equal((await api('/api/entries')).find(x => x.description.startsWith('Seohelfer (')).amount, 2900);
     assert.equal(db.prepare('SELECT status FROM bank_transactions WHERE id=?').get('3'.repeat(32)).status, 'open', 'schon gebuchtes Abo wird nicht doppelt gebucht');
   }
   console.log('Bankanbindung: alle Prüfungen bestanden');
-} finally { services.stop?.(); store.close?.(); fs.rmSync(temp, { recursive: true, force: true }); }
+} finally { close(); }

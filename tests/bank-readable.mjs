@@ -1,6 +1,6 @@
 // Bankkonto-Seite: lesbare Kurzfassung je Umsatz statt rohem Verwendungszweck.
 import assert from 'node:assert/strict';
-import { readable, tidyText } from '../server/bank/bank.ts';
+import { readable, tidyText } from '../server/bank/readable.ts';
 import { fxCandidates } from '../server/receipts/receipt-ai.ts';
 
 const paypal = 'PayPal Europe S.a.r.l. et Ci';
