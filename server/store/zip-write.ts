@@ -1,8 +1,50 @@
-// @ts-nocheck
-const encode=new TextEncoder();const crcTable=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let i=0;i<8;i++)c=c&1?0xedb88320^(c>>>1):c>>>1;crcTable[n]=c>>>0}const update=(crc,buf)=>{for(const b of buf)crc=crcTable[(crc^b)&255]^(crc>>>8);return crc};
-// Node bringt eine schnelle CRC32 mit (rund 20-mal schneller als die JS-Schleife, die bei großen Sicherungen den Server sekundenlang anhielt).
-const nativeCrc=await import('node:zlib').then(z=>typeof z.crc32==='function'?z.crc32:null).catch(()=>null);const header=(size)=>{const bytes=new Uint8Array(size);return {bytes,view:new DataView(bytes.buffer)}};
-// Inhalte werden mit Deflate verdichtet, wenn das Platz spart; sonst unverändert abgelegt (z. B. bereits komprimierte PDFs/Bilder).
-const deflate=async bytes=>bytes.length<64?bytes:new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-// Verzeichniseinträge tragen „Unix“ als Herkunft samt Dateirechten: Sonst verstümmelt unzip auf Mac und Linux die Umlaute in Dateinamen.
-export function zipStream(files){async function* generate(){let offset=0;const central=[];for(const file of files){const name=encode.encode(file.name),start=offset;let crc=0xffffffff,size=0,raw;const source=await file.open();if(source instanceof Uint8Array)raw=source;else{const reader=source.getReader(),chunks=[];let n=0;try{for(;;){const {value,done}=await reader.read();if(done)break;n+=value.length;if(n>0xffffffff)throw Error('Datei zu groß für ZIP');chunks.push(value)}}finally{reader.releaseLock()}raw=new Uint8Array(n);let at=0;for(const c of chunks){raw.set(c,at);at+=c.length}}crc=nativeCrc?(nativeCrc(raw)^0xffffffff)>>>0:update(crc,raw);size=raw.length;const packed=await deflate(raw),method=packed.length<size?8:0,body=method?packed:raw;{const {bytes,view}=header(30);view.setUint32(0,0x04034b50,true);view.setUint16(4,20,true);view.setUint16(6,0x808,true);view.setUint16(8,method,true);view.setUint16(12,33,true);view.setUint16(26,name.length,true);yield bytes;yield name;offset+=30+name.length;}yield body;offset+=body.length;const desc=header(16);desc.view.setUint32(0,0x08074b50,true);desc.view.setUint32(4,(crc^0xffffffff)>>>0,true);desc.view.setUint32(8,body.length,true);desc.view.setUint32(12,size,true);yield desc.bytes;offset+=16;const c=header(46);c.view.setUint32(0,0x02014b50,true);c.view.setUint16(4,(3<<8)|20,true);c.view.setUint32(38,(0o100600<<16)>>>0,true);c.view.setUint16(6,20,true);c.view.setUint16(8,0x808,true);c.view.setUint16(10,method,true);c.view.setUint16(14,33,true);c.view.setUint32(16,(crc^0xffffffff)>>>0,true);c.view.setUint32(20,body.length,true);c.view.setUint32(24,size,true);c.view.setUint16(28,name.length,true);c.view.setUint32(42,start,true);central.push(c.bytes,name)}const centralStart=offset;for(const b of central){yield b;offset+=b.length}const end=header(22);end.view.setUint32(0,0x06054b50,true);end.view.setUint16(8,files.length,true);end.view.setUint16(10,files.length,true);end.view.setUint32(12,offset-centralStart,true);end.view.setUint32(16,centralStart,true);yield end.bytes}const iterator=generate();return new ReadableStream({async pull(controller){try{const r=await iterator.next();if(r.done)controller.close();else controller.enqueue(r.value)}catch(e){controller.error(e)}},async cancel(){await iterator.return()}})}
+import { crc32 } from 'node:zlib';
+
+export interface ZipFile {
+  name: string;
+  open(): Promise<Uint8Array | ReadableStream<Uint8Array>>;
+}
+/** Kopfteil der ZIP-Datei: Zahlen in Little Endian als [Position, Bytes, Wert]. */
+function header(size: number, ...fields: [at: number, bytes: 2 | 4, value: number][]) {
+  const bytes = Buffer.alloc(size);
+  for (const [at, length, value] of fields) bytes.writeUIntLE(value, at, length);
+  return bytes;
+}
+const readAll = async (source: Uint8Array | ReadableStream<Uint8Array>) =>
+  source instanceof Uint8Array ? source : new Uint8Array(await new Response(source).arrayBuffer());
+const deflate = (bytes: Uint8Array) =>
+  readAll(new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('deflate-raw')) as ReadableStream<Uint8Array>);
+
+async function* zipParts(files: ZipFile[]) {
+  const directory: Uint8Array[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = new TextEncoder().encode(file.name), raw = await readAll(await file.open()), crc = crc32(raw);
+    if (raw.length > 0xffffffff) throw Error('Datei zu groß für ZIP');
+    // Verdichtet wird nur, wenn das Platz spart; sonst bleibt der Inhalt, wie er ist (z. B. bereits komprimierte PDFs und Bilder).
+    const packed = raw.length < 64 ? raw : await deflate(raw), smaller = packed.length < raw.length;
+    const body = smaller ? packed : raw, method = smaller ? 8 : 0, sizes = [crc, body.length, raw.length];
+    const parts = [
+      header(30, [0, 4, 0x04034b50], [4, 2, 20], [6, 2, 0x808], [8, 2, method], [12, 2, 33], [26, 2, name.length]),
+      name,
+      body,
+      header(16, [0, 4, 0x08074b50], [4, 4, sizes[0]], [8, 4, sizes[1]], [12, 4, sizes[2]]),
+    ];
+    // Verzeichniseinträge tragen „Unix“ als Herkunft samt Dateirechten: Sonst verstümmelt unzip auf Mac und Linux die Umlaute in Dateinamen.
+    directory.push(
+      header(
+        46, [0, 4, 0x02014b50], [4, 2, (3 << 8) | 20], [6, 2, 20], [8, 2, 0x808], [10, 2, method], [14, 2, 33],
+        [16, 4, sizes[0]], [20, 4, sizes[1]], [24, 4, sizes[2]], [28, 2, name.length], [38, 4, (0o100600 << 16) >>> 0], [42, 4, offset],
+      ),
+      name,
+    );
+    yield* parts;
+    offset += parts.reduce((sum, part) => sum + part.length, 0);
+  }
+  yield* directory;
+  const length = directory.reduce((sum, part) => sum + part.length, 0);
+  yield header(22, [0, 4, 0x06054b50], [8, 2, files.length], [10, 2, files.length], [12, 4, length], [16, 4, offset]);
+}
+// ReadableStream.from kennt Node, aber noch nicht die Typen des Browsers.
+const streams = ReadableStream as unknown as { from<T>(source: AsyncIterable<T>): ReadableStream<T> };
+export const zipStream = (files: ZipFile[]) => streams.from(zipParts(files));
