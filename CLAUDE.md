@@ -29,6 +29,7 @@ npm run typecheck                 # Server und Oberfläche
 
 - Einzelne Tests mit `KLARBUCH_OWNER_CONFIG=owner.example.json` starten, sonst lesen sie die eigene `owner.local.json`. `test:all` macht das selbst.
 - Browser- und PDF-Tests brauchen Chrome, sonst `KLARBUCH_CHROME` setzen. Als root (Container) auf ein kleines Skript zeigen lassen, das Chrome mit `--no-sandbox` startet.
+- Server-Tests starten Klarbuch mit `klarbuch(…)` aus `tests/fixtures/klarbuch.mjs`, Browser-Tests mit `neuTest(…)` aus `tests/fixtures/neu.mjs`. Dort gibt es auch Beispielbuchungen, Wegwerf-Ordner und Zugangsspeicher.
 - Neue Tests in `tests/` und `tests/neu/` laufen von selbst mit. Auswahl mit Muster: `node scripts/run-tests.mjs offline 'bank|match'`.
 
 ## Was wo liegt
@@ -37,8 +38,8 @@ npm run typecheck                 # Server und Oberfläche
 | --- | --- |
 | `web/src/` | Oberfläche unter `/neu`. Aufbau und Bedienregeln: `web/README.md`, vor Änderungen dort lesen |
 | `local-server.mjs` | Nur der Einstieg, lädt `server/app/main.ts`. Name und Ort bleiben, die Dienste starten diese Datei |
-| `server/app/` | `main` (Port, Zugriffsschutz, Warteschlange, Zeitpläne), `services` (verdrahtet alles, `/api/local/…`, Sicherungen), `worker` (übrige `/api/…`), `web` (liefert die Oberfläche) |
-| `server/store/`, `drizzle/` | SQLite, Dateien, Zugangsspeicher, ZIP, PDF, Jahresarchiv, Migrationen |
+| `server/app/` | `main` (Port, Zugriffsschutz, Warteschlange, Zeitpläne), `services` (verdrahtet alles, eigene `/api/local/…`), `worker` (übrige `/api/…`), `web` (liefert die Oberfläche) |
+| `server/store/`, `drizzle/` | SQLite und Dateien (`storage`), Ablage (`archive`), Sicherung und Wiederherstellen (`backup`, `restore`), Zugangsspeicher, ZIP, PDF, Jahresarchiv, Migrationen |
 | `server/books/` | Buchungen, Anlagen, Berichte, Einnahmenübersicht, Zahlungskorrektur |
 | `server/bank/` | Bankabruf und Buchungsvorschläge, Abgleich Beleg/Abbuchung/Buchung (`match`), feste Regeln (`rules`) |
 | `server/receipts/` | Belege einlesen, Belege aus E-Mails |

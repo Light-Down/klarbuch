@@ -45,12 +45,11 @@ export function request(url, body, { method = body === undefined ? 'GET' : 'POST
 }
 
 /**
- * Startet alle Dienste. options wie bei createServices, name benennt den Ordner, temp verwendet einen vorhandenen.
+ * Startet alle Dienste. options wie bei createServices, name benennt den Ordner, temp und store verwenden vorhandene.
  * send(pfad, inhalt, { method, headers }) liefert die Antwort, api(…) den Inhalt und wirft bei einem Fehler (error.status).
  */
-export function klarbuch({ name, temp = tempDir(name), ...options } = {}) {
-  const { origin = 'http://127.0.0.1:8789' } = options, dataRoot = path.join(temp, 'data'), archiveRoot = path.join(temp, 'archive');
-  const store = createStore(root, dataRoot);
+export function klarbuch({ name, temp = tempDir(name), store = createStore(root, path.join(temp, 'data')), ...options } = {}) {
+  const { origin = 'http://127.0.0.1:8789' } = options, { dataRoot } = store, archiveRoot = path.join(temp, 'archive');
   const services = createServices({
     root, store, worker, origin, archiveRoot, driveRoot: null, environment: { id: 'test', label: 'Testumgebung', testing: true },
     paymentLinkOptions: { cliEnabled: false }, ...options,
