@@ -35,7 +35,7 @@ export type Decision =
   | { kind: 'private'; reason: string }
   | { kind: 'income' | 'expense'; description: string; category: string; share: number };
 
-interface RuleBase {
+export interface Rule {
   key: string;
   direction?: 'in' | 'out';
   label: string;
@@ -44,8 +44,7 @@ interface RuleBase {
   share: number | null;
   description: string | null;
 }
-export type Rule = RuleBase;
-export interface RuleSuggestion extends RuleBase { count: number; last: string; amounts: number[] }
+export interface RuleSuggestion extends Rule { count: number; last: string; amounts: number[] }
 /** GET local/assist/bank-rules */
 export interface Rules { rules: Rule[]; suggestions: RuleSuggestion[] }
 

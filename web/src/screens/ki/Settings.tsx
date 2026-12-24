@@ -3,8 +3,11 @@ import { useState } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { date } from '../../lib/format';
 import { Button, Card, Loaded, Select, Status, TextField, Toggle, useLeaveGuard } from '../../ui';
+import { Pairs } from './Pairs';
 import { count, percent, usd } from './numbers';
 import type { AiSettings, Notes, Stage, StageMode } from './types';
+
+const secret = { type: 'password', autoComplete: 'off', spellCheck: false } as const;
 
 function ClaudeForm({ data }: { data: AiSettings }) {
   const [key, setKey] = useState(''), [chosen, setModel] = useState<string | null>(null), model = chosen ?? data.model;
@@ -16,7 +19,7 @@ function ClaudeForm({ data }: { data: AiSettings }) {
     <Card title="Claude" action={data.configured ? <Status tone="ok">Schlüssel {data.keySource === 'Umgebung' ? 'aus der Umgebung' : 'gespeichert'}</Status> : <Status tone="warn">Schlüssel fehlt</Status>}>
       <form className="ki-form" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
         {!data.configured && <p>Klarbuch liest damit Belege aus, ordnet Umsätze zu und beantwortet Fragen. Du brauchst einen API-Schlüssel aus der <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>.</p>}
-        <TextField label="API-Schlüssel" type="password" autoComplete="off" spellCheck={false} placeholder={data.configured ? 'Nur ausfüllen, um ihn zu ersetzen' : 'sk-ant-…'} value={key} onValue={value => { setKey(value); setMissing(false); }}
+        <TextField label="API-Schlüssel" {...secret} placeholder={data.configured ? 'Nur ausfüllen, um ihn zu ersetzen' : 'sk-ant-…'} value={key} onValue={value => { setKey(value); setMissing(false); }}
           error={missing ? 'Bitte den Schlüssel eintragen.' : null} hint="Bleibt auf dem Klarbuch-Rechner und wird nie wieder angezeigt." />
         <Select label="Modell für Belege und Fragen" value={model} onValue={setModel} options={Object.entries(data.models)} />
         <p className="ki-small">Belege und Fragen mit den nötigen Daten gehen zum Auslesen an Anthropic.</p>
@@ -45,6 +48,7 @@ const states: Record<StageMode, string> = { aus: 'Aus', vergleich: 'Vergleich l�
 function StageForm({ data }: { data: Stage }) {
   const [mode, setMode] = useState(data.mode), [model, setModel] = useState(data.model), [key, setKey] = useState(''), [threshold, setThreshold] = useState(String(data.threshold));
   const limit = /^\d{2}$/.test(threshold.trim()) ? Number(threshold) : 0, valid = limit >= 50 && limit <= 99, stats = data.stats;
+  const missed = stats.sureMissed ? count(stats.sureMissed) + (stats.sureMissed === 1 ? ' Beleg' : ' Belege') + ' übersehen' : 'kein Beleg übersehen';
   useLeaveGuard(!!key.trim() || mode !== data.mode || model.trim() !== data.model || threshold.trim() !== String(data.threshold));
   const save = useAction(() => api('local/ai/vorstufe', { body: { mode, model, threshold: limit, ...(key.trim() && { apiKey: key.trim() }) } }), { success: 'Vorstufe gespeichert.', onDone: () => { setKey(''); if (!model.trim()) setModel('typesafe/jev-1.14'); } });
   return (
@@ -52,7 +56,7 @@ function StageForm({ data }: { data: Stage }) {
       <form className="ki-form" onSubmit={event => { event.preventDefault(); if (valid) void save.run(); }}>
         <p>Prüft Mails vor Claude: Ist das überhaupt ein Beleg? Das spart Kosten beim Mail-Abruf.</p>
         <Select label="Modus" value={mode} onValue={value => setMode(value as StageMode)} options={data.modes.map(value => [value, modes[value]] as const)} />
-        <TextField label="OpenRouter-Schlüssel" type="password" autoComplete="off" spellCheck={false} placeholder={data.hasKey ? 'Gespeichert, nur zum Ersetzen ausfüllen' : 'Noch keiner'} value={key} onValue={setKey}
+        <TextField label="OpenRouter-Schlüssel" {...secret} placeholder={data.hasKey ? 'Gespeichert, nur zum Ersetzen ausfüllen' : 'Noch keiner'} value={key} onValue={setKey}
           {...(mode !== 'aus' && !data.hasKey && !key.trim() && { hint: 'Ohne Schlüssel bleibt die Vorstufe untätig.' })} />
         <div className="form-grid">
           <TextField label="OpenRouter-Modell" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="typesafe/jev-1.14" value={model} onValue={setModel} />
@@ -62,15 +66,15 @@ function StageForm({ data }: { data: Stage }) {
       </form>
       <div className="ki-stage-stats">
         {stats.calls ? (
-          <dl className="ki-pairs">
-            <div><dt>Anfragen{stats.since && ' seit ' + date(stats.since)}</dt><dd>{count(stats.calls)}</dd></div>
-            <div><dt>Allein entschieden</dt><dd>{count(stats.sure)}</dd></div>
-            {stats.compared > 0 && <div><dt>Gleich wie Haiku</dt><dd>{percent(stats.agreed / stats.compared)} von {count(stats.compared)}</dd></div>}
-            {stats.sureCompared > 0 && <div><dt>Davon über der Schwelle</dt><dd>{percent(stats.sureAgreed / stats.sureCompared)} von {count(stats.sureCompared)}, {stats.sureMissed ? count(stats.sureMissed) + (stats.sureMissed === 1 ? ' Beleg' : ' Belege') + ' übersehen' : 'kein Beleg übersehen'}</dd></div>}
-            {stats.rules > 0 && <div><dt>Bekannte Absender ohne KI</dt><dd>{count(stats.rules)}, {percent(stats.rulesAgreed / stats.rules)} wie Haiku</dd></div>}
-            {stats.errors > 0 && <div><dt>Fehler</dt><dd>{count(stats.errors)}</dd></div>}
-            <div><dt>Kosten</dt><dd>{usd(stats.usd)}</dd></div>
-          </dl>
+          <Pairs className="ki-pairs" rows={[
+            ['Anfragen' + (stats.since ? ' seit ' + date(stats.since) : ''), count(stats.calls)],
+            ['Allein entschieden', count(stats.sure)],
+            ['Gleich wie Haiku', stats.compared > 0 && percent(stats.agreed / stats.compared) + ' von ' + count(stats.compared)],
+            ['Davon über der Schwelle', stats.sureCompared > 0 && percent(stats.sureAgreed / stats.sureCompared) + ' von ' + count(stats.sureCompared) + ', ' + missed],
+            ['Bekannte Absender ohne KI', stats.rules > 0 && count(stats.rules) + ', ' + percent(stats.rulesAgreed / stats.rules) + ' wie Haiku'],
+            ['Fehler', stats.errors > 0 && count(stats.errors)],
+            ['Kosten', usd(stats.usd)],
+          ]} />
         ) : <p>Noch keine Anfragen.</p>}
         <p className="ki-small">{data.name} bekommt über OpenRouter (nur Anbieter ohne Speicherung) Absender, Betreff und Text der Mail, bei Bedarf den Text des PDF-Anhangs, dazu deine Regeln und ein paar geklärte Beispiele.</p>
       </div>
