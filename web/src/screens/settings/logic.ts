@@ -20,8 +20,9 @@ export function backupProblems(status: Pick<FullStatus, 'backupError' | 'archive
 }
 
 const kinds: Record<TemplateKind, string> = { standard: 'Rechnung', advance: 'Anzahlungsrechnung', final: 'Schlussrechnung' };
-export function defaultTemplates(name: string): Templates {
-  const text = (kind: TemplateKind, stripe: boolean) => 'Hallo,\n\nIm Anhang findest du deine ' + kinds[kind] + '. ' + (stripe ? 'Den offenen Betrag kannst du über den Zahlungsbutton begleichen.' : 'Die Zahlungsinformationen findest du in der Rechnung.') + '\n\nViele Grüße\n' + name;
+export function defaultTemplates(name: string, design = 'classic'): Templates {
+  const formal = design === 'olenberg-media-v1';
+  const text = (kind: TemplateKind, stripe: boolean) => formal ? 'Guten Tag,\n\nIm Anhang finden Sie Ihre ' + kinds[kind] + '. ' + (stripe ? 'Den offenen Betrag können Sie über den Zahlungsbutton begleichen.' : 'Die Zahlungsangaben stehen in der Rechnung.') + '\n\nViele Grüße\n' + name : 'Hallo,\n\nIm Anhang findest du deine ' + kinds[kind] + '. ' + (stripe ? 'Den offenen Betrag kannst du über den Zahlungsbutton begleichen.' : 'Die Zahlungsinformationen findest du in der Rechnung.') + '\n\nViele Grüße\n' + name;
   const both = (kind: TemplateKind) => ({ pdf: text(kind, false), stripe: text(kind, true) });
   return { standard: both('standard'), advance: both('advance'), final: both('final') };
 }
@@ -29,9 +30,9 @@ export const newBrand = (from: string): Brand => ({
   id: '', name: '', from, replyTo: '', color: '#315f54', logo: '', text: 'Hallo,\n\nanbei erhältst du deine Rechnung. Vielen Dank für deinen Auftrag!\n\nViele Grüße',
   invoiceDesign: 'classic', invoiceIntro: '', invoiceClosing: '', products: [], smtp: { host: '', port: 587, user: '' }, emailTemplates: defaultTemplates(''), passwordConfigured: false, smtpStatus: null
 });
-/** Vorlagen, die noch dem Standard entsprechen, ziehen mit dem Markennamen mit. Selbst geschriebene bleiben, wie sie sind. */
-export function renameTemplates(templates: Templates, before: string, after: string): Templates {
-  const old = defaultTemplates(before), next = defaultTemplates(after), out = structuredClone(templates);
+/** Vorlagen, die noch dem Standard entsprechen, ziehen mit Markennamen und Design (Du oder Sie) mit. Selbst geschriebene bleiben, wie sie sind. */
+export function renameTemplates(templates: Templates, before: string, after: string, design = 'classic', nextDesign = design): Templates {
+  const old = defaultTemplates(before, design), next = defaultTemplates(after, nextDesign), out = structuredClone(templates);
   for (const kind of ['standard', 'advance', 'final'] as const) for (const mode of ['pdf', 'stripe'] as const) if (templates[kind][mode] === old[kind][mode]) out[kind][mode] = next[kind][mode];
   return out;
 }

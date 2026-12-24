@@ -24,7 +24,7 @@ export function Lines({ lines, onLines, problems, brand, onPackages }: { lines: 
     onLines(next);
   };
   const add = () => { const line = newLine(); focusOn.current = { key: line.key, what: 'input' }; onLines([...lines, line]); };
-  const placeholder = brand?.invoiceDesign === 'true-love-v1' ? 'z. B. Hochzeitsbegleitung · 8 Stunden inkl. Bildbearbeitung' : brand?.invoiceDesign === 'matchmaker-v1' ? 'z. B. Foto-Walk · 90 Minuten inkl. 15 bearbeiteter Fotos' : 'z. B. Shooting oder Bildbearbeitung';
+  const placeholder = brand?.invoiceDesign === 'true-love-v1' ? 'z. B. Hochzeitsbegleitung · 8 Stunden inkl. Bildbearbeitung' : brand?.invoiceDesign === 'matchmaker-v1' ? 'z. B. Foto-Walk · 90 Minuten inkl. 15 bearbeiteter Fotos' : brand?.invoiceDesign === 'olenberg-media-v1' ? 'z. B. Fotoshooting · halber Tag, 20 bearbeitete Fotos' : 'z. B. Shooting oder Bildbearbeitung';
   return (
     <div className="line-editor">
       <ol className="invoice-lines" ref={list}>{lines.map((line, index) => {

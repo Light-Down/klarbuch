@@ -31,7 +31,7 @@ export async function renderPdf(html,workDir) {
   const dir=fs.mkdtempSync(path.join(workDir,'pdf-'));fs.chmodSync(dir,0o700);
   const input=path.join(dir,'dokument.html'),output=path.join(dir,'dokument.pdf');
   // No external resources or scripts are needed for these static documents.
-  const clean=html.replace(/<script\b[\s\S]*?<\/script>/gi,'').replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; font-src \'none\'">');
+  const clean=html.replace(/<script\b[\s\S]*?<\/script>/gi,'').replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; font-src data:">');
   fs.writeFileSync(input,clean,{mode:0o600});
   try {
     await new Promise((resolve,reject)=>{

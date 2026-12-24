@@ -11,7 +11,7 @@ export interface Brand {
   replyTo: string;
   color: string;
   logo: string;
-  invoiceDesign: 'classic' | 'matchmaker-v1' | 'true-love-v1';
+  invoiceDesign: 'classic' | 'matchmaker-v1' | 'true-love-v1' | 'olenberg-media-v1';
   invoiceIntro: string;
   invoiceClosing: string;
   products?: Product[];

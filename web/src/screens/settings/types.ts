@@ -19,11 +19,13 @@ export interface Brand {
   name: string;
   from: string;
   replyTo: string;
+  /** Steht nur im Design „Olenberg Media“ auf der Rechnung. */
+  phone?: string;
   color: string;
   logoBackground?: string;
   logo: string;
   text: string;
-  invoiceDesign: 'classic' | 'matchmaker-v1' | 'true-love-v1';
+  invoiceDesign: 'classic' | 'matchmaker-v1' | 'true-love-v1' | 'olenberg-media-v1';
   invoiceIntro: string;
   invoiceClosing: string;
   /** Pakete werden im Rechnungs-Editor gepflegt und hier nur unverändert mitgeschickt. */

@@ -123,9 +123,4 @@ export function paymentEffect(row: Pick<Row, 'remaining' | 'direct_paid'>, actio
 
 export const paymentName = (payment: Payment) => payment.kind === 'refund' ? 'Rückzahlung' : 'Zahlung';
 
-/** Inhalt des Überweisungs-QR-Codes („GiroCode“, EPC069-12) oder null, wenn die Angaben dafür nicht reichen. */
-export function giroCode({ name, iban, cent, reference }: { name: string; iban: string; cent: number; reference: string }): string | null {
-  const account = iban.replace(/\s/g, '').toUpperCase(), owner = name.trim().replace(/\s+/g, ' ').slice(0, 70);
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(account) || !owner || cent <= 0 || cent > 99999999999) return null;
-  return ['BCD', '002', '1', 'SCT', '', owner, account, 'EUR' + (cent / 100).toFixed(2), '', '', reference.slice(0, 140)].join('\n');
-}
+export { giroCode } from '../../../../qr-code.mjs';
