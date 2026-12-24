@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { errorInfo, fail, json, now, today } from '../app/common.ts';
 import type { Environment } from '../app/environments.ts';
+import { addDays } from '../bank/shared.ts';
 import { isLiveCopy } from '../store/live-copy.ts';
 import { secretVault, settingsStore } from '../store/secrets.ts';
 import { atomicJson, readJson, sha, type Row, type Store } from '../store/storage.ts';
@@ -43,7 +44,6 @@ interface Options {
 }
 
 const later = (a: Cursor, b: Cursor) => a.time > b.time || (a.time === b.time && a.id > b.id);
-const addDays = (day: string, days: number) => new Date(Date.parse(day + 'T12:00:00Z') + days * 864e5).toISOString().slice(0, 10);
 const messageOf = (e: unknown) => errorInfo(e).message ?? '';
 /** Führt einen Schritt aus und gibt statt eines Fehlers seine Meldung zurück. */
 async function attempt(step: () => Promise<unknown>) {

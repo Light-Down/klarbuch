@@ -1,9 +1,8 @@
 // „Zu erledigen“: was heute Aufmerksamkeit braucht. Fehlt eine Quelle, bleiben die übrigen Punkte sichtbar.
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { BankNotes, Entry, Invoice } from '../../api/types';
-import { Button, Card, Link, Skeleton } from '../../ui';
+import { Button, Card, Link, Skeleton, Short } from '../../ui';
 import { Icon } from '../entries/icons';
-import { Short } from '../entries/parts';
 import { bankTodos, bills, invoiceTodos, receiptTodo, type Todo } from './figures';
 
 const icons: Record<Todo['kind'] | 'done', string> = {

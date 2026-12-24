@@ -12,9 +12,9 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { anthropicJson, ASSIST_MODEL, jsonParams, squash } from '../ai/assist.ts';
 import { fail, json, now } from '../app/common.ts';
-import { berlinDate, currentDb, type Row } from '../store/storage.ts';
+import { addDays } from '../bank/shared.ts';
+import { berlinDate, currentDb, hasTable, type Row } from '../store/storage.ts';
 import {
-  addDays,
   addMonths,
   CATEGORIES,
   comingFrom,
@@ -187,7 +187,7 @@ export function createFinance({
   const updateItem = (id: string, fields: Partial<StoredItem>) => update('finance_items', id, fields as Fields);
 
   function load() {
-    const known = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bank_transactions'").get();
+    const known = hasTable(db, 'bank_transactions');
     const rows = known
       ? all<BankRow>('SELECT id,account,date,amount,party,text,suggestion,decision,result FROM bank_transactions ORDER BY date,id')
       : [];

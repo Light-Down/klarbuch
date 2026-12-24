@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { audit, fail, json, now, today, uuid, validDate } from '../app/common.ts';
 import type { Environment } from '../app/environments.ts';
+import { esc } from '../store/html.ts';
 import { renderPdf } from '../store/pdf.ts';
 import { secretVault, settingsStore } from '../store/secrets.ts';
 import { atomicJson, readJson, sha, type Row, type Store } from '../store/storage.ts';
@@ -12,8 +13,6 @@ const API_VERSION = '2026-09-30.endive';
 const LOCAL = 'http://127.0.0.1';
 export type Fetch = typeof fetch;
 const clean = (value: unknown) => String(value || '').replace(/[\u0000-\u001f]/g, ' ').trim();
-const esc = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export function validateTestKey(key: unknown) {
   if (typeof key === 'string' && key.startsWith('rkcs_test_'))

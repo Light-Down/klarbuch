@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import worker from './worker.ts';
+import { esc } from '../store/html.ts';
 import { createStore, readJson, type Store } from '../store/storage.ts';
 import { createServices } from './services.ts';
 import { resolveEnvironment } from './environments.ts';
@@ -14,7 +15,7 @@ import { remoteAccess } from './remote.ts';
 import { liveSource } from '../store/live-copy.ts';
 import { createHash } from 'node:crypto';
 import { owner, ownerText } from './owner.ts';
-import { attribute, createNeu, isNeu } from './web.ts';
+import { createNeu, isNeu } from './web.ts';
 import { isAsk } from '../ai/ask.ts';
 import { isPureRead, readBeside } from './read-beside.ts';
 import { packJson } from './pack.ts';
@@ -40,7 +41,7 @@ if (process.platform === 'darwin' && !environment.testing && fs.existsSync(path.
   console.log('Ersatzbetrieb auf dem Mac, Fuji-Stand vom ' + ersatz!.at);
 }
 const ersatzBanner = ersatz
-  ? `<div role="status" style="position:sticky;top:0;z-index:9999;background:#7a2e0e;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center">Ersatzbetrieb auf dem Mac: Der Fuji ist nicht erreichbar. Stand vom ${attribute(String(ersatz.at))}. Neue Rechnungen bekommen M-Nummern und gehen automatisch an den Fuji, sobald er wieder da ist.</div>`
+  ? `<div role="status" style="position:sticky;top:0;z-index:9999;background:#7a2e0e;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center">Ersatzbetrieb auf dem Mac: Der Fuji ist nicht erreichbar. Stand vom ${esc(String(ersatz.at))}. Neue Rechnungen bekommen M-Nummern und gehen automatisch an den Fuji, sobald er wieder da ist.</div>`
   : '';
 // Nur die Buchhaltung fragt die Bank ab. Testumgebung 1 (Port 8789) übernimmt die Umsätze lesend aus der Buchhaltung:
 // mit eigenen Standard-Daten automatisch (abschaltbar mit KLARBUCH_BANK_MIRROR=0), mit eigenem KLARBUCH_DATA_DIR

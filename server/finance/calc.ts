@@ -1,6 +1,7 @@
 // Rechnen für den Finanzbereich: Tage und Monate, Rhythmus, Monatssummen, Vorschau, Rücklagen, Ausblick.
 // Ohne Node-Module, weil auch die Oberfläche (web/src/screens/finance) diese Datei benutzt.
 // Beträge in Cent, Tage 'JJJJ-MM-TT', Monate 'JJJJ-MM'.
+import { addDays } from '../bank/shared.ts';
 
 // ---------- Kategorien und Rhythmus ----------
 export const CATEGORIES = {
@@ -53,7 +54,6 @@ export const perMonth = (item: Record<string, any>) => Math.round(item.amount * 
 // ---------- Datum (ISO-Tage, ohne Zeitzonen-Fallen) ----------
 const toMs = (day: string) => Date.parse(day + 'T00:00:00Z');
 export const isDay = (value: unknown): value is string => /^\d{4}-\d{2}-\d{2}$/.test(String(value)) && !isNaN(toMs(String(value)));
-export const addDays = (day: string, count: number) => new Date(toMs(day) + count * 864e5).toISOString().slice(0, 10);
 export const diffDays = (from: string, to: string) => Math.round((toMs(to) - toMs(from)) / 864e5);
 export const monthOf = (day: string) => day.slice(0, 7);
 const monthNumber = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;

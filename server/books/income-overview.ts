@@ -1,6 +1,8 @@
 // Einnahmenübersicht: tatsächlich erhaltene betriebliche Zahlungen in einem Zeitraum, als Daten, CSV und PDF-Vorlage.
 import { owner } from '../app/owner.ts';
-import { addDays, isDay } from '../finance/calc.ts';
+import { addDays } from '../bank/shared.ts';
+import { isDay } from '../finance/calc.ts';
+import { esc } from '../store/html.ts';
 import type { Row } from '../store/storage.ts';
 
 interface Source {
@@ -103,9 +105,7 @@ export function overviewCsv(report: Overview) {
   return '\ufeff' + lines.map(row => row.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
-const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export function overviewHtml(report: Overview) {
-  const esc = (value: string) => String(value ?? '').replace(/[&<>"']/g, c => entities[c]);
   const eur = (cents: number) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cents / 100);
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Einnahmenübersicht - ${owner.name}</title><style>
  @page{size:A4;margin:18mm 15mm}*{box-sizing:border-box}body{font:10px Arial,sans-serif;color:#242424;line-height:1.45;margin:0}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}p{margin:5px 0}.period{font-size:13px}.intro{color:#555;margin:14px 0 20px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}th,td{padding:10px 7px;border-bottom:1px solid #dedede;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f2f2f2;font-size:9px}thead{display:table-header-group}tr{break-inside:avoid}th:nth-child(1){width:17%}th:nth-child(2){width:27%}th:nth-child(3){width:40%}th:nth-child(4){width:16%}.amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}small{display:block;color:#626262;font-size:9px;margin-top:3px}.total{display:flex;justify-content:space-between;gap:20px;border-top:2px solid #333;margin-top:20px;padding-top:12px;font-size:14px;font-weight:bold;break-inside:avoid}

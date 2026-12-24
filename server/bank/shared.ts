@@ -96,6 +96,8 @@ export const germanDate = (date: unknown) =>
     .join('.');
 export const amountText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
 export const euro = (cents: number) => amountText(cents) + ' €';
+/** Fremder Text (KI, Formular) ohne Rand und höchstens so lang. */
+export const clip = (value: unknown, length: number) => String(value ?? '').trim().slice(0, length);
 /** Geschäftlicher Teil eines Umsatzes in Cent, so wird er gebucht. */
 export const businessPart = (cents: number, share: number) => Math.round((Math.abs(cents) * share) / 100);
 

@@ -2,9 +2,8 @@
 import { useEffect } from 'react';
 import { useApi } from '../../api/client';
 import { date, month as monthName, plural } from '../../lib/format';
-import { Card, Empty, Kpi, KpiRow, Loaded } from '../../ui';
+import { Card, Empty, Kpi, KpiRow, Loaded, Facts } from '../../ui';
 import { useAsk } from './ask/store';
-import { Pairs } from './Pairs';
 import { count, modelName, percent, usd } from './numbers';
 import type { Usage, UsageSum } from './types';
 
@@ -42,7 +41,7 @@ export function UsageTab() {
               <li key={item.key}>
                 <div><strong>{item.label}</strong><span className="num">{usd(item.usd)}</span></div>
                 <p>{calls(item.calls)}{item.batchCalls > 0 && ', davon ' + count(item.batchCalls) + ' als Sammelauftrag'}</p>
-                <Pairs rows={[['Eingabe neu', count(item.input + item.cacheWrite)], ['Zwischenspeicher', count(item.cacheRead)], ['Ausgabe', count(item.output)]]} />
+                <Facts rows={[['Eingabe neu', count(item.input + item.cacheWrite)], ['Zwischenspeicher', count(item.cacheRead)], ['Ausgabe', count(item.output)]]} />
               </li>
             ))}</ul>
           ) : <Empty title="In diesem Monat noch keine KI-Aufrufe" />}

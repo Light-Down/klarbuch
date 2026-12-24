@@ -1,9 +1,8 @@
 // Ausfüllhilfe für ELSTER als druckfertiges HTML. Zeigt nur das Modell aus server/tax/elster.ts, rechnet nichts selbst.
+import { esc } from '../store/html.ts';
 import { german, money } from './format.ts';
 import type { Elster, ElsterCheck, ElsterDetail, ElsterGroup } from './model.ts';
 
-const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (value: string) => value.replace(/[&<>"']/g, c => entities[c]);
 const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const round = (cent: number) => euros.format(Math.round(cent / 100));
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];

@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, useAction, useRead } from '../../api/client';
 import type { Entry } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
-import { Button, Callout, Checkbox, DateField, FileButton, MoneyField, Segment, Select, TextArea, TextField, toast } from '../../ui';
+import { Button, Callout, Checkbox, DateField, FileButton, MoneyField, Segment, Select, TextArea, TextField, toast, FormDialog } from '../../ui';
 import { categoriesOf, countsAsTurnover, receiptProblem } from './list';
-import { FormDialog } from './parts';
 
 interface Suggestion {
   category: string;

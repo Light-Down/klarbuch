@@ -4,11 +4,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { ownerText } from '../app/owner.ts';
+import { esc } from './html.ts';
 import type { Row } from './storage.ts';
 
 export const PDF_RENDERER_VERSION = 3;
-const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => entities[c]);
 const eur = (n: number) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n / 100);
 const date = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE');
 const rowsTable = (rows: Row[]) =>

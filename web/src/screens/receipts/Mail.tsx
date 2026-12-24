@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { dateTime, plural } from '../../lib/format';
-import { Button, Callout, Card, Dialog, Loaded, Status, TextField, Toggle } from '../../ui';
+import { Button, Callout, Card, FormDialog, Loaded, Status, TextField, Toggle } from '../../ui';
 import type { MailState } from '../../../../server/receipts/types.ts';
 
 const settingsPath = 'local/mail-receipts/settings', start = () => api('local/mail-receipts/run', { body: {} });
@@ -13,7 +13,7 @@ function Setup({ state, onClose }: { state: MailState; onClose: () => void }) {
   const save = useAction(async () => { await api(settingsPath, { body: { user: user.trim(), folder: folder.trim(), enabled: true, ...(password && { password }) } }); await start(); }, { success: 'Gespeichert. Belege werden abgeholt.', onDone: onClose, onError: () => true });
   const dirty = user !== (state.user ?? '') || folder !== (state.folder || 'Klarbuch') || !!password;
   return (
-    <Dialog title="Belege aus Gmail" onClose={onClose} busy={save.busy} dirty={dirty} onSubmit={() => void save.run()} footer={<><Button onClick={onClose} disabled={save.busy}>Abbrechen</Button><Button type="submit" kind="primary" busy={save.busy}>Speichern und abholen</Button></>}>
+    <FormDialog title="Belege aus Gmail" onClose={onClose} busy={save.busy} dirty={dirty} onSubmit={() => void save.run()} action="Speichern und abholen">
       {first && <ol className="steps">
         <li>Lege in Gmail das Label <strong>Klarbuch</strong> an und sortiere Rechnungen dorthin, am einfachsten mit einem Filter.</li>
         <li>Erstelle unter <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> ein App-Passwort. Dafür muss die Bestätigung in zwei Schritten an sein.</li>
@@ -23,7 +23,7 @@ function Setup({ state, onClose }: { state: MailState; onClose: () => void }) {
       <TextField label="Gmail-Adresse" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" required value={user} onValue={setUser} placeholder="name@gmail.com" />
       <TextField label="Label" required value={folder} onValue={setFolder} />
       <TextField label="App-Passwort" type="password" autoComplete="new-password" required={first} value={password} onValue={setPassword} placeholder={first ? '16 Buchstaben' : ''} hint={first ? undefined : 'Gespeichert. Nur ausfüllen, wenn du es ändern willst.'} />
-    </Dialog>
+    </FormDialog>
   );
 }
 

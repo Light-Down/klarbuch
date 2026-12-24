@@ -1,8 +1,8 @@
 // Verlauf des Jahres: aufgelaufener Überschuss mit Prognose oder Einnahmen und Ausgaben. Ein Tipp auf den Monat zeigt die Zahlen dazu.
 import { useEffect, useRef, useState } from 'react';
 import { euro, euroWhole, monthNames } from '../../lib/format';
-import { BarChart, Card, Link, Money, Segment } from '../../ui';
-import { Facts, monthKey } from '../entries/parts';
+import { BarChart, Card, Link, Money, Segment, Facts } from '../../ui';
+import { monthKey } from '../entries/parts';
 import { cashflow, monthShort, scale, type Month, type Point } from './figures';
 
 const series = [
