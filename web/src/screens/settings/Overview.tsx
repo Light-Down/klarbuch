@@ -7,8 +7,8 @@ import { monthNames, plural, today } from '../../lib/format';
 import { useThemeMode } from '../../lib/theme';
 import { Link } from '../../ui';
 import { SettingIcon, type IconName } from './icons';
-import { backupProblems, shortTime, usd } from './logic';
-import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, MailStatus, OnlineStatus, StripeStatus } from './types';
+import { backupProblems, ownAccess, shortTime, usd } from './logic';
+import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, Mailboxes, MailStatus, OnlineStatus, StripeStatus } from './types';
 import { limitStates, turnoverText, type TurnoverLimit } from '../limits';
 
 type State = { text: string; tone?: 'warn' | 'bad' | 'ok' } | null;
@@ -34,8 +34,15 @@ function SenderRow({ current }: AreaRow) {
 }
 function BrandsRow({ current }: AreaRow) {
   const query = useApi<Brands>('local/invoice-profiles');
-  return <SettingRow {...at('marken', current)} icon="brands" title="Marken & E-Mail" meta="Logo, Rechnungsdesign, Postfach und Nachrichten" state={stateOf(query, ({ profiles }) =>
+  return <SettingRow {...at('marken', current)} icon="brands" title="Marken & E-Mail" meta="Logo, Rechnungsdesign und Nachrichten" state={stateOf(query, ({ profiles }) =>
     !profiles.length ? { text: 'Einrichten', tone: 'warn' } : profiles.some(brand => brand.smtpStatus?.state === 'failed') ? { text: 'Postfach prüfen', tone: 'bad' } : { text: plural(profiles.length, 'Marke', 'Marken') })} />;
+}
+function MailboxesRow({ current }: AreaRow) {
+  const query = useApi<Mailboxes>('local/mailboxes'), brands = useApi<Brands>('local/invoice-profiles');
+  return <SettingRow {...at('postfaecher', current)} icon="outbox" title="Postfächer" meta="E-Mail-Adressen zum Verschicken (SMTP)" state={stateOf(query, ({ mailboxes }) => {
+    const count = mailboxes.length + (brands.data?.profiles.filter(ownAccess).length ?? 0);
+    return mailboxes.some(box => box.smtpStatus?.state === 'failed') ? { text: 'Bitte prüfen', tone: 'bad' } : mailboxes.some(box => !box.passwordConfigured) ? { text: 'Passwort fehlt', tone: 'warn' } : count ? { text: plural(count, 'Postfach', 'Postfächer') } : { text: 'Einrichten', tone: 'warn' };
+  })} />;
 }
 function LimitsRow({ current }: AreaRow) {
   const query = useApi<TurnoverLimit>('tax?year=' + today().slice(0, 4)), tax = query.data;
@@ -88,7 +95,7 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => <
 export const Overview = ({ current }: AreaRow) => (
   <div className={current ? 'setting-groups setting-slim' : 'setting-groups'}>
     <Group title="Ich & Marken">
-      <SenderRow current={current} /><BrandsRow current={current} /><LimitsRow current={current} />
+      <SenderRow current={current} /><BrandsRow current={current} /><MailboxesRow current={current} /><LimitsRow current={current} />
       <SettingRow to="invoices?nachtragen=1" icon="old" title="Alte Rechnung nachtragen" meta="Bezahlte Rechnungen aus der Zeit vor Klarbuch" />
     </Group>
     <Group title="Verbindungen">

@@ -28,11 +28,17 @@ export interface Brand {
   invoiceClosing: string;
   /** Pakete werden im Rechnungs-Editor gepflegt und hier nur unverändert mitgeschickt. */
   products: unknown[];
-  smtp: { host: string; port: number; user: string };
+  smtp: Smtp;
+  /** Eigenständiges Postfach. Leer oder nicht gesetzt: Der Zugang steht direkt in der Marke. */
+  mailboxId?: string;
   emailTemplates: Templates;
   passwordConfigured: boolean;
-  smtpStatus: { state: 'verified' | 'failed'; error?: string; at?: string } | null;
+  smtpStatus: SmtpStatus;
 }
+export interface Smtp { host: string; port: number; user: string }
+export type SmtpStatus = { state: 'verified' | 'failed'; error?: string; at?: string } | null;
+export interface Mailbox { id: string; from: string; smtp: Smtp; passwordConfigured: boolean; smtpStatus: SmtpStatus; brands: { id: string; name: string }[] }
+export interface Mailboxes { mailboxes: Mailbox[] }
 export interface Brands { profiles: Brand[]; archiveBcc: string; sender: Partial<SenderData> }
 
 

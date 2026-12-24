@@ -1,5 +1,5 @@
 // Einstellungen: Gruppen mit Unterseiten. Adresse: settings (Übersicht), settings?bereich=<name>.
-// Weitere Angaben: marken&marke=<id|neu>, stripe&von=JJJJ-MM-TT, grenzen&jahr=JJJJ.
+// Weitere Angaben: marken&marke=<id|neu>, postfaecher&postfach=<id|neu>, stripe&von=JJJJ-MM-TT, grenzen&jahr=JJJJ.
 import { lazy, Suspense, type ComponentType } from 'react';
 import type { ScreenProps } from '..';
 import { environment } from '../../lib/environment';
@@ -13,6 +13,7 @@ interface SettingsArea { title: string; lead?: string; View: ComponentType<AreaP
 
 const areas: Record<string, SettingsArea> = {
   absender: { title: 'Absenderdaten', lead: 'Diese Daten kommen in neue Entwürfe. Bereits ausgestellte Rechnungen bleiben unverändert.', View: lazy(() => import('./Sender')) },
+  postfaecher: { title: 'Postfächer', lead: 'E-Mail-Adressen, über die Klarbuch Rechnungen verschickt. Eine Adresse kann für mehrere Marken gelten.', View: lazy(() => import('./Mailboxes')) },
   marken: { title: 'Marken & E-Mail', lead: 'Mehrere Marken, eine gemeinsame Buchhaltung. Jede hat ihr Logo, ihr Rechnungsdesign und ihr Postfach.', View: lazy(() => import('./Brands')) },
   grenzen: { title: 'Kleinunternehmer-Grenzen', lead: 'Dein Umsatz nach § 19 UStG im Vergleich zur Grenze und deine eigene Steuerplanung.', View: lazy(() => import('./Limits')) },
   stripe: { title: environment.testing ? 'Stripe-Sandbox' : 'Stripe', lead: environment.testing ? 'Testzahlungen prüfen und in diese Testumgebung übernehmen. Deine echte Buchhaltung bleibt getrennt.' : 'Zahlungen und Gebühren prüfen und in deine Buchhaltung übernehmen.', View: lazy(() => import('./Stripe')) },

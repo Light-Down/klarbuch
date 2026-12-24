@@ -35,8 +35,12 @@ export function renameTemplates(templates: Templates, before: string, after: str
   for (const kind of ['standard', 'advance', 'final'] as const) for (const mode of ['pdf', 'stripe'] as const) if (templates[kind][mode] === old[kind][mode]) out[kind][mode] = next[kind][mode];
   return out;
 }
+type Access = Pick<Brand, 'from' | 'smtp' | 'passwordConfigured'>;
 /** Nach einem Wechsel von Server, Login oder Absender gilt das gespeicherte Passwort nicht mehr (Regel des Servers). */
-export const needsPassword = (before: Brand, now: Brand) => before.passwordConfigured && (before.from !== now.from.trim().toLowerCase() || before.smtp.host !== now.smtp.host.trim() || before.smtp.port !== now.smtp.port || before.smtp.user !== (now.smtp.user.trim() || now.from.trim()));
+export const needsPassword = (before: Access, now: Access) => before.passwordConfigured && (before.from !== now.from.trim().toLowerCase() || before.smtp.host !== now.smtp.host.trim() || before.smtp.port !== now.smtp.port || before.smtp.user !== (now.smtp.user.trim() || now.from.trim()));
+
+/** Marke mit eigenem Zugang statt eines Postfachs aus der Liste. */
+export const ownAccess = (brand: Brand) => !brand.mailboxId && !!brand.smtp.host;
 
 export const usd = (value: number) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'USD' }).format(value);
 /** Betrag in der kleinsten Einheit einer beliebigen Währung. */
