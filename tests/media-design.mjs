@@ -28,7 +28,7 @@ const api = async (url, body) => read(await worker.fetch(await services.prepareR
 const pages = bytes => (bytes.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length;
 try {
   await api('sender', { sender: 'Erika Muster', address: 'Teststraße 1\n60311 Frankfurt', taxId: '12/345/67890', iban: 'DE89370400440532013000', email: 'recht@example.org' });
-  const { profile } = await local('invoice-profiles', { name: 'Olenberg Media', from: 'info@example.org', phone: '+49 69 000000', color: '#2743e0', invoiceDesign: 'olenberg-media-v1', invoiceIntro: 'Guten Tag,\nfür Ihren Auftrag berechne ich Ihnen wie vereinbart:', invoiceClosing: 'Vielen Dank für den Auftrag.', smtp: { host: '', port: 587, user: '' } });
+  const { profile } = await local('invoice-profiles', { name: 'Olenberg Media', from: 'info@example.org', phone: '+49 69 000000', color: '#e2500b', invoiceDesign: 'olenberg-media-v1', invoiceIntro: 'Guten Tag,\nfür Ihren Auftrag berechne ich Ihnen wie vereinbart:', invoiceClosing: 'Vielen Dank für den Auftrag.', smtp: { host: '', port: 587, user: '' } });
   for (const kind of ['standard', 'advance', 'final']) for (const mode of ['pdf', 'stripe']) { assert.match(profile.emailTemplates[kind][mode], /^Guten Tag,[\s\S]*Olenberg Media$/); assert.doesNotMatch(profile.emailTemplates[kind][mode], /\b(du|dein\w*|dir)\b/i); }
 
   const base = { customer: 'Muster & Söhne GmbH', customerAddress: 'c/o Gründerhaus\nPlatz 2\n60327 Frankfurt\nUSt-IdNr. DE123456789', customerEmail: 'kunde@example.org', date: day, serviceDate: day, dueDate: day, intro: profile.invoiceIntro, note: profile.invoiceClosing, profileId: profile.id };
