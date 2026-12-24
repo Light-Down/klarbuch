@@ -9,7 +9,7 @@ import { useThemeMode } from '../../lib/theme';
 import { Link } from '../../ui';
 import { SettingIcon, type IconName } from './icons';
 import { backupProblems, ownAccess, shortTime, usd } from './logic';
-import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, Mailboxes, MailStatus, OnlineStatus, StripeStatus } from './types';
+import type { AiUsage, Brands, ContractStatus, FullStatus, LinkStatus, LiveCopyStatus, Mailboxes, MailStatus, StripeStatus } from './types';
 import { limitStates, turnoverText, type TurnoverLimit } from '../limits';
 
 type State = { text: string; tone?: 'warn' | 'bad' | 'ok' } | null;
@@ -57,10 +57,6 @@ const ContractsRow = sourceRow<ContractStatus>({
   path: 'local/contracts/status', area: 'vertraege', icon: 'contracts', title: 'Verträge von der Website', meta: 'Werden von selbst zu Rechnungsentwürfen',
   state: data => !data.enabled ? { text: 'Nicht verbunden' } : data.error ? warn('Bitte prüfen') : ok(data.lastSync ? shortTime(data.lastSync.at) : 'Erster Abgleich läuft')
 });
-const OnlineRow = sourceRow<OnlineStatus>({
-  path: 'local/online/status', area: 'online', icon: 'online', title: 'Online-Abrechnung', meta: 'Verträge, Anzahlungen und Bestätigungen',
-  state: data => data.error || data.conflicts.length ? warn('Bitte prüfen') : !data.enabled ? { text: 'Nicht verbunden' } : ok(data.lastSync ? shortTime(data.lastSync.at) : 'Verbunden')
-});
 const AiRow = sourceRow<AiUsage>({
   path: 'local/ai/usage', to: 'ki', icon: 'ki', title: 'KI',
   meta: usage => usage ? plural(usage.month.calls, 'Aufruf', 'Aufrufe') + ' im ' + monthNames[Number(usage.monthLabel.slice(5, 7)) - 1] : 'Rückfragen, Regeln und Verbrauch',
@@ -107,7 +103,7 @@ export const Overview = ({ current }: AreaRow) => (
       <SettingRow to="invoices?nachtragen=1" icon="old" title="Alte Rechnung nachtragen" meta="Bezahlte Rechnungen aus der Zeit vor Klarbuch" />
     </Group>
     <Group title="Verbindungen">
-      <BankRow /><StripeRow current={current} /><MailRow />{environment.testing ? <OnlineRow current={current} /> : <ContractsRow current={current} />}<AiRow />
+      <BankRow /><StripeRow current={current} /><MailRow />{!environment.testing && <ContractsRow current={current} />}<AiRow />
     </Group>
     <Group title="Daten">
       <BackupRow current={current} />{environment.testing && <LiveCopyRow current={current} />}

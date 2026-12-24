@@ -71,8 +71,6 @@ export interface LinkStatus { configured: boolean; listener: string; syncError: 
 
 export interface ContractStatus { enabled: boolean; running?: boolean; error?: string | null; lastSync?: { at: string; total: number } | null }
 
-export interface OnlineObject { key: string; id: string; [field: string]: unknown }
-export interface OnlineStatus { enabled: boolean; lastSync: { at: string; sequence: number } | null; error: string | null; objects: OnlineObject[]; conflicts: { reason?: string; message?: string; type?: string }[] }
 
 export interface LiveCopyStatus { available: boolean; running?: boolean; reason?: string; sourceAt?: string; info: { sourceAt: string; invoices: number; entries: number; bank: number; secretError?: string } | null }
 export interface MailStatus { enabled: boolean; passwordStored: boolean; lastError: string | null; inbox: boolean; folder: string; lastRun: string | null }

@@ -5,7 +5,7 @@
 // für den Belegabruf werden mitgenommen, samt KI- und Mail-Einstellung (inkl. lastUid), damit Belege, KI-Auslesen und
 // Gmail-Abruf in der Testumgebung genauso funktionieren. Beides liest nur (Anthropic-Aufrufe, IMAP BODY.PEEK) und
 // schreibt ausschließlich in die Testdaten. Solange der Merker 'live-copy/info' gesetzt ist, sind in der Testumgebung der
-// Mailversand, der Online-Abgleich und Meldungen an die Website gesperrt (siehe isLiveCopy).
+// Mailversand und Meldungen an die Website gesperrt (siehe isLiveCopy).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -21,7 +21,7 @@ export const LIVE_COPY_KEY = 'live-copy/info';
 export const KEEP_TEST = [
   'bank/config',
   'delivery/stripe/',
-  'online/',
+  'online/', // vom früheren Online-Abgleich
   'contract-sync/status',
   'contract-sync/cursor',
   'crm/website-cursor/',
@@ -30,8 +30,8 @@ export const KEEP_TEST = [
 ];
 // Kommt aus keiner der beiden Seiten mit: Zahlungslinks gehören zum Live-Stripe-Konto, Prüfergebnisse zu den Live-Zugängen.
 export const DROP = ['delivery/link/', 'delivery/profile-check/', 'stripe-sandbox/evidence/', LIVE_COPY_KEY];
-// Zugänge, die aus der Buchhaltung mitkommen: [Zugangsspeicher, Eintrag]. Bank, Stripe, SMTP, Vertragsabgleich und
-// Online-Abgleich gehören nicht dazu.
+// Zugänge, die aus der Buchhaltung mitkommen: [Zugangsspeicher, Eintrag]. Bank, Stripe, SMTP und
+// Vertragsabgleich gehören nicht dazu.
 export const SHARED_SECRETS = [
   ['receipt-ai', 'anthropic'],
   ['mail-receipts', 'app-password'],
