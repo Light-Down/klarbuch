@@ -16,12 +16,14 @@ import { ARCHIVE_BCC, buildMessage, emailContent, handOver, markFailed, type Att
 import { createProfiles, email, header, type Environment, type Profile } from './profiles.ts';
 import { deliveryMode, emailTemplates, finalIntro, paidText, type InvoiceKind } from './workflow.ts';
 
+/** Eintrag im Ausgang; state: prepared, queued, sending, sent, failed, unknown oder pending. */
+type Delivery = Row & { state: string };
 interface Options {
   store: Store; environment: Environment; origin: string; archiveRoot: string;
   worker: { fetch(request: Request, env: { DB: Db; BUCKET: FileStore }): Promise<Response> };
   reconcile(): Promise<unknown>; backup(reason: string): Promise<unknown>;
   pdfPath(row: Row): string; paymentStatement: ReturnType<typeof createInvoicePdf>['statement'];
-  paymentLinks: { create(invoiceId: string): Promise<{ linkId: string; url: string }>; payments(): Row[] };
+  paymentLinks: { create(invoiceId: string): Promise<{ linkId?: string; url?: string }>; payments(): Row[] };
   vault?: Vault; transportFactory?(options: object): Transport;
 }
 type Document = Attachment & { kind: string; fingerprint?: string; extra?: Attachment };
@@ -213,9 +215,9 @@ export function createDelivery({
     finally { inflight.delete(key); }
   }
   /** expected: Rechnung, zu der die Vorschau gehören muss, oder „contract“ für eine Vertragskopie. */
-  async function sendPrepared(input: Row, expected?: string) {
+  async function sendPrepared(input: Row, expected?: string): Promise<Delivery> {
     if (input.confirm !== true) fail('Bitte den Versand in der Vorschau ausdrücklich bestätigen.');
-    const record: Row | null = settings.get(outbox + input.token);
+    const record: Delivery | null = settings.get(outbox + input.token);
     if (!record || (expected === 'contract' ? !record.contractId : expected && record.invoiceId !== expected))
       fail('Bitte eine neue Versandvorschau öffnen.');
     if (record.state === 'sent') return record;
@@ -295,7 +297,7 @@ export function createDelivery({
     return { token, linkUrl, send: () => send({ token, confirm: true }, id) };
   }
   /** Kurze Nachricht an das eigene Postfach, z. B. bei einem Widerruf. */
-  async function notifyOwner(profileId: string, { subject, text }: { subject: string; text: string }) {
+  async function notifyOwner(profileId: string | null, { subject, text }: { subject: string; text: string }) {
     const { from, ...profile } = senders.get(profileId) ?? fail('Markenprofil für die Benachrichtigung fehlt.');
     const connection = await senders.transport({ from, ...profile });
     try {

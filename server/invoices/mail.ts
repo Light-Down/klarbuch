@@ -19,7 +19,7 @@ const looks: Record<string, Look> = {
 };
 
 export interface MailInput {
-  row: Row; profile: Brand; subject: string; text: string; to?: string; link?: { url: string } | null;
+  row: Row; profile: Brand; subject: string; text: string; to?: string; link?: { url?: string } | null;
   confirmation?: { amount: number } | Row; statement?: boolean; testing?: boolean;
 }
 export function emailContent({ row, profile, subject, text, link, confirmation, statement = false, testing = true }: MailInput) {
