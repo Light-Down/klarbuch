@@ -1,14 +1,9 @@
 // Kleinunternehmer-Grenzen nach § 19 UStG: was angezeigt wird. Gerechnet wird auf dem Server (server/tax/controls.ts).
+import { CURRENT_LIMIT as big, SMALL_LIMIT as small, type TurnoverLimit } from '../../../../server/tax/model.ts';
 import { euroWhole } from '../../lib/format.ts';
 import type { Tone } from '../../ui';
 
-export interface TurnoverLimit {
-  year: number; current: number; previousRecorded: number; prior: number; limit: number; founding: boolean; reserve: number;
-  status: 'unconfigured' | 'ineligible' | 'exceeded' | 'near' | 'ok';
-  config: { startYear?: number; priorTurnover?: number; estimatedTax?: number; paidAdvances?: number };
-}
-export interface Limit { name: string; value: number; limit: number; meaning: string; warn: boolean; notes: { text: string; bad?: boolean }[] }
-const small = 2_500_000, big = 10_000_000;
+type Limit = { name: string; value: number; limit: number; meaning: string; warn: boolean; notes: { text: string; bad?: boolean }[] };
 
 export const limitStates: Record<TurnoverLimit['status'], { tone: Extract<Tone, 'ok' | 'warn' | 'bad'>; name: string; text: string }> = {
   unconfigured: { tone: 'warn', name: 'Nicht eingerichtet', text: 'Noch nicht eingerichtet. Mit Gründungsjahr und Vorjahresumsatz siehst du hier, wie viel Luft bis zu den Grenzen bleibt.' },

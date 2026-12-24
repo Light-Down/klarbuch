@@ -158,7 +158,7 @@ export function createServices({
     store, archiveRoot, driveRoot, environment, reconcile, backup, buildReport, ...options.yearArchiveOptions,
   });
   const historical = createHistorical({ store, environment, tempRoot, reconcile });
-  const incomeTax = createIncomeTax({ store, environment, root, worker, tempRoot });
+  const incomeTax = createIncomeTax({ store, worker, tempRoot });
   // KI-Verbrauch: jeder Claude-Aufruf meldet Tokens (auch Zwischenspeicher) und Kosten, angezeigt im KI-Bereich.
   const aiUsage = createAiUsage({ store }), meter = aiUsage.record;
   const receiptAi = createReceiptAi({ store, worker, origin, root, reconcile, meter, ...options.receiptAiOptions });
