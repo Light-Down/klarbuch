@@ -2,9 +2,9 @@
 import { audit, changed, errorInfo, fail, json, now, today, uuid, validDate } from '../app/common.ts';
 import type { Db, Row } from '../store/storage.ts';
 import { taxSummary } from '../tax/controls.ts';
-import { insertSql } from './files.ts';
 import { credited, dataOf, type InvoiceData } from './format.ts';
 import { invoiceHtml, validateInvoice } from './html.ts';
+import { insertSql } from './persist.ts';
 
 const getInvoice = (db: Db, id: string | undefined) => db.prepare('SELECT * FROM invoices WHERE id=?').bind(id).first();
 const insert = (db: Db, table: string, row: Row, condition = '', values: unknown[] = []) =>

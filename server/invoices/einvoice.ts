@@ -25,7 +25,7 @@ export function splitAddress(text: unknown) {
   const lines = splitVatId(text).address.split(/\n+/).map(line => line.trim()).filter(Boolean);
   const town = /^(?:D-)?(\d{5}),?\s+(.+)$/, at = lines.findLastIndex(line => town.test(line)), found = lines[at]?.match(town);
   return {
-    postcode: found?.[1] ?? '', city: found?.[2]!.replace(/^,\s*/, '') ?? '',
+    postcode: found?.[1] ?? '', city: found?.[2].replace(/^,\s*/, '') ?? '',
     lines: lines.filter((line, i) => i !== at && !/^deutschland$/i.test(line)).slice(0, 3),
   };
 }
@@ -125,7 +125,7 @@ export function embedFacturX(input: Uint8Array, xml: string, { date = '2026-01-0
   const trailer = tail.slice(tail.lastIndexOf('trailer'));
   const size = Number(trailer.match(/\/Size (\d+)/)?.[1]), root = trailer.match(/\/Root (\d+) 0 R/)?.[1], info = trailer.match(/\/Info \d+ 0 R/);
   if (!size || !root || !trailer.startsWith('trailer')) throw Error('PDF-Aufbau nicht erkannt (nur klassische Querverweistabellen).');
-  const catalog = pdf.toString('latin1').match(new RegExp(`(?:^|[\\r\\n])${root} 0 obj\\s*([\\s\\S]*?)endobj`))?.[1]!.trim();
+  const catalog = pdf.toString('latin1').match(new RegExp(`(?:^|[\\r\\n])${root} 0 obj\\s*([\\s\\S]*?)endobj`))?.[1].trim();
   if (catalog === undefined) throw Error('PDF-Objekt fehlt.');
   if (!/^<<[\s\S]*>>$/.test(catalog) || /\/(Names|AF|Metadata)\b/.test(catalog)) throw Error('PDF-Katalog wird nicht unterstützt.');
 

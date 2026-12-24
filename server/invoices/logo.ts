@@ -6,7 +6,7 @@
 import zlib from 'node:zlib';
 import { now, uuid } from '../app/common.ts';
 import type { Store } from '../store/storage.ts';
-import { inTransaction } from './files.ts';
+import { inTransaction } from './persist.ts';
 
 export const LOGO_MAX_WIDTH = 600;
 const MAX_HEIGHT = 300, TARGET_BYTES = 40000, PNG_URL = 'data:image/png;base64,';
@@ -18,14 +18,14 @@ interface Image { width: number; height: number; rgba: Buffer }
 function unfilter(raw: Buffer, stride: number, height: number, channels: number) {
   const pixels = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y++) {
-    const from = y * (stride + 1), to = y * stride, filter = raw[from]!;
+    const from = y * (stride + 1), to = y * stride, filter = raw[from];
     if (filter > 4) throw Error('Ungültiges PNG.');
     for (let i = 0; i < stride; i++) {
-      const left = i >= channels ? pixels[to + i - channels]! : 0, up = y ? pixels[to + i - stride]! : 0;
-      const corner = y && i >= channels ? pixels[to + i - stride - channels]! : 0;
+      const left = i >= channels ? pixels[to + i - channels] : 0, up = y ? pixels[to + i - stride] : 0;
+      const corner = y && i >= channels ? pixels[to + i - stride - channels] : 0;
       const toLeft = Math.abs(up - corner), toUp = Math.abs(left - corner), toCorner = Math.abs(left + up - 2 * corner);
       const paeth = toLeft <= toUp && toLeft <= toCorner ? left : toUp <= toCorner ? up : corner;
-      pixels[to + i] = raw[from + 1 + i]! + [0, left, up, (left + up) >> 1, paeth][filter]!;
+      pixels[to + i] = raw[from + 1 + i] + [0, left, up, (left + up) >> 1, paeth][filter];
     }
   }
   return pixels;
@@ -55,7 +55,7 @@ export function decodePng(bytes: Buffer): Image {
     else if (color === 0) pixel = [a, a, a, clear && a === clear[1] ? 0 : 255];
     else {
       if (!palette || a * 3 + 2 >= palette.length) throw Error('Ungültiges PNG.');
-      pixel = [palette[a * 3]!, palette[a * 3 + 1]!, palette[a * 3 + 2]!, clear?.[a] ?? 255];
+      pixel = [palette[a * 3], palette[a * 3 + 1], palette[a * 3 + 2], clear?.[a] ?? 255];
     }
     rgba.set(pixel, i * 4);
   }
@@ -76,11 +76,11 @@ function resize({ width, height, rgba }: Image, w: number, h: number): Image {
     const rows = covered(y, height / h, height);
     for (let x = 0; x < w; x++) {
       let red = 0, green = 0, blue = 0, alpha = 0, area = 0;
-      for (const [row, share] of rows) for (const [column, part] of columns[x]!) {
-        const weight = share * part, i = (row * width + column) * 4, a = rgba[i + 3]! * weight;
-        red += rgba[i]! * a;
-        green += rgba[i + 1]! * a;
-        blue += rgba[i + 2]! * a;
+      for (const [row, share] of rows) for (const [column, part] of columns[x]) {
+        const weight = share * part, i = (row * width + column) * 4, a = rgba[i + 3] * weight;
+        red += rgba[i] * a;
+        green += rgba[i + 1] * a;
+        blue += rgba[i + 2] * a;
         alpha += a;
         area += weight;
       }
@@ -114,7 +114,7 @@ function quantize({ width, height, rgba }: Image) {
       }
     });
     if (best < 0) break;
-    const box = boxes[best]!.sort((a, b) => a.color[channel]! - b.color[channel]!), half = pixelsIn(box) / 2;
+    const box = boxes[best].sort((a, b) => a.color[channel] - b.color[channel]), half = pixelsIn(box) / 2;
     let seen = 0;
     const cut = box.slice(0, -1).findIndex(entry => (seen += entry.count) >= half) + 1 || 1;
     boxes.splice(best, 1, box.slice(0, cut), box.slice(cut));

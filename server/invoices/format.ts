@@ -25,7 +25,7 @@ export interface InvoiceData {
 export const dataOf = (row: { data?: string }): InvoiceData => JSON.parse(row.data!);
 
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => entities[char]!);
+export const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }), number = new Intl.NumberFormat('de-DE');
 export const eur = (cent: number) => money.format(cent / 100);
 export const count = (value: number) => number.format(value);

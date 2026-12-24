@@ -76,7 +76,7 @@ export async function buildMessage(
   if (logo) {
     const [type, extension] = logo.startsWith('data:image/png') ? ['image/png', 'png'] : ['image/jpeg', 'jpg'];
     attachments.push({
-      filename: 'logo.' + extension, content: Buffer.from(logo.split(',')[1]!, 'base64'), contentType: type, cid: 'klarbuch-brand',
+      filename: 'logo.' + extension, content: Buffer.from(logo.split(',')[1], 'base64'), contentType: type, cid: 'klarbuch-brand',
     });
   }
   const builder = nodemailer.createTransport({

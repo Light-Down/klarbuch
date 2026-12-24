@@ -5,10 +5,10 @@ import path from 'node:path';
 import nodemailer, { type Transport } from 'nodemailer';
 import { checkOrigin, errorInfo, fail, json, now, today, uuid } from '../app/common.ts';
 import { contractCopy } from '../crm/crm.ts';
+import { writeNew } from '../store/files.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
 import { safeName, sha, type Db, type FileStore, type Row, type Store } from '../store/storage.ts';
 import { facturXFor } from './einvoice.ts';
-import { writeNew } from './files.ts';
 import { credited, dataOf, esc, eur, invoiceTitle } from './format.ts';
 import { invoiceHtml, validateInvoice } from './html.ts';
 import type { createInvoicePdf } from './invoice-pdf.ts';
@@ -63,7 +63,7 @@ export function createDelivery({
       return new Request(url, { method, headers, body: JSON.stringify({ ...body, data: senders.applyBrand(body.data || {}) }) });
     }
     if (issue) {
-      const row: Row | undefined = store.sqlite.prepare('SELECT * FROM invoices WHERE id=?').get(decodeURIComponent(issue[1]!));
+      const row: Row | undefined = store.sqlite.prepare('SELECT * FROM invoices WHERE id=?').get(decodeURIComponent(issue[1]));
       if (row && !row.number) {
         const updated = await call('/api/invoices', { id: row.id, data: senders.applyBrand(dataOf(row)), kind: row.kind, version: row.version });
         if (!updated.id) fail('Der Entwurf konnte nicht vorbereitet werden.');
@@ -435,7 +435,7 @@ export function createDelivery({
     if (handled) return handled;
     const { pathname } = new URL(request.url), get = request.method === 'GET', post = request.method === 'POST';
     const match = pathname.match(/^\/api\/local\/invoices\/([^/]+)\/(e-invoice|final-draft|delivery\/(?:preview|send|history))$/);
-    const id = match ? decodeURIComponent(match[1]!) : '', action = pathname === '/api/local/invoice-preview' ? 'invoice-preview' : match?.[2];
+    const id = match ? decodeURIComponent(match[1]) : '', action = pathname === '/api/local/invoice-preview' ? 'invoice-preview' : match?.[2];
     if (!action) return null;
     if (action === 'e-invoice') return get ? eInvoice(id) : null;
     if (!checkOrigin(request)) fail('Die Anfrage wurde nicht akzeptiert.', 403);

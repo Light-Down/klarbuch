@@ -2,12 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkOrigin, errorInfo, fail, json, now, today, uuid, validDate } from '../app/common.ts';
+import { invoiceIdentity } from '../store/archive.ts';
 import { PDF_RENDERER_VERSION, renderPdf } from '../store/pdf.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { currentDb, sha, type Row, type Store } from '../store/storage.ts';
-import { identity, insertSql, inTransaction, writePdf } from './files.ts';
 import { invoiceHtml, validateInvoice } from './html.ts';
 import { decorateInvoice } from './invoices.ts';
+import { insertSql, inTransaction, writePdf } from './persist.ts';
 
 interface Options {
   store: Store; environment?: unknown; tempRoot: string;
@@ -85,7 +86,7 @@ export function createHistorical({ store, tempRoot, reconcile, render = renderPd
     const insert = (table: string, values: Row) => db.prepare(insertSql(table, values)).run(...Object.values(values));
     try {
       inTransaction(db, () => {
-        writePdf(file, bytes, { identity: identity(row), sha256: sha(bytes), rendererVersion: PDF_RENDERER_VERSION, created: row.created });
+        writePdf(file, bytes, { identity: invoiceIdentity(row), sha256: sha(bytes), rendererVersion: PDF_RENDERER_VERSION, created: row.created });
         insert('invoices', row);
         if (entry) insert('entries', entry);
         insert('payments', payment);

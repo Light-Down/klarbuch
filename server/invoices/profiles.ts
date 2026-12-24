@@ -32,7 +32,7 @@ export function validateLogo(logo: unknown = '') {
   if (!logo) return '';
   if (typeof logo !== 'string' || logo.length > 700000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))
     fail('Logo: bitte PNG oder JPG bis 500 KB verwenden.');
-  const bytes = Buffer.from(logo.split(',')[1]!, 'base64');
+  const bytes = Buffer.from(logo.split(',')[1], 'base64');
   const start = logo.startsWith('data:image/png;') ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255];
   if (bytes.length > 500000 || !start.every((byte, i) => bytes[i] === byte)) fail('Ungültiges Logo.');
   return shrinkLogo(logo);

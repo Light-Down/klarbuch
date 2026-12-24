@@ -3,14 +3,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkOrigin, fail, json, now, uuid } from '../app/common.ts';
+import { invoiceIdentity as identity } from '../store/archive.ts';
+import { copyExact, fileSha } from '../store/files.ts';
 import { PDF_RENDERER_VERSION, renderPdf } from '../store/pdf.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { readJson, safeName, sha, type Row, type Store } from '../store/storage.ts';
-import { copyNew, identity, inTransaction, writePdf } from './files.ts';
 import { dataOf } from './format.ts';
 import { invoiceHtml } from './html.ts';
 import { decorateInvoice } from './invoices.ts';
 import { paymentStatementHtml } from './payment-statement.ts';
+import { inTransaction, writePdf } from './persist.ts';
 
 interface Options {
   store: Store; environment?: unknown; archiveRoot: string; tempRoot: string; originalPath(row: Row): string;
@@ -18,7 +20,7 @@ interface Options {
 }
 export function createInvoicePdf({ store, archiveRoot, tempRoot, originalPath, reconcile, backup }: Options) {
   const settings = settingsStore(store), prefix = 'delivery/pdf-display/';
-  const issued = (name: string) => path.join(store.state, 'issued', name), fileHash = (file: string) => sha(fs.readFileSync(file));
+  const issued = (name: string) => path.join(store.state, 'issued', name);
   const archive = (row: Row, folder: string, name: string) =>
     path.join(archiveRoot, dataOf(row).date.slice(0, 4), 'Rechnungen', folder, safeName(row.number) + '_' + name);
   function rowFor(id: string): Row {
@@ -58,7 +60,7 @@ export function createInvoicePdf({ store, archiveRoot, tempRoot, originalPath, r
       const created = now();
       bytes = await renderPdf(paymentStatementHtml(row, created, confirmedAdvances), tempRoot);
       writePdf(file, bytes, { fingerprint, sha256: sha(bytes), created, invoiceId: row.id, number: row.number, paid, remaining });
-      copyNew(file, archive(row, 'Zahlungsuebersichten', short));
+      copyExact(file, archive(row, 'Zahlungsuebersichten', short));
       await backup('nach Erstellung einer Zahlungsübersicht');
     }
     const filename = (confirmation ? 'Zahlungsbestaetigung-' : 'Zahlungsuebersicht-') + row.number + '.pdf';
@@ -71,7 +73,7 @@ export function createInvoicePdf({ store, archiveRoot, tempRoot, originalPath, r
     if (!record) return originalPath(row);
     if (!/^[a-zA-Z0-9_-]+\.pdf$/.test(record.file) || record.identity !== identity(row)) fail('Die PDF-Darstellung stimmt nicht mit der Rechnung überein.');
     const file = issued(record.file);
-    if (!fs.existsSync(file) || fileHash(file) !== record.sha256 || fileHash(originalPath(row)) !== record.originalHash)
+    if (!fs.existsSync(file) || fileSha(file) !== record.sha256 || fileSha(originalPath(row)) !== record.originalHash)
       fail('Die gespeicherte PDF-Darstellung wurde verändert oder fehlt.');
     return file;
   }
@@ -93,7 +95,7 @@ export function createInvoicePdf({ store, archiveRoot, tempRoot, originalPath, r
     await backup('vor PDF-Darstellungskorrektur');
     const bytes = await renderPdf(invoiceHtml(row), tempRoot), file = safeName(row.id) + '_logo_' + uuid() + '.pdf';
     const record = {
-      invoiceId: row.id, file, identity: identity(row), sha256: sha(bytes), originalHash: fileHash(originalPath(row)),
+      invoiceId: row.id, file, identity: identity(row), sha256: sha(bytes), originalHash: fileSha(originalPath(row)),
       rendererVersion: PDF_RENDERER_VERSION, created: now(),
     };
     writePdf(issued(file), bytes, record);
@@ -108,15 +110,15 @@ export function createInvoicePdf({ store, archiveRoot, tempRoot, originalPath, r
   async function reconcileCopies() {
     for (const record of settings.list(prefix)) {
       const row = rowFor(record.invoiceId), file = current(row), copy = archive(row, 'Darstellungen', record.file);
-      if (!fs.existsSync(copy)) copyNew(file, copy);
-      else if (fileHash(copy) !== record.sha256) fail('Die archivierte PDF-Darstellung wurde verändert.');
+      if (!fs.existsSync(copy)) copyExact(file, copy);
+      else if (fileSha(copy) !== record.sha256) fail('Die archivierte PDF-Darstellung wurde verändert.');
     }
   }
 
   async function route(request: Request) {
     const match = new URL(request.url).pathname.match(/^\/api\/local\/invoices\/([^/]+)\/(payment-statement|payment-confirmation|pdf-display)$/);
     if (!match) return null;
-    const id = decodeURIComponent(match[1]!), action = match[2];
+    const id = decodeURIComponent(match[1]), action = match[2];
     if (action !== 'pdf-display') {
       if (request.method !== 'GET') fail('Bitte die Zahlungsübersicht über die PDF-Aktion öffnen.', 405);
       const { bytes, filename } = await statement(id, action === 'payment-confirmation');
