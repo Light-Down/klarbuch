@@ -198,15 +198,15 @@ export function createAssist({
 }: Options) {
   const db = currentDb(store), settings = settingsStore(store);
   const rows = (sql: string, ...values: string[]): Row[] => db.prepare(sql).all(...values);
-  const used = { day: '', calls: 0 };
-  const limitReached = () => used.day === today() && used.calls >= DAILY_LIMIT;
+  const usage = { day: '', calls: 0 };
+  const limitReached = () => usage.day === today() && usage.calls >= DAILY_LIMIT;
 
   /** Antwort von Haiku; null ohne Schlüssel oder wenn das Tageslimit erreicht ist. */
   async function ai(task: Task & { feature: string }): Promise<any> {
     const key = await apiKey();
     if (!key || limitReached()) return null;
-    if (used.day !== today()) Object.assign(used, { day: today(), calls: 0 });
-    used.calls++;
+    if (usage.day !== today()) Object.assign(usage, { day: today(), calls: 0 });
+    usage.calls++;
     return (await clientFactory({ apiKey: key, meter })(task)).data;
   }
 
@@ -379,5 +379,5 @@ export function createAssist({
     if (name === 'bank-rules') return json(updateRules(body));
     fail('Unbekannte Funktion.', 404);
   }
-  return { route, mailPrefilter, learnedRule };
+  return { route, mailPrefilter, learnedRule, usage };
 }
