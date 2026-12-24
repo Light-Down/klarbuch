@@ -18,7 +18,7 @@ const archives = () => zips().filter(n => n.includes('-Jahresarchiv-'));
 
 try {
   assert.equal(await services.yearArchive.tick(), null, 'im Dezember ohne Daten des Vorjahres entsteht nichts'); assert.deepEqual(zips(), []);
-  assert.deepEqual(services.yearArchive.status(), { last: null, next: next + '-01-01', error: null });
+  assert.deepEqual(services.yearArchive.status(), { last: null, next: next + '-01-01', due: null, error: null });
 
   const receipt = Buffer.from('Beleg im Original'), file = store.filePath('receipts/beleg-1'); fs.writeFileSync(file, receipt); fs.writeFileSync(file + '.json', JSON.stringify({ contentType: 'text/plain' }));
   entry('e1', year + '-01-05', 'Beispiel GmbH', 1190, { file_key: 'receipts/beleg-1', file_name: 'Büro_März.txt' });
@@ -27,6 +27,7 @@ try {
 
   // 1. Januar
   today = next + '-01-01'; assert.equal(await services.yearArchive.tick(), null, 'tagsüber am Monatsersten nicht: Das Speichern müsste so lange warten'); assert.deepEqual(zips(), []);
+  assert.equal(services.yearArchive.status().due, year, 'fällig, nicht erst nächstes Jahr');
   hour = 0; const made = await services.yearArchive.tick();
   assert.equal(services.yearArchive.status().error, null); assert.equal(made.year, year); assert.equal(zips().length, 2);
   const zip = open(archives()[0]), names = [...zip.keys()];
@@ -58,23 +59,40 @@ try {
   const late = open(archives()[1]).get('Tabellen/Buchungen.csv').toString(); assert.match(late, /Späte Abbuchung/); assert.doesNotMatch(late, /Schon im neuen Jahr/);
   for (const [n, hash] of first) assert.equal(sha(fs.readFileSync(path.join(dir, n))), hash, 'der erste Stand bleibt unverändert');
 
+  // Eine geänderte Monatsnotiz steht im Monatsbericht und zählt als Änderung.
+  store.sqlite.prepare('INSERT INTO settings (key,value) VALUES (?,?)').run('month:' + year + '-01', JSON.stringify({ text: 'Nachtrag' }));
+  today = next + '-03-02'; assert.equal(await services.yearArchive.tick(), null); today = next + '-04-01'; assert.ok(await services.yearArchive.tick(), 'neue Notiz, neuer Stand');
+  assert.equal(archives().length, 3);
+
   // Drive nicht erreichbar: Der Fehler ist sichtbar, der nächste Versuch kommt nach einer Stunde und holt die Kopie nach.
-  fs.renameSync(driveRoot, driveRoot + '-weg'); entry('e4', year + '-01-31', 'Noch später', 100); today = next + '-04-01'; await services.yearArchive.tick();
-  assert.match(services.yearArchive.status().error, /Google-Drive/); assert.equal(archives().length, 3, 'das Archiv selbst ist trotzdem da');
+  fs.renameSync(driveRoot, driveRoot + '-weg'); entry('e4', year + '-01-31', 'Noch später', 100); today = next + '-05-01'; await services.yearArchive.tick();
+  assert.match(services.yearArchive.status().error, /Google-Drive/); assert.equal(archives().length, 4, 'das Archiv selbst ist trotzdem da');
   fs.renameSync(driveRoot + '-weg', driveRoot); await services.yearArchive.tick(); assert.ok(services.yearArchive.status().error, 'innerhalb einer Stunde kein neuer Versuch');
-  clock += 61 * 60e3; await services.yearArchive.tick(); assert.equal(services.yearArchive.status().error, null); assert.equal(archives().length, 3); assert.equal(fs.readdirSync(path.join(driveRoot, 'Jahresarchiv', year)).length, 6);
+  clock += 61 * 60e3; await services.yearArchive.tick(); assert.equal(services.yearArchive.status().error, null); assert.equal(archives().length, 4); assert.equal(fs.readdirSync(path.join(driveRoot, 'Jahresarchiv', year)).length, 8);
   // Ergebnis des nächtlichen Hochladens: Ohne Datei bleibt alles wie bisher, sonst zählt, was wirklich ankam.
   const note = path.join(driveRoot, 'hochladen.json'), noon = Date.parse('2026-12-24T12:00:00Z'), said = (state, at = noon) => { fs.writeFileSync(note, JSON.stringify(state)); return cloudUpload(driveRoot, at); };
   assert.deepEqual(cloudUpload(driveRoot), {}); assert.deepEqual(cloudUpload(null), {});
   assert.deepEqual(said({ lastSuccess: '2026-12-24T02:40:00Z', error: null }), { driveCopy: { at: '2026-12-24T02:40:00Z' }, driveError: null });
   assert.equal(said({ lastSuccess: '2026-12-23T02:40:00Z', error: 'x' }).driveError, null, 'ein einzelner Ausfall warnt noch nicht');
   assert.match(said({ lastSuccess: '2026-12-17T02:41:00Z', error: 'x' }).driveError, /^Seit dem 17\.12\.2026 ist nichts mehr/); assert.match(said({ error: 'x' }).driveError, /noch nichts angekommen/);
-  const shown = await (await services.route(new Request(origin + '/api/local/status'))).json(); assert.match(shown.driveError, /noch nichts angekommen/); assert.equal(shown.yearArchive.last.year, year); fs.rmSync(note);
+  services.getStatus().driveError = null; const shown = await (await services.route(new Request(origin + '/api/local/status'))).json(); assert.match(shown.driveError, /noch nichts angekommen/); assert.equal(shown.yearArchive.last.year, year);
+  // Kommt die Tagessicherung nicht in den Drive-Ordner, verdeckt ein gelungener Upload das nicht.
+  fs.writeFileSync(note, JSON.stringify({ lastSuccess: new Date().toISOString() })); services.getStatus().driveError = 'Kopie gescheitert'; const kept = await (await services.route(new Request(origin + '/api/local/status'))).json(); assert.equal(kept.driveError, 'Kopie gescheitert'); services.getStatus().driveError = null; fs.rmSync(note);
+
+  // Ein Jahr später: Das neue Jahr bekommt sein Archiv, und eine späte Korrektur am vorletzten Jahr erreicht dessen Archiv noch.
+  entry('e5', year + '-02-10', 'Korrektur im zweiten Jahr', 50); today = (next + 1) + '-01-01'; hour = 0; await services.yearArchive.tick();
+  assert.equal(services.yearArchive.status().error, null); assert.equal(archives().length, 5); assert.equal(fs.readdirSync(path.join(archiveRoot, 'Jahresarchiv', String(next))).length, 2); assert.equal(services.yearArchive.status().last.year, String(next));
 
   // Server war am 1. Januar aus: Das Archiv kommt beim nächsten Lauf. Scheitert die Sicherung, bleibt nichts Halbes liegen.
   fs.rmSync(path.join(store.dataRoot, 'laufzeit', 'jahresarchiv.json')); services.stop(); today = next + '-01-09'; hour = 14; const count = zips().length;
   services = createServices({ ...options, yearArchiveOptions: { ...options.yearArchiveOptions, backup: async () => { throw Error('Platte voll'); } } }); await services.yearArchive.tick(); assert.equal(services.yearArchive.status().error, 'Platte voll'); assert.equal(zips().length, count);
   services.stop(); clock += 61 * 60e3; services = createServices(options); assert.ok(await services.yearArchive.tick()); assert.equal(services.yearArchive.status().error, null);
+  // Scheitert das Veröffentlichen der zweiten Datei, verschwindet auch die erste. Der Fehler bleibt, bis wirklich angelegt wurde.
+  entry('e6', year + '-02-11', 'Letzte', 60); today = next + '-02-01'; hour = 5; const before = zips(), rename = fs.renameSync;
+  fs.renameSync = (a, b) => { if (String(b).includes('Klarbuch-Vollsicherung-')) throw Error('Umbenennen gescheitert'); return rename(a, b); };
+  try { await services.yearArchive.tick(); } finally { fs.renameSync = rename; } assert.deepEqual(zips(), before); assert.equal(services.yearArchive.status().error, 'Umbenennen gescheitert');
+  clock += 61 * 60e3; hour = 6; await services.yearArchive.tick(); assert.equal(services.yearArchive.status().error, 'Umbenennen gescheitert', 'ohne neuen Versuch bleibt der Fehler stehen');
+  hour = 0; assert.ok(await services.yearArchive.tick()); assert.equal(services.yearArchive.status().error, null); assert.equal(zips().length, before.length + 2);
   assert.equal(csvTable([{ a: '{"logo":"data:image/png;base64,AAA+/="}' }]), '\ufeff"a"\r\n"{""logo"":""[Bild, siehe Vollsicherung]""}"\r\n');
   assert.equal(csvTable([{ a: '5,00', b: 'x"y' }]), '\ufeff"a";"b"\r\n"5,00";"x""y"\r\n');
   console.log('PASS: Jahresarchiv am 1. Januar, lesbar und wiederherstellbar, Nachträge nur bei Änderungen, nie überschrieben, Drive-Kopie wird nachgeholt.');

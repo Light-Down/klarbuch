@@ -20,7 +20,7 @@ function Standing({ status }: { status: FullStatus }) {
         <dl className="facts">
           <dt>Letzte Sicherung</dt><dd>{status.lastBackup ? dateTime(status.lastBackup.at) : 'Noch keine'}</dd>
           {status.driveRoot && <><dt>Kopie in Google Drive</dt><dd>{status.driveCopy ? dateTime(status.driveCopy.at) : 'Noch keine'}</dd></>}
-          {status.yearArchive && <><dt>Jahresarchiv</dt><dd>{status.yearArchive.last ? status.yearArchive.last.year + ', Stand ' + dateTime(status.yearArchive.last.at) : 'Entsteht von selbst am ' + date(status.yearArchive.next)}</dd></>}
+          {status.yearArchive && <><dt>Jahresarchiv</dt><dd>{status.yearArchive.due ? 'Für ' + status.yearArchive.due + ' fällig, entsteht in der nächsten Nacht' : status.yearArchive.last ? status.yearArchive.last.year + ', Stand ' + dateTime(status.yearArchive.last.at) : 'Entsteht von selbst am ' + date(status.yearArchive.next)}</dd></>}
         </dl>
         {problems.length > 0
           ? <Callout tone={status.backupError ? 'bad' : 'warn'}><ul className="problem-list">{problems.map(item => <li key={item.title}><strong>{item.title}</strong>{item.text}</li>)}</ul></Callout>

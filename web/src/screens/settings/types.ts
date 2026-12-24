@@ -6,7 +6,7 @@ export interface FullStatus extends LocalStatus {
   dataRoot: string;
   driveRoot: string | null;
   driveCopy?: { at: string } | null;
-  yearArchive?: { last: { year: string; at: string } | null; next: string; error: string | null };
+  yearArchive?: { last: { year: string; at: string } | null; next: string; due: string | null; error: string | null };
   driveArchive?: { copied: number; pending: number; error?: string | null; label?: string } | null;
   automations?: { paymentConfirmations: { state: string; error?: string }[]; feeEvidence: { state: string; error?: string }[] };
 }

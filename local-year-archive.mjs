@@ -3,7 +3,7 @@
 //   …-Jahresarchiv-<Jahr>_….zip   Rechnungen, Belege, Berichte und Tabellen als normale Dateien, ohne Klarbuch lesbar
 //   …-Vollsicherung-<Jahr>_….zip  die vollständige Klarbuch-Sicherung, in den Einstellungen wiederherstellbar
 // Abbuchungen und Korrekturen für das alte Jahr kommen oft erst später. Darum prüft Klarbuch danach einmal im Monat, ob
-// sich am alten Jahr etwas geändert hat, und legt nur dann einen neuen Stand dazu. Vorhandene Stände werden nie
+// sich an den letzten beiden Jahren etwas geändert hat, und legt nur dann einen neuen Stand dazu. Vorhandene Stände werden nie
 // überschrieben oder gelöscht; das Aufräumen der Sicherungen (backupsToRemove) betrifft diesen Ordner nicht.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,9 +53,11 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
       Kontoumsaetze: hasTable('bank_transactions') ? all('SELECT * FROM bank_transactions WHERE date LIKE ? ORDER BY date,id', like) : [],
     };
   }
-  const folder = year => path.join(archiveRoot, year), isEmpty = data => !data.Buchungen.length && !data.Rechnungen.length;
-  // Woran „hat sich das alte Jahr geändert?“ hängt: Inhalt der Tabellen und die abgelegten Dateien (ohne selbst erzeugte Berichte).
-  const fingerprint = (year, data) => sha(JSON.stringify([data, ['Rechnungen', 'Belege'].flatMap(d => listFiles(path.join(folder(year), d), d + '/')).map(f => [f.name, sha(fs.readFileSync(f.path))])]));
+  const folder = year => path.join(archiveRoot, year), isEmpty = data => !data.Buchungen.length && !data.Rechnungen.length && !data.Dokumente.length;
+  // Woran „hat sich das alte Jahr geändert?“ hängt: Inhalt der Tabellen, Monatsnotizen (stehen im Monatsbericht) und die
+  // abgelegten Dateien (ohne selbst erzeugte Berichte).
+  const notes = year => all('SELECT key,value FROM settings WHERE key LIKE ? ORDER BY key', 'month:' + year + '-%');
+  const fingerprint = (year, data) => sha(JSON.stringify([data, notes(year), ['Rechnungen', 'Belege'].flatMap(d => listFiles(path.join(folder(year), d), d + '/')).map(f => [f.name, sha(fs.readFileSync(f.path))])]));
 
   function readme(year, day, files, data) {
     const de = d => d.split('-').reverse().join('.'), missing = data.Buchungen.filter(r => !r.archived && r.classification !== 'private' && !r.file_key).length;
@@ -66,7 +68,7 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
       'Beträge in Tabellen/ stehen in Cent, Logos sind dort durch einen Hinweis ersetzt. Stornierte Buchungen haben archived = 1.', '',
       'Inhalt: ' + data.Buchungen.length + ' Buchungen, ' + data.Rechnungen.length + ' Rechnungen, ' + data.Zahlungen.length + ' Zahlungen, ' + data.Kontoumsaetze.length + ' Kontoumsätze, ' + files.length + ' Dateien.',
       'Betriebliche Buchungen ohne Beleg: ' + missing + '.', '',
-      'Kommen später noch Buchungen oder Belege für ' + year + ' dazu, legt Klarbuch einen neueren Stand daneben. Dann gilt der neueste.',
+      'Kommen bis Ende ' + (Number(year) + 2) + ' noch Buchungen oder Belege für ' + year + ' dazu, legt Klarbuch einen neueren Stand daneben. Dann gilt der neueste.',
       'Aufbewahren: Rechnungen und Belege bis Ende ' + (Number(year) + 8) + ', Bücher und Aufzeichnungen bis Ende ' + (Number(year) + 10) + '.', '',
       'Zum Wiederherstellen in Klarbuch dient die Datei „Vollsicherung“ mit demselben Datum.', ''].join('\r\n');
   }
@@ -76,7 +78,9 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
     const data = collect(year), hash = fingerprint(year, data), files = [], add = (name, bytes) => { bytes = Buffer.from(bytes); files.push({ name, open: async () => new Uint8Array(bytes), size: bytes.length, sha256: sha(bytes) }); };
     for (const f of listFiles(folder(year))) add(f.name, fs.readFileSync(f.path));
     // Berichte frisch zum heutigen Stand; ohne Eintrag im Ablageordner, damit sie dort nicht jeden Monat dazukommen.
-    const months = [...new Set([...data.Buchungen, ...data.Zahlungen].map(r => r.date.slice(0, 7)))].sort();
+    // Ein Monat zählt auch, wenn es dort nur eine ausgestellte Rechnung gibt: Der Monatsbericht nennt sie als offen.
+    const issued = data.Rechnungen.filter(r => r.number && r.kind !== 'cancellation').map(r => ({ date: JSON.parse(r.data).date || r.created }));
+    const months = [...new Set([...data.Buchungen, ...data.Zahlungen, ...issued].map(r => r.date.slice(0, 7)))].sort();
     for (const [kind, period] of [...months.map(m => ['month', m]), ['annual', year], ['csv', year]]) { const r = await buildReport(kind, period); add(r.folder + '/Archivstand_' + period + '_' + r.label + '.' + r.extension, r.bytes); }
     for (const [name, rows] of Object.entries({ ...data, Protokoll: all('SELECT * FROM audit_events WHERE created >= ? ORDER BY created,id', year) })) add('Tabellen/' + name + '.csv', csvTable(rows));
     const day = today(); add('LIESMICH.txt', '\ufeff' + readme(year, day, files, data));
@@ -85,15 +89,15 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
     // Vollsicherung zuerst: Scheitert sie, bleibt kein halber Stand liegen.
     const full = await backup('Jahresarchiv ' + year);
     const dir = path.join(archiveRoot, YEAR_ARCHIVE_DIR, year), id = year + '_Stand-' + stamp(); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const targets = [path.join(dir, `${label}-Jahresarchiv-${id}.zip`), path.join(dir, `${label}-Vollsicherung-${id}.zip`)], temps = targets.map(t => t + '.tmp');
+    const targets = [path.join(dir, `${label}-Jahresarchiv-${id}.zip`), path.join(dir, `${label}-Vollsicherung-${id}.zip`)], temps = targets.map(t => t + '.tmp'), published = [];
     try {
       await pipeline(Readable.fromWeb(zipStream(files)), fs.createWriteStream(temps[0], { flags: 'wx', mode: 0o600 }));
       const back = readZip(fs.readFileSync(temps[0]));
       if (back.size !== files.length || files.some(f => !back.has(f.name) || sha(back.get(f.name)) !== f.sha256)) throw Error('Die Prüfung des Jahresarchivs ist fehlgeschlagen.');
       fs.copyFileSync(full.path, temps[1], fs.constants.COPYFILE_EXCL);
       if (sha(fs.readFileSync(temps[1])) !== sha(fs.readFileSync(full.path))) throw Error('Die Vollsicherung im Jahresarchiv stimmt nicht.');
-      for (const [i, t] of targets.entries()) fs.renameSync(temps[i], t);
-    } finally { for (const t of temps) fs.rmSync(t, { force: true }); }
+      for (const [i, t] of targets.entries()) { fs.renameSync(temps[i], t); published.push(t); }
+    } catch (e) { for (const t of published) fs.rmSync(t, { force: true }); throw e; } finally { for (const t of temps) fs.rmSync(t, { force: true }); }
     return { year, at: new Date(now()).toISOString(), day, hash, files: targets.map(t => path.basename(t)), documents: files.length };
   }
 
@@ -109,26 +113,36 @@ export function createYearArchive({ store, archiveRoot, driveRoot = null, enviro
     }
   }
 
+  const waiting = at => !!at && now() - Date.parse(at) < RETRY_MS, stands = () => runtime.get().stands || {};
   async function tick() {
-    const day = today(), month = day.slice(0, 7), year = String(Number(day.slice(0, 4)) - 1), state = runtime.get();
-    if (state.error && now() - Date.parse(state.errorAt) < RETRY_MS) return null;
+    const day = today(), month = day.slice(0, 7), previous = Number(day.slice(0, 4)) - 1;
     // Das Anlegen dauert ein bis zwei Minuten, und so lange wartet das Speichern. Deshalb am Monatsersten nur nachts bis
     // 6 Uhr (die Testumgebung versetzt ab 3 Uhr). War der Server da aus, ab dem 2. zu jeder Zeit.
     const quiet = day.slice(8) !== '01' || (hour() < 6 && hour() >= (environment.testing ? 3 : 0));
     let made = null;
-    try {
-      if (quiet && state.checked !== month) {
-        const data = collect(year), last = state.last?.year === year ? state.last : null;
-        if (!isEmpty(data) && (!last || last.hash !== fingerprint(year, data))) { made = await create(year); runtime.set({ last: made }); console.log('Klarbuch: Jahresarchiv ' + year + ' angelegt (' + made.documents + ' Dateien).'); }
-        runtime.set({ checked: month });
-      }
-      mirror(); if (state.error) runtime.set({ error: null, errorAt: null });
-    } catch (e) { runtime.set({ error: e.message, errorAt: new Date(now()).toISOString() }); console.error('Jahresarchiv:', e?.stack || e); }
+    // Anlegen und Kopieren melden Fehler getrennt: Eine gelungene Kopie darf ein fehlendes Archiv nicht verdecken.
+    if (quiet && runtime.get().checked !== month && !waiting(runtime.get().errorAt)) {
+      try {
+        // Das Jahr davor wird nur nachgeführt, wenn es schon ein Archiv hat.
+        for (const year of [String(previous - 1), String(previous)]) {
+          const last = stands()[year]; if (!last && year !== String(previous)) continue;
+          const data = collect(year); if (isEmpty(data) || last?.hash === fingerprint(year, data)) continue;
+          made = await create(year); runtime.set({ stands: { ...stands(), [year]: made } }); console.log('Klarbuch: Jahresarchiv ' + year + ' angelegt (' + made.documents + ' Dateien).');
+        }
+        runtime.set({ checked: month, error: null, errorAt: null });
+      } catch (e) { runtime.set({ error: e.message, errorAt: new Date(now()).toISOString() }); console.error('Jahresarchiv:', e?.stack || e); }
+    }
+    if (!waiting(runtime.get().copyErrorAt)) {
+      try { mirror(); if (runtime.get().copyError) runtime.set({ copyError: null, copyErrorAt: null }); }
+      catch (e) { runtime.set({ copyError: e.message, copyErrorAt: new Date(now()).toISOString() }); console.error('Jahresarchiv, Drive-Kopie:', e?.stack || e); }
+    }
     return made;
   }
   function status() {
-    const { last, error } = runtime.get();
-    return { last: last ? { year: last.year, at: last.at } : null, next: String(Number(today().slice(0, 4)) + 1) + '-01-01', error: error || null };
+    const { error, copyError, checked } = runtime.get(), day = today(), previous = String(Number(day.slice(0, 4)) - 1), last = stands()[Object.keys(stands()).sort().at(-1)];
+    // Fällig: Der Januar läuft, aber das vergangene Jahr wurde noch nicht geprüft und hat noch kein Archiv.
+    const due = day.slice(5, 7) === '01' && checked !== day.slice(0, 7) && !stands()[previous] ? previous : null;
+    return { last: last ? { year: last.year, at: last.at } : null, next: String(Number(day.slice(0, 4)) + 1) + '-01-01', due, error: error || copyError || null };
   }
   return { tick, create, status };
 }
