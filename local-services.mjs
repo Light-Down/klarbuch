@@ -36,6 +36,7 @@ import {createIncomeOverview} from './local-income-overview.mjs';
 import { createDelivery } from './local-delivery.mjs';
 import { settingsStore } from './local-secrets.mjs';
 import { migrateStoredLogos } from './local-logo.mjs';
+import { createYearArchive, cloudUpload } from './local-year-archive.mjs';
 
 const exec=promisify(execFile);
 const readJson=file=>JSON.parse(fs.readFileSync(file,'utf8'));
@@ -59,7 +60,7 @@ export function backupsToRemove(names,now=new Date()){const re=/^(\d{4})-(\d{2})
  const all=names.filter(x=>re.test(x)).sort().reverse(),keep=new Set(all.slice(0,5));
  for(const [key,limit] of [[n=>n.slice(0,10),7],[week,4],[n=>n.slice(0,7),12],[n=>n.slice(0,4),Infinity]]){const seen=new Set();for(const n of all){const k=key(n);if(seen.has(k))continue;if(seen.size>=limit)break;seen.add(k);keep.add(n);}}
  return all.filter(n=>!keep.has(n));}
-export function createServices({root,archiveRoot,driveRoot,store,worker,environment={id:'main',label:'Buchhaltung',testing:false},stripeOptions={},deliveryOptions={},paymentLinkOptions={},contractSyncOptions={},receiptAiOptions={},bankOptions={},bankSource='bank',askOptions={},mailOptions={},assistOptions={},matchOptions={},financeOptions={},aiBatchOptions={},stageOptions={},liveCopyOptions={},liveSource=null,origin='http://127.0.0.1:8787'}) {
+export function createServices({root,archiveRoot,driveRoot,store,worker,environment={id:'main',label:'Buchhaltung',testing:false},stripeOptions={},deliveryOptions={},paymentLinkOptions={},contractSyncOptions={},receiptAiOptions={},bankOptions={},bankSource='bank',askOptions={},mailOptions={},assistOptions={},matchOptions={},financeOptions={},aiBatchOptions={},stageOptions={},liveCopyOptions={},yearArchiveOptions={},liveSource=null,origin='http://127.0.0.1:8787'}) {
   const statusFile=path.join(store.dataRoot,'status.json'),tempRoot=path.join(store.dataRoot,'work');mkdir(tempRoot);
   let status=fs.existsSync(statusFile)?readJson(statusFile):{lastBackup:null,backupError:null,archiveError:null,driveCopy:null,driveError:null};
   let preview=null;
@@ -280,6 +281,8 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     const {y,rows,bytes,extension,folder,label}=await buildReport(kind,period);structure(y);
     const missingEntries=rows.filter(x=>x.date.startsWith(period)&&x.classification!=='private'&&!x.file_name).map(x=>({id:x.id,date:x.date,description:x.description,amount:x.amount,type:x.type,category:x.category}));const file=path.join(archiveRoot,y,folder,period+'_'+label+'_'+stamp()+'.'+extension);writeNew(file,bytes);const reconstructions=(await get('/api/invoices')).filter(x=>JSON.parse(x.data).historical&&x.payments.some(p=>p.date.startsWith(period))).map(x=>({id:x.id,number:x.number,customer:JSON.parse(x.data).customer}));return {path:file,name:path.basename(file),missing:missingEntries.length,missingEntries,reconstructions};
   }
+  // Jahresarchiv zur Aufbewahrung: am 1. Januar von selbst, angestoßen vom Viertelstunden-Takt in local-server.mjs.
+  const yearArchive=createYearArchive({store,archiveRoot,driveRoot,environment,reconcile,backup,buildReport,...(yearArchiveOptions||{})});
   const historical=createHistorical({store,environment,tempRoot,reconcile});
   const incomeTax=createIncomeTax({store,environment,root,worker,tempRoot});
   // KI-Verbrauch: jeder Claude-Aufruf meldet Tokens (auch Zwischenspeicher) und Kosten, angezeigt im KI-Bereich.
@@ -355,7 +358,7 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     if(p==='/invoice-delivery.js'&&m==='GET'){return new Response(fs.readFileSync(path.join(root,'invoice-delivery.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});}
     if(p.startsWith('/api/local/stripe/'))return stripe.route(request);
     if(p==='/api/local/health'&&m==='GET')return json({app:'klarbuch-local',version:3,environment:environment.id});
-    if(p==='/api/local/status'&&m==='GET')return json({...status,environment,automations:{paymentConfirmations:settings.list('delivery/outbox/').filter(x=>x.mode==='payment-confirmation'),feeEvidence:settings.list(environment.testing?'stripe-sandbox/evidence/':'stripe-live/evidence/')},archiveRoot,dataRoot:store.dataRoot,driveRoot,backupPolicy:'Nach Änderungen, beim Start und täglich, solange Klarbuch läuft. Bei ausgeschaltetem Mac nach dem nächsten Start.',hasData:tables.slice(0,6).some(t=>store.sqlite.prepare('SELECT COUNT(*) n FROM '+t).get().n),pdfAvailable:fs.existsSync(process.env.KLARBUCH_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')});
+    if(p==='/api/local/status'&&m==='GET')return json({...status,...cloudUpload(driveRoot),environment,yearArchive:yearArchive.status(),automations:{paymentConfirmations:settings.list('delivery/outbox/').filter(x=>x.mode==='payment-confirmation'),feeEvidence:settings.list(environment.testing?'stripe-sandbox/evidence/':'stripe-live/evidence/')},archiveRoot,dataRoot:store.dataRoot,driveRoot,backupPolicy:'Nach Änderungen, beim Start und täglich, solange Klarbuch läuft. Bei ausgeschaltetem Mac nach dem nächsten Start.',hasData:tables.slice(0,6).some(t=>store.sqlite.prepare('SELECT COUNT(*) n FROM '+t).get().n),pdfAvailable:fs.existsSync(process.env.KLARBUCH_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')});
     if(p==='/atelier-theme.js'&&m==='GET')return new Response(fs.readFileSync(path.join(root,'atelier-theme.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'public, max-age=31536000, immutable'}});
     // Bericht als Datei für die neue Ansicht: funktioniert auch am Handy. Schreibt nichts in die Ablage (das macht /api/local/export).
     if(p==='/api/local/report-file'&&m==='GET'){const kind=u.searchParams.get('kind')||'',period=u.searchParams.get('period')||'',{bytes,extension,label}=await buildReport(kind,period);return new Response(bytes,{headers:{'Content-Type':extension==='csv'?'text/csv; charset=utf-8':'application/pdf','Content-Disposition':`${u.searchParams.get('view')==='1'?'inline':'attachment'}; filename="${period}_${label}.${extension}"`,'Cache-Control':'no-store'}});}
@@ -399,7 +402,7 @@ export function createServices({root,archiveRoot,driveRoot,store,worker,environm
     // Schneller Vertrags-Check (20 s) und Viertelstunden-Aufgaben. Bank und Mail haben eigene Zeitpläne (start()).
     contractQuick:contracts.quick,periodic:async()=>{await stripe.retryEvidence();await paymentLinks.syncSafe();await aiBatch.tick().catch(e=>console.error('KI-Sammelauftrag:',e?.status||'',e?.message||e));
       if(lastReconcileKey!==dbKey()||status.archiveError||verifiedDay!==berlinDate()){await reconcile();lastReconcileKey=dbKey();}else await retryDrivePdfs();},
-    start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,assist,receiptAi,ask,aiUsage,aiBatch,
+    start:async()=>{bank.start();mailReceipts.start();await matcher.run();await contracts.sync();await online.background();await stripe.retryEvidence();await reconcile();await retryDrivePdfs();await paymentLinks.start();await paymentLinks.syncSafe();},stop:()=>{bank.stop();return paymentLinks.stop();},bank,mailReceipts,matcher,assist,receiptAi,ask,aiUsage,aiBatch,yearArchive,
     // Beim Öffnen der App: Mails und Bank einmal frisch ansehen (jeweils mit Mindestabstand, siehe dort).
     refresh:()=>({mail:mailReceipts.refresh()?'gestartet':'frisch oder aus',bank:bank.refresh()}),getStatus:()=>status,needsBackup(){const r=revision();return status.lastBackup?.revision!==r&&pendingBackupRevision!==r;},backupIdle:()=>backupWriting,saveError(e){status.backupError=e.message;save();}};
 }

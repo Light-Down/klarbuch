@@ -15,7 +15,7 @@ const offline = [
   ['invoice-delivery'], ['invoice-delivery', '--live'], ['live-mode'], ['smtp-delivery'], ['draft-trash'],
   ['payment-confirmation'], ['payment-statement'], ['true-love'], ['historical-invoices'], ['finance-flows'],
   ['contract-sync'], ['contract-auto-send'], ['contract-stripe-deposit'], ['crm'],
-  ['income-tax'], ['tax-elster'], ['tax-export'], ['receipt-ai'], ['mail-receipts'], ['ask'], ['einvoice'], ['income-overview'], ['pdf-exit'], ['ersatz'], ['bank'], ['bank-readable'], ['quiet-refresh-mirror'], ['backup-retention'], ['idle-load'], ['ai-assist'], ['ai-cost'], ['mail-rules'], ['match'], ['scan'], ['finance'], ['live-copy'], ['remote-access'], ['neu-browser']
+  ['income-tax'], ['tax-elster'], ['tax-export'], ['receipt-ai'], ['mail-receipts'], ['ask'], ['einvoice'], ['income-overview'], ['pdf-exit'], ['ersatz'], ['bank'], ['bank-readable'], ['quiet-refresh-mirror'], ['backup-retention'], ['year-archive'], ['idle-load'], ['ai-assist'], ['ai-cost'], ['mail-rules'], ['match'], ['scan'], ['finance'], ['live-copy'], ['remote-access'], ['neu-browser']
 ];
 // Je Bildschirm der neuen Oberfläche eine eigene Datei in tests/neu/.
 offline.push(...fs.readdirSync(path.join(root, 'tests', 'neu')).filter(name => name.endsWith('.mjs')).sort().map(name => ['neu/' + name.slice(0, -4)]));

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ApiError, useAction, useApi } from '../../api/client';
-import { dateTime, euro, plural } from '../../lib/format';
+import { date, dateTime, euro, plural } from '../../lib/format';
 import { Button, Callout, Card, Checkbox, confirm, FileButton, Loaded, toast } from '../../ui';
 import { backupProblems } from './logic';
 import type { FullStatus, RestorePreview } from './types';
@@ -20,6 +20,7 @@ function Standing({ status }: { status: FullStatus }) {
         <dl className="facts">
           <dt>Letzte Sicherung</dt><dd>{status.lastBackup ? dateTime(status.lastBackup.at) : 'Noch keine'}</dd>
           {status.driveRoot && <><dt>Kopie in Google Drive</dt><dd>{status.driveCopy ? dateTime(status.driveCopy.at) : 'Noch keine'}</dd></>}
+          {status.yearArchive && <><dt>Jahresarchiv</dt><dd>{status.yearArchive.last ? status.yearArchive.last.year + ', Stand ' + dateTime(status.yearArchive.last.at) : 'Entsteht von selbst am ' + date(status.yearArchive.next)}</dd></>}
         </dl>
         {problems.length > 0
           ? <Callout tone={status.backupError ? 'bad' : 'warn'}><ul className="problem-list">{problems.map(item => <li key={item.title}><strong>{item.title}</strong>{item.text}</li>)}</ul></Callout>
