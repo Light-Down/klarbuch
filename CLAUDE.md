@@ -30,7 +30,7 @@ npm run typecheck                 # Server und Oberfläche
 - Einzelne Tests mit `KLARBUCH_OWNER_CONFIG=owner.example.json` starten, sonst lesen sie die eigene `owner.local.json`. `test:all` macht das selbst.
 - Browser- und PDF-Tests brauchen Chrome, sonst `KLARBUCH_CHROME` setzen. Als root (Container) auf ein kleines Skript zeigen lassen, das Chrome mit `--no-sandbox` startet.
 - Server-Tests starten Klarbuch mit `klarbuch(…)` aus `tests/fixtures/klarbuch.mjs`, Browser-Tests mit `neuTest(…)` aus `tests/fixtures/neu.mjs`. Dort gibt es auch Beispielbuchungen, Wegwerf-Ordner und Zugangsspeicher.
-- Neue Tests in `tests/` und `tests/neu/` laufen von selbst mit. Auswahl mit Muster: `node scripts/run-tests.mjs offline 'bank|match'`.
+- Neue Tests in `tests/` und `tests/neu/` laufen von selbst mit. Auswahl mit Muster: `node scripts/run-tests.mjs 'bank|match'`.
 
 ## Was wo liegt
 

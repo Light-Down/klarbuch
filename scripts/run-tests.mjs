@@ -1,19 +1,17 @@
 // Führt die Testdateien in tests/ aus, mehrere gleichzeitig, und gibt am Ende eine Übersicht aus.
-// Aufruf: node scripts/run-tests.mjs [offline|online|alle] [Muster]   z. B. node scripts/run-tests.mjs offline 'bank|match'
-// offline (Standard): alles, was nur Wegwerf-Ordner braucht. online: gegen die Neon-Testdatenbank (tests/online-prereq.mjs).
+// Aufruf: node scripts/run-tests.mjs [Muster]   z. B. node scripts/run-tests.mjs 'bank|match'
 // Was im gemeinsamen Lauf scheitert, läuft danach noch einmal allein: Dann ist klar, ob es an der Last lag.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const root = path.dirname(import.meta.dirname), [mode = 'offline', pattern = ''] = process.argv.slice(2);
-if (!['offline', 'online', 'alle'].includes(mode)) { console.error('Unbekannte Auswahl: ' + mode + ' (offline|online|alle)'); process.exit(2); }
+const root = path.dirname(import.meta.dirname), [pattern = ''] = process.argv.slice(2);
 // Tests laufen immer mit den erfundenen Werten, nie mit der eigenen owner.local.json.
 const env = { ...process.env, KLARBUCH_OWNER_CONFIG: path.join(root, 'owner.example.json') };
-const testFile = /^(?!fixtures).*\.(?:mjs|ts)$/, isOnline = name => name.startsWith('online-');
-const files = fs.readdirSync(path.join(root, 'tests'), { recursive: true }).map(name => name.split(path.sep).join('/')).filter(name => testFile.test(name) && name !== 'online-prereq.mjs').sort();
-const list = files.filter(name => mode === 'alle' || isOnline(name) === (mode === 'online')).flatMap(name => name.startsWith('invoice-delivery') ? [[name], [name, '--live']] : [[name]])
+const testFile = /^(?!fixtures).*\.(?:mjs|ts)$/;
+const files = fs.readdirSync(path.join(root, 'tests'), { recursive: true }).map(name => name.split(path.sep).join('/')).filter(name => testFile.test(name)).sort();
+const list = files.flatMap(name => name.startsWith('invoice-delivery') ? [[name], [name, '--live']] : [[name]])
   .filter(args => new RegExp(pattern).test(args.join(' ')));
 
 const run = args => new Promise(resolve => {

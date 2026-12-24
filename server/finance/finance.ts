@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { anthropicJson, ASSIST_MODEL, jsonParams, squash } from '../ai/assist.ts';
 import { fail, json, now } from '../app/common.ts';
-import { addDays } from '../bank/shared.ts';
+import { addDays, euro } from '../bank/shared.ts';
 import { berlinDate, currentDb, hasTable, type Row } from '../store/storage.ts';
 import {
   addMonths,
@@ -66,7 +66,6 @@ const ORDER_WORDS =
   /bestell|order|rechnung|invoice|beleg|receipt|quittung|ihr einkauf|dein einkauf|zahlung(?:sbest| erhalten)|payment|kaufbest|gekauft|purchase|buchungsbest/i;
 
 const uid = () => randomBytes(12).toString('hex');
-const euro = (cent: number) => (cent / 100).toFixed(2).replace('.', ',') + ' €';
 const german = (day: string) => day.split('-').reverse().join('.');
 const euroToCent = (amount: unknown) => Math.max(0, Math.round((Number(amount) || 0) * 100));
 /** Buchungstexte, die mehr Nummern als Inhalt tragen, bekommen eine kurze Zeile. */
