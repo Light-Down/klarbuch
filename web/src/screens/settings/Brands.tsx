@@ -8,7 +8,7 @@ import { readLogo } from './logo';
 import type { AreaProps } from './screen';
 import type { Brand, Brands as BrandList, TemplateKind } from './types';
 
-const path = 'settings?bereich=marken', designs = [['classic', 'Klassisch'], ['matchmaker-v1', 'Matchmaker: Weiß, Anthrazit und Akzent'], ['true-love-v1', 'True Love: Editorial']] as const;
+const path = 'settings?bereich=marken', designs = [['classic', 'Klassisch'], ['matchmaker-v1', 'Matchmaker: Weiß, Anthrazit und Akzent'], ['true-love-v1', 'True Love: Editorial'], ['olenberg-media-v1', 'Olenberg Media: Weiß und Blau, mit QR-Code']] as const;
 
 function Mailbox({ brand }: { brand: Brand }) {
   if (brand.smtpStatus?.state === 'failed') return <Status tone="bad">Postfach prüfen</Status>;
@@ -70,7 +70,7 @@ function BrandForm({ saved, current, archiveBcc }: { saved: Brand; current: Bran
       <div className="actions"><Link to={path} className="plain-link">Alle Marken</Link></div>
       <Card title={base.name || 'Neue Marke'} action={!isNew && <Mailbox brand={state} />}>
         <div className="form-grid">
-          <TextField label="Name der Marke" fieldClass="full" required maxLength={250} value={value.name} onValue={name => setValue(now => ({ ...now, name, emailTemplates: renameTemplates(now.emailTemplates, now.name, name) }))} />
+          <TextField label="Name der Marke" fieldClass="full" required maxLength={250} value={value.name} onValue={name => setValue(now => ({ ...now, name, emailTemplates: renameTemplates(now.emailTemplates, now.name, name, now.invoiceDesign) }))} />
           <TextField label="Absenderadresse" type="email" required maxLength={250} value={value.from} onValue={from => change({ from })} />
           <TextField label="Antwortadresse" hint="Freiwillig. Sonst gehen Antworten an die Absenderadresse." type="email" maxLength={250} value={value.replyTo} onValue={replyTo => change({ replyTo })} />
         </div>
@@ -85,8 +85,9 @@ function BrandForm({ saved, current, archiveBcc }: { saved: Brand; current: Bran
             </div>
             <span className="ko-field__hint">PNG oder JPG bis 8 MB. Klarbuch verkleinert es von selbst.</span>
           </div>
-          <Select label="Design" value={value.invoiceDesign} onValue={design => change({ invoiceDesign: design as Brand['invoiceDesign'] })} options={designs} />
+          <Select label="Design" value={value.invoiceDesign} onValue={design => setValue(now => ({ ...now, invoiceDesign: design as Brand['invoiceDesign'], emailTemplates: renameTemplates(now.emailTemplates, now.name, now.name, now.invoiceDesign, design) }))} options={designs} />
           <Field label="Markenfarbe">{id => <span className="brand-color"><input type="color" id={id} value={/^#[0-9a-f]{6}$/i.test(value.color) ? value.color : '#315f54'} onChange={event => change({ color: event.target.value })} /><input className="ko-input" aria-label="Markenfarbe als Code" pattern="#[0-9a-fA-F]{6}" maxLength={7} required value={value.color} onChange={event => change({ color: event.target.value })} /></span>}</Field>
+          {value.invoiceDesign === 'olenberg-media-v1' && <TextField label="Telefon auf der Rechnung" hint="Freiwillig. Steht oben neben der E-Mail-Adresse." type="tel" fieldClass="full" maxLength={40} value={value.phone ?? ''} onValue={phone => change({ phone })} />}
           <TextArea label="Einleitung auf der Rechnung" fieldClass="full" rows={3} maxLength={1500} value={value.invoiceIntro} onValue={invoiceIntro => change({ invoiceIntro })} />
           <TextArea label="Abschlusstext auf der Rechnung" fieldClass="full" rows={3} maxLength={1500} value={value.invoiceClosing} onValue={invoiceClosing => change({ invoiceClosing })} />
           <p className="ko-muted full">Gilt für neue Rechnungen. Ausgestellte Rechnungen behalten ihr Design. Pakete und Preise pflegst du beim Schreiben einer Rechnung.</p>

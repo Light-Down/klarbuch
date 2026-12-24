@@ -3,6 +3,7 @@
 // vorhandene PDF an (Datei „factur-x.xml“, Beziehung „Alternative“, XMP-Angaben). Das Aussehen bleibt gleich.
 // Alles ist deterministisch aus der Rechnung abgeleitet, damit Vorschau und Versand dieselben Bytes haben.
 import { createHash } from 'node:crypto';
+import { splitVatId } from './invoice-media-design.mjs';
 
 const x = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 const amt = c => (Math.round(c) / 100).toFixed(2);
@@ -11,7 +12,7 @@ const UNITS = { stunde: 'HUR', stunden: 'HUR', std: 'HUR', tag: 'DAY', tage: 'DA
 const unitCode = u => UNITS[String(u || '').trim().toLowerCase()] || 'C62';
 
 export function splitAddress(text) {
-  const lines = String(text || '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+  const lines = splitVatId(text).address.split(/\n+/).map(l => l.trim()).filter(Boolean);
   let postcode = '', city = '', idx = -1;
   for (let i = lines.length - 1; i >= 0; i--) { const m = lines[i].match(/^(?:D-)?(\d{5}),?\s+(.+)$/); if (m) { postcode = m[1]; city = m[2].replace(/^,\s*/, ''); idx = i; break; } }
   const street = lines.filter((_, i) => i !== idx && !/^deutschland$/i.test(lines[i]));
@@ -23,7 +24,7 @@ const address = a => { const p = splitAddress(a); return `<ram:PostalTradeAddres
 export function ciiXml(row) {
   const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
   if (!row.number) throw Error('Nur ausgestellte Rechnungen haben eine E-Rechnung.');
-  const items = (d.items || []).filter(i => i.amount || i.price);
+  const items = (d.items || []).filter(i => i.amount || i.price), buyerVat = splitVatId(d.customerAddress).vatId;
   const lineTotal = items.reduce((s, i) => s + Math.round(i.amount), 0);
   const prepaid = (d.advances || []).reduce((s, a) => s + Math.round(a.total), 0);
   const reason = 'Kein Ausweis von Umsatzsteuer, da Kleinunternehmer gemäß § 19 UStG';
@@ -36,7 +37,7 @@ export function ciiXml(row) {
 <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100" xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100">
 <rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
 <rsm:ExchangedDocument><ram:ID>${x(row.number)}</ram:ID><ram:TypeCode>${row.kind === 'advance' ? 386 : 380}</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">${d102(d.date)}</udt:DateTimeString></ram:IssueDateTime>${notes.map(n => `<ram:IncludedNote><ram:Content>${x(n)}</ram:Content></ram:IncludedNote>`).join('')}</rsm:ExchangedDocument>
-<rsm:SupplyChainTradeTransaction>${lines}<ram:ApplicableHeaderTradeAgreement><ram:BuyerReference>${x(row.number)}</ram:BuyerReference><ram:SellerTradeParty><ram:Name>${x(d.sender)}</ram:Name>${address(d.address)}${d.email ? `<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(d.email)}</ram:URIID></ram:URIUniversalCommunication>` : ''}${d.taxId ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">${x(d.taxId)}</ram:ID></ram:SpecifiedTaxRegistration>` : ''}</ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>${x(d.customer)}</ram:Name>${address(d.customerAddress)}${d.customerEmail ? `<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(d.customerEmail)}</ram:URIID></ram:URIUniversalCommunication>` : ''}</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>
+<rsm:SupplyChainTradeTransaction>${lines}<ram:ApplicableHeaderTradeAgreement><ram:BuyerReference>${x(row.number)}</ram:BuyerReference><ram:SellerTradeParty><ram:Name>${x(d.sender)}</ram:Name>${address(d.address)}${d.email ? `<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(d.email)}</ram:URIID></ram:URIUniversalCommunication>` : ''}${d.taxId ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">${x(d.taxId)}</ram:ID></ram:SpecifiedTaxRegistration>` : ''}</ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>${x(d.customer)}</ram:Name>${address(d.customerAddress)}${d.customerEmail ? `<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(d.customerEmail)}</ram:URIID></ram:URIUniversalCommunication>` : ''}${buyerVat ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(buyerVat)}</ram:ID></ram:SpecifiedTaxRegistration>` : ''}</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>
 <ram:ApplicableHeaderTradeDelivery>${d.serviceDate ? `<ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format="102">${d102(d.serviceDate)}</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>` : ''}</ram:ApplicableHeaderTradeDelivery>
 <ram:ApplicableHeaderTradeSettlement><ram:PaymentReference>${x(row.number)}</ram:PaymentReference><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>${d.iban ? `<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>${x(String(d.iban).replace(/\s+/g, ''))}</ram:IBANID><ram:AccountName>${x(d.sender)}</ram:AccountName></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>` : ''}<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>${x(reason)}</ram:ExemptionReason><ram:BasisAmount>${amt(lineTotal)}</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>${d.dueDate ? `<ram:SpecifiedTradePaymentTerms><ram:DueDateDateTime><udt:DateTimeString format="102">${d102(d.dueDate)}</udt:DateTimeString></ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>` : ''}<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>${amt(lineTotal)}</ram:LineTotalAmount><ram:TaxBasisTotalAmount>${amt(lineTotal)}</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>${amt(lineTotal)}</ram:GrandTotalAmount><ram:TotalPrepaidAmount>${amt(prepaid)}</ram:TotalPrepaidAmount><ram:DuePayableAmount>${amt(lineTotal - prepaid)}</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>${(d.advances || []).map(a => `<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>${x(a.number)}</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString format="102">${d102(a.date)}</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>`).join('')}</ram:ApplicableHeaderTradeSettlement>
 </rsm:SupplyChainTradeTransaction>

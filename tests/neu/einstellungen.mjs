@@ -19,6 +19,7 @@ assert.deepEqual(backupProblems({ backupError: null, archiveError: null, driveEr
  assert.equal(problems[0].text, 'Platte voll'); assert.match(problems[3].text, /2 PDFs/); assert.match(problems[4].title, /\(2\)/); assert.equal(problems[5].text, 'Y');
 const templates = defaultTemplates('Alt'); templates.final.pdf = 'Eigener Text';
 const renamed = renameTemplates(templates, 'Alt', 'Neu'); assert.match(renamed.standard.pdf, /Viele Grüße\nNeu$/); assert.equal(renamed.final.pdf, 'Eigener Text'); assert.match(renamed.advance.stripe, /Anzahlungsrechnung.*Zahlungsbutton/s);
+const formal = renameTemplates(templates, 'Alt', 'Alt', 'classic', 'olenberg-media-v1'); assert.match(formal.standard.pdf, /^Guten Tag,[\s\S]*finden Sie Ihre Rechnung/); assert.equal(formal.final.pdf, 'Eigener Text'); assert.deepEqual(renameTemplates(formal, 'Alt', 'Alt', 'olenberg-media-v1', 'classic'), templates);
 const stored = { ...newBrand('a@example.com'), passwordConfigured: true, smtp: { host: 'smtp.example.com', port: 587, user: 'a@example.com' } };
 assert.equal(needsPassword(stored, stored), false); assert.equal(needsPassword(stored, { ...stored, smtp: { ...stored.smtp, port: 465 } }), true); assert.equal(needsPassword({ ...stored, passwordConfigured: false }, { ...stored, from: 'b@example.com' }), false);
 assert.equal(stripeAmount(1234, 'usd').replace(/\s/g, ' '), '12,34 $'); assert.equal(stripeAmount(1234, 'jpy').replace(/\s/g, ' '), '1.234 ¥');

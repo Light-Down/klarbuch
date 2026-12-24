@@ -44,7 +44,7 @@ export const newLine = (item: Partial<Item> = {}): Line => ({ key: 'zeile-' + ++
 export const lineItem = (line: Line): Item => ({ description: line.description.trim(), quantity: parseNumber(line.quantity) ?? 0, unit: line.unit.trim(), price: line.price ?? 0 });
 export const isBlank = (line: Line) => !line.description.trim() && !line.price;
 
-export const advanceText = (brand: Brand | undefined) => brand?.invoiceDesign === 'true-love-v1' ? 'Anzahlung für die vereinbarte Hochzeitsbegleitung' : 'Anzahlung für den vereinbarten Foto-Walk';
+export const advanceText = (brand: Brand | undefined) => brand?.invoiceDesign === 'true-love-v1' ? 'Anzahlung für die vereinbarte Hochzeitsbegleitung' : brand?.invoiceDesign === 'olenberg-media-v1' ? 'Anzahlung für den vereinbarten Auftrag' : 'Anzahlung für den vereinbarten Foto-Walk';
 
 /** Vorschläge für Einleitung und Abschluss je Marke und Rechnungsart. */
 export function textDefaults(brand: Brand | undefined, kind: InvoiceKind): { intro: string; note: string } {
@@ -52,6 +52,8 @@ export function textDefaults(brand: Brand | undefined, kind: InvoiceKind): { int
   let intro = brand?.invoiceIntro ?? '';
   if (editorial && kind === 'advance') intro = wedding ? 'Vielen Dank für euer Vertrauen. Wie vereinbart berechne ich euch folgende Anzahlung für eure Hochzeitsbegleitung.' : 'Vielen Dank für deine Buchung. Wie vereinbart berechne ich dir folgende Anzahlung.';
   if (editorial && kind === 'final') intro = wedding ? 'Vielen Dank für euer Vertrauen. Hier findet ihr die Abrechnung eurer Hochzeitsbegleitung. Eure bereits bezahlte Anzahlung wird unten berücksichtigt.' : 'Vielen Dank für dein Vertrauen. Hier findest du die Abrechnung der vereinbarten Leistungen. Bereits bezahlte Anzahlungen werden unten berücksichtigt.';
+  if (brand?.invoiceDesign === 'olenberg-media-v1' && kind === 'advance') intro = 'Guten Tag,\nvielen Dank für Ihren Auftrag. Wie vereinbart berechne ich vorab eine Anzahlung.';
+  if (brand?.invoiceDesign === 'olenberg-media-v1' && kind === 'final') intro = 'Guten Tag,\nhier ist die Abrechnung des gesamten Auftrags. Ihre bezahlte Anzahlung ist unten abgezogen.';
   return { intro, note: brand?.invoiceClosing ?? '' };
 }
 
