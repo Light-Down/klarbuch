@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, useAction, useApi, useRead } from '../../../api/client';
 import type { Invoice, LocalStatus } from '../../../api/types';
 import { environment } from '../../../lib/environment';
@@ -7,11 +7,11 @@ import { Button, Callout, Dialog, Link, Select, Skeleton, TextArea, TextField, t
 import { useBrands } from '../editor/brands';
 import { PaperFrame } from '../editor/PaperFrame';
 import { invoicePath, isEmail } from '../logic';
+import { emailField, focusProblem } from '../parts';
 import { History } from './History';
 import { canConfirmPayment, documentChoices, downloads, mailData, suggestion, type Delivery, type DocumentKind, type Duplicate, type MailPreview } from './mail';
 import './send.css';
 
-const address = { type: 'email', inputMode: 'email', autoCapitalize: 'off', autoComplete: 'off', maxLength: 250 } as const;
 const testing = environment.testing, mailName = testing ? 'Test-E-Mail' : 'E-Mail';
 
 /**
@@ -67,7 +67,7 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
     setProblem(null);
     if (!Object.values(problems).some(Boolean)) { void prepare.run(); return; }
     setChecked(true);
-    requestAnimationFrame(() => { const field = body.current?.querySelector<HTMLElement>('[aria-invalid=true]'); field?.focus({ preventScroll: true }); field?.scrollIntoView({ block: 'center' }); });
+    focusProblem(body.current);
   };
 
   /** Steht dieser Versand schon im Verlauf? Der Verlauf ist die Wahrheit, wenn die Antwort fehlt. */
@@ -136,8 +136,8 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
             {!!brands.length && <Select label="Absender" value={brandId} onValue={setBrand} options={[...(brand ? [] : [['', 'Bitte wählen'] as const]), ...brands.map(item => [item.id, item.name] as const)]} hint={brand && 'Von ' + brand.from} error={shown?.brand} />}
             {brand && !brand.passwordConfigured && <Missing to="marken" action="Postfach verbinden">Das Postfach {brand.from} ist noch nicht verbunden. Bis dahin kannst du das PDF herunterladen.</Missing>}
           </>}
-          <TextField label="Empfänger" {...address} value={to} onValue={setTo} error={shown?.to} />
-          <TextField label="Zweiter Empfänger (optional)" {...address} value={to2} onValue={setTo2} error={shown?.to2} />
+          <TextField label="Empfänger" {...emailField} maxLength={250} value={to} onValue={setTo} error={shown?.to} />
+          <TextField label="Zweiter Empfänger (optional)" {...emailField} maxLength={250} value={to2} onValue={setTo2} error={shown?.to2} />
           <TextField label="Betreff" maxLength={240} value={subject} onValue={setSubject} error={shown?.subject} />
           <TextArea label="Nachricht" rows={7} maxLength={5000} value={text} onValue={setText} error={shown?.text} hint={ownText !== null ? <button type="button" className="text-button" onClick={() => setText(null)}>Vorschlag wiederherstellen</button> : 'Das Dokument hängt als PDF an.'} />
           {canStripe && <div className="send-stripe">
@@ -156,14 +156,9 @@ export function SendDialog({ invoice, onClose, document = 'invoice' }: { invoice
         {preview && !outcome && <>
           {send.busy && <SendingNote />}
           {preview.recentDelivery && !send.busy && <Callout tone="warn"><strong>Achtung, schon einmal verschickt</strong><p>{warningOf(preview.recentDelivery)}</p></Callout>}
-          <dl className="mail-facts">
-            <dt>An</dt><dd>{[preview.to, preview.to2].filter(Boolean).join(', ')}</dd>
-            <dt>Von</dt><dd>{preview.from}</dd>
-            {preview.bcc && <><dt>Kopie</dt><dd>{preview.bcc}</dd></>}
-            <dt>Betreff</dt><dd>{preview.subject}</dd>
-            <dt>Anhang</dt><dd>{preview.attachment}</dd>
-            <dt>Offen</dt><dd className="num">{euro(preview.remaining)}</dd>
-          </dl>
+          <dl className="mail-facts">{[
+            ['An', [preview.to, preview.to2].filter(Boolean).join(', ')], ['Von', preview.from], ['Kopie', preview.bcc], ['Betreff', preview.subject], ['Anhang', preview.attachment], ['Offen', euro(preview.remaining)]
+          ].map(([name, value]) => value && <Fragment key={name}><dt>{name}</dt><dd className={name === 'Offen' ? 'num' : undefined}>{value}</dd></Fragment>)}</dl>
           {preview.automaticConfirmation && <p className="ko-muted">Nach der geprüften {testing ? 'Stripe-Testzahlung' : 'Stripe-Zahlung'} geht automatisch eine Bestätigung mit der Rechnung an diese Adressen. Klarbuch muss dafür laufen.</p>}
           {preview.linkUrl && <PayLink url={preview.linkUrl} />}
           <div className="mail-paper"><PaperFrame html={preview.html} title={'Vorschau der ' + mailName} /></div>

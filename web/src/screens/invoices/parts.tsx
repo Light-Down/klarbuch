@@ -1,5 +1,6 @@
 // Kleine Bausteine, die Liste und Einzelansicht teilen.
 import type { AnchorHTMLAttributes } from 'react';
+import { Button } from '../../ui';
 import type { Item, State } from './logic';
 import { stateName } from './logic';
 
@@ -28,3 +29,17 @@ export function StateBadge({ item }: { item: Item }) {
 /** Öffnet ein Dokument des Servers (PDF, Vorschau) in einem neuen Tab. */
 export const DocLink = ({ kind = 'secondary', className, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { kind?: 'secondary' | 'ghost' }) => <a target="_blank" rel="noopener" className={'ko-btn ko-btn--' + kind + (className ? ' ' + className : '')} {...rest} />;
 
+
+/** Fuß eines Formulars im Dialog: links abbrechen, rechts die Aktion. */
+export const FormFoot = ({ onClose, action, kind = 'primary', busy, disabled }: { onClose: () => void; action: string; kind?: 'primary' | 'danger'; busy: boolean; disabled?: boolean }) => <>
+  <Button onClick={onClose} disabled={busy}>Abbrechen</Button><Button kind={kind} type="submit" busy={busy} disabled={disabled}>{action}</Button>
+</>;
+
+export const emailField = { type: 'email', inputMode: 'email', autoCapitalize: 'off', autoComplete: 'off' } as const;
+
+/** Springt zum ersten Feld mit Fehler, sobald es gezeichnet ist. */
+export const focusProblem = (box: HTMLElement | null, selector = '[aria-invalid=true]') => requestAnimationFrame(() => {
+  const field = box?.querySelector<HTMLElement>(selector), details = field?.closest('details');
+  if (details) details.open = true;
+  field?.focus({ preventScroll: true }); field?.scrollIntoView({ block: 'center' });
+});

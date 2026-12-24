@@ -5,12 +5,13 @@ import { addDays, daysBetween, euro } from '../../../lib/format';
 import { navigate, setQuery, usePath } from '../../../lib/router';
 import { Button, Callout, Card, Checkbox, confirm, DateField, Link, MoneyField, PageHead, Segment, TextArea, TextField, toast, Toggle, useLeaveGuard, useWide } from '../../../ui';
 import { useBrands, type InvoiceKind } from './brands';
+import { emailField, focusProblem } from '../parts';
+import { invoicePath } from '../logic';
 import { CustomerPicker } from './CustomerPicker';
 import { advanceChoices, changeDate, changeSetup, isBlank, maxLines, newLine, paymentTerms, problemsOf, sumsOf, toData, toDraft, type Draft, type StoredData } from './draft';
 import { Lines } from './Lines';
 import { PackageDialog } from './PackageDialog';
 import { Preview } from './Preview';
-
 
 /** Vergleichbarer Inhalt: Die Zeilenschlüssel sagen nichts über Änderungen aus. */
 const fingerprint = (draft: Draft) => JSON.stringify({ ...draft, lines: draft.lines.map(line => ({ ...line, key: '' })) });
@@ -24,6 +25,8 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
   const dirty = fingerprint(draft) !== saved, rows = invoices.data ?? [];
   const sums = sumsOf(draft, rows), problems = problemsOf(draft, sums), shown = checked ? problems : {}, missing = Object.values(problems);
   const set = useCallback((part: Partial<Draft>) => setDraft(before => ({ ...before, ...part })), []);
+  /** Wert, Änderung und Fehler eines Textfelds. */
+  const text = (key: 'customer' | 'customerEmail' | 'customerAddress' | 'date' | 'serviceDate' | 'dueDate' | 'intro' | 'note') => ({ value: draft[key], onValue: (value: string) => set({ [key]: value }), error: shown[key] });
   useLeaveGuard(dirty);
 
   const newer = !!invoice && version !== undefined && invoice.version > version;
@@ -34,7 +37,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
   };
   const save = useAction((base: number | undefined) => api<Invoice>('invoices', { body: { ...(invoice && { id: invoice.id, version: base }), data: toData(draft), kind: draft.kind } }), {
     success: 'Entwurf gespeichert.',
-    onDone: row => { void navigate('invoices/' + row.id, { replace: true, force: true }); scrollTo(0, 0); },
+    onDone: row => { void navigate(invoicePath(row.id), { replace: true, force: true }); scrollTo(0, 0); },
     onError: error => {
       const lost = error instanceof ApiError && error.status === 0;
       setFailure(lost && !invoice ? 'Klarbuch hat nicht geantwortet. Vielleicht ist der Entwurf trotzdem gespeichert: Sieh bitte erst in der Rechnungsliste nach, bevor du noch einmal speicherst.'
@@ -51,11 +54,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
       setChecked(true);
       if (showPreview) setQuery({ ansicht: null });
       toast(missing.length === 1 ? missing[0]! : 'Bitte noch ' + missing.length + ' Angaben prüfen.', 'error');
-      requestAnimationFrame(() => {
-        const details = form.current?.querySelector<HTMLDetailsElement>('details:has([aria-invalid=true])'); if (details) details.open = true;
-        const field = form.current?.querySelector<HTMLElement>('[aria-invalid=true], .form-problem');
-        field?.focus({ preventScroll: true }); field?.scrollIntoView({ block: 'center' });
-      });
+      focusProblem(form.current, '[aria-invalid=true], .form-problem');
       return;
     }
     await save.run(base);
@@ -70,7 +69,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const conflict = newer && dirty && !save.busy;
+  const basis = draft.kind === 'advance' && !draft.plainAdvance, conflict = newer && dirty && !save.busy;
   const ready = !!draft.customer.trim() && draft.lines.some(line => line.description.trim());
   const preview = (wide || showPreview) && <Preview data={toData(draft)} kind={draft.kind} ready={ready && !missing.length} hint={ready ? missing[0] : undefined} />;
   return (
@@ -86,55 +85,47 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
       {failure && !conflict && <div role="alert"><Callout tone="bad"><p>{failure}</p></Callout></div>}
       <div className="editor-columns">
         <div className="stack" ref={form} hidden={showPreview}>
-          <Card title="Kunde">
-            <div className="stack stack-tight">
-              <CustomerPicker onPick={customer => set({ customer: customer.name, ...(customer.address && { customerAddress: customer.address }), ...(customer.email && { customerEmail: customer.email }) })} />
-              <div className="form-grid">
-                <TextField label="Empfänger oder Unternehmen" maxLength={500} autoComplete="off" value={draft.customer} onValue={customer => set({ customer })} error={shown.customer} />
-                <TextField label="E-Mail (optional)" type="email" inputMode="email" autoCapitalize="off" autoComplete="off" maxLength={254} placeholder="kunde@beispiel.de" value={draft.customerEmail} onValue={customerEmail => set({ customerEmail })} error={shown.customerEmail} />
-                <TextArea label="Anschrift" fieldClass="full" rows={2} maxLength={500} placeholder={'Straße, Hausnummer\nPLZ und Ort'} hint={draft.customerAddress.trim() ? undefined : 'Zum Ausstellen brauchst du die Anschrift.'} value={draft.customerAddress} onValue={customerAddress => set({ customerAddress })} />
-              </div>
+          <Part title="Kunde">
+            <CustomerPicker onPick={customer => set({ customer: customer.name, ...(customer.address && { customerAddress: customer.address }), ...(customer.email && { customerEmail: customer.email }) })} />
+            <div className="form-grid">
+              <TextField label="Empfänger oder Unternehmen" maxLength={500} autoComplete="off" {...text('customer')} />
+              <TextField label="E-Mail (optional)" {...emailField} maxLength={254} placeholder="kunde@beispiel.de" {...text('customerEmail')} />
+              <TextArea label="Anschrift" fieldClass="full" rows={2} maxLength={500} placeholder={'Straße, Hausnummer\nPLZ und Ort'} hint={draft.customerAddress.trim() ? undefined : 'Zum Ausstellen brauchst du die Anschrift.'} {...text('customerAddress')} />
             </div>
-          </Card>
+          </Part>
 
-          <Card title="Was wird abgerechnet?">
-            <div className="stack stack-tight">
-              <Segment label="Rechnungsart" value={draft.kind} onValue={kind => { if (kind !== draft.kind) setDraft(changeSetup(draft, { kind }, brands)); }} options={[['standard', 'Rechnung'], ['advance', 'Anzahlung'], ['final', 'Schlussrechnung']]} />
-              <BrandChoice draft={draft} query={brandList} onPick={profileId => setDraft(changeSetup(draft, { profileId }, brands))} />
-            </div>
-          </Card>
+          <Part title="Was wird abgerechnet?">
+            <Segment label="Rechnungsart" value={draft.kind} onValue={kind => { if (kind !== draft.kind) setDraft(changeSetup(draft, { kind }, brands)); }} options={[['standard', 'Rechnung'], ['advance', 'Anzahlung'], ['final', 'Schlussrechnung']]} />
+            <BrandChoice draft={draft} query={brandList} onPick={profileId => setDraft(changeSetup(draft, { profileId }, brands))} />
+          </Part>
 
-          <Card title={draft.kind === 'advance' && !draft.plainAdvance ? 'Leistungen des ganzen Auftrags' : 'Leistungen'}>
-            <div className="stack stack-tight">
-              <Lines lines={draft.lines} onLines={lines => set({ lines })} problems={shown} brand={brand} onPackages={() => setPackages(true)} />
-              {draft.kind === 'advance' && <AdvanceFields draft={draft} order={sums.order} amount={sums.advance} problems={shown} onDraft={set} />}
-              {draft.kind === 'final' && <AdvanceList draft={draft} invoices={rows} loading={invoices.isPending} ownId={invoice?.id ?? null} problem={shown.advanceIds} onDraft={set} />}
-              <div className="ko-totals" aria-live="polite">
-                {draft.kind === 'advance' && !draft.plainAdvance && <div><span>Auftragspreis</span><span className="num">{euro(sums.order)}</span></div>}
-                {sums.credited > 0 && <><div><span>Gesamtbetrag</span><span className="num">{euro(sums.total)}</span></div><div><span>Bezahlte Anzahlung</span><span className="num">{euro(-sums.credited)}</span></div></>}
-                <div className="grand"><span>{sumName(draft, sums.credited)}</span><span className="num">{draft.kind === 'advance' && !draft.plainAdvance && sums.advance === null ? 'noch offen' : euro(sums.remaining)}</span></div>
-              </div>
-              {shown.total && <p className="ko-field__error form-problem" tabIndex={-1} role="alert">{shown.total}</p>}
-              <p className="ko-muted small-print">Keine Umsatzsteuer gemäß § 19 UStG. Preise und Gesamtbetrag in Euro.</p>
+          <Part title={basis ? 'Leistungen des ganzen Auftrags' : 'Leistungen'}>
+            <Lines lines={draft.lines} onLines={lines => set({ lines })} problems={shown} brand={brand} onPackages={() => setPackages(true)} />
+            {draft.kind === 'advance' && <AdvanceFields draft={draft} order={sums.order} amount={sums.advance} problems={shown} onDraft={set} />}
+            {draft.kind === 'final' && <AdvanceList draft={draft} invoices={rows} loading={invoices.isPending} ownId={invoice?.id ?? null} problem={shown.advanceIds} onDraft={set} />}
+            <div className="ko-totals" aria-live="polite">
+              {basis && <Sum name="Auftragspreis" value={euro(sums.order)} />}
+              {sums.credited > 0 && <><Sum name="Gesamtbetrag" value={euro(sums.total)} /><Sum name="Bezahlte Anzahlung" value={euro(-sums.credited)} /></>}
+              <Sum grand name={sumName(draft, sums.credited)} value={basis && sums.advance === null ? 'noch offen' : euro(sums.remaining)} />
             </div>
-          </Card>
+            {shown.total && <p className="ko-field__error form-problem" tabIndex={-1} role="alert">{shown.total}</p>}
+            <p className="ko-muted small-print">Keine Umsatzsteuer gemäß § 19 UStG. Preise und Gesamtbetrag in Euro.</p>
+          </Part>
 
-          <Card title="Termine">
-            <div className="stack stack-tight">
-              <div className="form-grid date-grid">
-                <DateField label="Rechnungsdatum" value={draft.date} onValue={date => setDraft(changeDate(draft, date))} error={shown.date} />
-                <DateField label="Leistungsdatum" hint="Zum Beispiel der Shootingtag" value={draft.serviceDate} onValue={serviceDate => set({ serviceDate })} error={shown.serviceDate} />
-                <DateField label="Fällig am" value={draft.dueDate} onValue={dueDate => set({ dueDate })} error={shown.dueDate} />
-              </div>
-              <Choices label="Zahlbar innerhalb" value={draft.date && draft.dueDate ? daysBetween(draft.date, draft.dueDate) : null} disabled={!draft.date} options={paymentTerms.map(days => [days, days ? days + ' Tage' : 'Sofort'] as const)} onPick={days => set({ dueDate: addDays(draft.date, days) })} />
+          <Part title="Termine">
+            <div className="form-grid date-grid">
+              <DateField label="Rechnungsdatum" {...text('date')} onValue={date => setDraft(changeDate(draft, date))} />
+              <DateField label="Leistungsdatum" hint="Zum Beispiel der Shootingtag" {...text('serviceDate')} />
+              <DateField label="Fällig am" {...text('dueDate')} />
             </div>
-          </Card>
+            <Choices label="Zahlbar innerhalb" value={draft.date && draft.dueDate ? daysBetween(draft.date, draft.dueDate) : null} disabled={!draft.date} options={paymentTerms.map(days => [days, days ? days + ' Tage' : 'Sofort'] as const)} onPick={days => set({ dueDate: addDays(draft.date, days) })} />
+          </Part>
 
           <details className="ko-card card-box more-card">
             <summary><strong>Texte und Absender</strong><span className="ko-muted">{draft.intro.trim() || draft.note.trim() ? 'Einleitung und Abschlusstext anpassen' : 'Optional'}</span></summary>
             <div className="stack stack-tight">
-              <TextArea label="Einleitung auf der Rechnung (optional)" rows={3} maxLength={1500} placeholder="Ein kurzer Dank und der Anlass der Rechnung" value={draft.intro} onValue={intro => set({ intro })} />
-              <TextArea label="Abschlusstext auf der Rechnung (optional)" rows={3} maxLength={1500} placeholder="Bei Fragen zu deiner Rechnung bin ich gern für dich da." value={draft.note} onValue={note => set({ note })} />
+              <TextArea label="Einleitung auf der Rechnung (optional)" rows={3} maxLength={1500} placeholder="Ein kurzer Dank und der Anlass der Rechnung" {...text('intro')} />
+              <TextArea label="Abschlusstext auf der Rechnung (optional)" rows={3} maxLength={1500} placeholder="Bei Fragen zu deiner Rechnung bin ich gern für dich da." {...text('note')} />
               <SenderFields draft={draft} branded={!!draft.profileId} onDraft={set} />
             </div>
           </details>
@@ -144,7 +135,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
 
       <div className="save-bar">
         <div className="save-sum"><span className="ko-muted">{sumName(draft, sums.credited)}</span><strong className="num">{euro(sums.remaining)}</strong></div>
-        <Button className="save-cancel" onClick={() => void navigate(invoice ? 'invoices/' + invoice.id : 'invoices')}>Abbrechen</Button>
+        <Button className="save-cancel" onClick={() => void navigate(invoice ? invoicePath(invoice.id) : 'invoices')}>Abbrechen</Button>
         <Button kind="primary" busy={save.busy} onClick={() => void trySave()}>{save.busy ? 'Wird gespeichert …' : 'Entwurf speichern'}</Button>
       </div>
 
@@ -158,6 +149,8 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
   );
 }
 
+const Part = ({ title, children }: { title: string; children: ReactNode }) => <Card title={title}><div className="stack stack-tight">{children}</div></Card>;
+const Sum = ({ name, value, grand }: { name: string; value: string; grand?: boolean }) => <div className={grand ? 'grand' : undefined}><span>{name}</span><span className="num">{value}</span></div>;
 const sumName = (draft: Draft, credited: number) => draft.kind === 'advance' ? 'Anzahlung' : credited > 0 ? 'Restbetrag' : 'Gesamtbetrag';
 
 const Steps = () => (
@@ -229,15 +222,15 @@ function AdvanceList({ draft, invoices, loading, ownId, problem, onDraft }: { dr
 }
 
 function SenderFields({ draft, branded, onDraft }: { draft: Draft; branded: boolean; onDraft: (part: Partial<Draft>) => void }) {
-  const { sender } = draft, set = (part: Partial<Draft['sender']>) => onDraft({ sender: { ...sender, ...part } });
+  const { sender } = draft, text = (key: keyof Draft['sender']) => ({ value: sender[key], onValue: (value: string) => onDraft({ sender: { ...sender, [key]: value } }), maxLength: 500 });
   if (branded) return <div className="sender-note"><strong>Absender</strong><p className="ko-muted">{[sender.sender, ...sender.address.split('\n')].filter(Boolean).join(', ') || 'Noch keine Absenderdaten hinterlegt.'}</p><p className="ko-muted">Mit Marke gelten immer deine zentralen Absenderdaten. <Link to="settings?bereich=absender">In den Einstellungen ändern</Link></p></div>;
   return (
     <div className="form-grid">
-      <TextField label="Absender" maxLength={500} value={sender.sender} onValue={value => set({ sender: value })} />
-      <TextField label="Steuernummer oder USt-IdNr." maxLength={500} value={sender.taxId} onValue={taxId => set({ taxId })} />
-      <TextArea label="Anschrift des Absenders" fieldClass="full" rows={2} maxLength={500} value={sender.address} onValue={address => set({ address })} />
-      <TextField label="IBAN" maxLength={500} autoComplete="off" value={sender.iban} onValue={iban => set({ iban })} />
-      <TextField label="E-Mail des Absenders" type="email" maxLength={500} autoComplete="off" value={sender.email} onValue={email => set({ email })} />
+      <TextField label="Absender" {...text('sender')} />
+      <TextField label="Steuernummer oder USt-IdNr." {...text('taxId')} />
+      <TextArea label="Anschrift des Absenders" fieldClass="full" rows={2} {...text('address')} />
+      <TextField label="IBAN" autoComplete="off" {...text('iban')} />
+      <TextField label="E-Mail des Absenders" type="email" autoComplete="off" {...text('email')} />
     </div>
   );
 }
