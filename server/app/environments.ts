@@ -1,9 +1,12 @@
-// @ts-nocheck
 import path from 'node:path';
 import os from 'node:os';
 
+export interface LocalConfig { archiveRoot?: string; driveRoot?: string }
+export type Profile = ReturnType<typeof resolveEnvironment>;
+export type Environment = Profile['environment'];
+
 // Separate processes and storage roots: switching never copies accounting data.
-export function resolveEnvironment(root, config={}, env=process.env) {
+export function resolveEnvironment(root: string, config: LocalConfig = {}, env = process.env) {
   const id=env.KLARBUCH_PROFILE||'main';
   if(!['main','test'].includes(id))throw Error('Unbekannte Klarbuch-Umgebung.');
   const testing=id==='test',baseArchive=config.archiveRoot||path.dirname(root);
@@ -16,6 +19,6 @@ export function resolveEnvironment(root, config={}, env=process.env) {
     archiveRoot:env.KLARBUCH_ARCHIVE_DIR||(testing?path.join(baseArchive,'Testumgebung'):baseArchive),
     driveRoot:env.KLARBUCH_DRIVE_DIR??(config.driveRoot?(testing?path.join(config.driveRoot,'Testumgebung'):config.driveRoot):null),
     // Die Probe (scripts/probe-lokal.mjs) steht für sich und kennt nur sich selbst.
-    urls:testing&&env.KLARBUCH_PROBE==='1'?{test:`http://127.0.0.1:${port}`}:{main:'http://127.0.0.1:8787',test:'http://127.0.0.1:8789',test2:'http://127.0.0.1:8794'}
+    urls:(testing&&env.KLARBUCH_PROBE==='1'?{test:`http://127.0.0.1:${port}`}:{main:'http://127.0.0.1:8787',test:'http://127.0.0.1:8789',test2:'http://127.0.0.1:8794'}) as { main?: string; test: string; test2?: string }
   };
 }

@@ -29,7 +29,7 @@ npm run typecheck                 # Server und Oberfläche
 
 - Einzelne Tests mit `KLARBUCH_OWNER_CONFIG=owner.example.json` starten, sonst lesen sie die eigene `owner.local.json`. `test:all` macht das selbst.
 - Browser- und PDF-Tests brauchen Chrome, sonst `KLARBUCH_CHROME` setzen. Als root (Container) auf ein kleines Skript zeigen lassen, das Chrome mit `--no-sandbox` startet.
-- Neue Tests in `tests/neu/` laufen von selbst mit, andere in `scripts/run-tests.mjs` eintragen.
+- Neue Tests in `tests/` und `tests/neu/` laufen von selbst mit. Auswahl mit Muster: `node scripts/run-tests.mjs offline 'bank|match'`.
 
 ## Was wo liegt
 
@@ -50,7 +50,7 @@ npm run typecheck                 # Server und Oberfläche
 
 Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 
-**TypeScript im Server:** Node führt die Dateien direkt aus, ohne Bauen. Deshalb Importe mit Endung `.ts`, `import type` für Typen und keine `enum`, `namespace` oder Parameter-Eigenschaften. `dist/` ist erzeugt, nie von Hand ändern. Farben, Abstände und Schriften stehen in `web/src/ui/tokens.css`.
+**TypeScript im Server:** Node führt die Dateien direkt aus, ohne Bauen. Deshalb Importe mit Endung `.ts`, `import type` für Typen und keine `enum`, `namespace` oder Parameter-Eigenschaften. Zeilen aus der Datenbank haben den Typ `Row`, Fehler in `catch` liest `errorInfo(e)`, abgelehnt wird mit `fail(…)`. `dist/` ist erzeugt, nie von Hand ändern. Farben, Abstände und Schriften stehen in `web/src/ui/tokens.css`.
 
 ## Regeln beim Buchen
 
