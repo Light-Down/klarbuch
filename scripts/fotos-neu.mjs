@@ -11,12 +11,13 @@ const all = ['', ...fs.readdirSync(screensDir, { recursive: true }).map(String).
 const screens = chosen.length ? chosen : all;
 const devices = { rechner: { viewport: { width: 1440, height: 900 } }, handy: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } };
 
-const server = await startServer({ port: 8798 });
+const server = await startServer({ port: Number(process.env.KLARBUCH_FOTO_PORT) || 8798 });
 let browser, problems = 0;
 try {
   await seed(server);
   browser = await launchBrowser();
-  for (const [device, options] of Object.entries(devices)) for (const [theme, label] of [['dark', 'dunkel'], ['light', 'hell']]) {
+  const views = Object.entries(devices).flatMap(([device, options]) => [['dark', 'dunkel'], ['light', 'hell']].map(([theme, label]) => ({ device, options, theme, label })));
+  await Promise.all(views.map(async ({ device, options, theme, label }) => {
     const context = await browser.newContext({ ...options, locale: 'de-DE', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
     await context.addInitScript(value => localStorage.setItem('klarbuch-theme', value), theme);
     const dir = path.join(target, device + '-' + label); fs.mkdirSync(dir, { recursive: true });
@@ -31,6 +32,6 @@ try {
       await page.close();
     }
     await context.close();
-  }
+  }));
   console.log('Fertig: ' + target + (problems ? ', ' + problems + ' Auffälligkeiten' : ', keine Auffälligkeiten'));
 } finally { await browser?.close(); await server.stop(); }

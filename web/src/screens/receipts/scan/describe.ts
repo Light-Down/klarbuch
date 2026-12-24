@@ -1,7 +1,7 @@
 // Was aus einem Scan geworden ist, in einem Satz. Texte wie bisher in scan2.js.
-import { date, euro } from '../../../lib/format';
-import { money } from '../logic';
-import type { ScanAnswer } from '../types';
+import { date, euro } from '../../../lib/format.ts';
+import { money } from '../logic.ts';
+import type { ScanAnswer } from '../types.ts';
 
 export interface Outcome { title: string; line: string; more: string; /** Muss sich jemand ansehen. */ look: boolean }
 

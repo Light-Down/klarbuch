@@ -1,4 +1,4 @@
-// Buchungen: Filter und Summen wie in der alten Ansicht, anlegen mit Beleg, korrigieren, stornieren, Zahlung korrigieren.
+// Buchungen: Filter und Summen, anlegen mit Beleg, korrigieren, stornieren, Zahlung korrigieren.
 import assert from 'node:assert/strict';
 import { byMonth, filterOf, receiptProblem, select, sums } from '../../web/src/screens/entries/list.ts';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
@@ -16,11 +16,10 @@ const cent = text => Number(text.replace(/[−–]/g, '-').replace(/[^\d,]/g, ''
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 await neuTest('Buchungen: Filter, anlegen, korrigieren, stornieren, Zahlung korrigieren, Handy', async ({ server, api, open, phone }) => {
   const find = async text => (await api('/api/entries')).find(entry => entry.description === text);
-  // Summen wie in der alten Ansicht
-  const old = await open(); await old.goto(server.origin + '/alt#seite=entries'); await old.locator('.en2-sum b').nth(1).waitFor();
+  // Summen
   const page = await open('entries'); await page.locator('.entry-row').first().waitFor(); await checkLayout(page);
-  const before = (await old.locator('.en2-sum b').allTextContents()).map(cent), now = (await page.locator('.entry-total .num').allTextContents()).map(cent);
-  assert.deepEqual(now, before); const all = await api('/api/entries'); assert.deepEqual(now.slice(0, 2), [sums(all).income, sums(all).expense]);
+  const now = (await page.locator('.entry-total .num').allTextContents()).map(cent);
+  const all = await api('/api/entries'); assert.deepEqual(now.slice(0, 2), [sums(all).income, sums(all).expense]);
 
   // Filter stehen in der Adresse und bleiben nach dem Neuladen
   await page.getByRole('button', { name: /^Ausgaben/ }).click(); await page.getByLabel('Buchungen durchsuchen').fill('kamera'); await page.waitForFunction(() => document.querySelectorAll('.entry-row').length === 1);

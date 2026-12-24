@@ -1,9 +1,9 @@
 // Gespräch mit „Frag Klarbuch“. Liegt außerhalb von React, damit es beim Schließen des Fensters und beim Wechsel des
 // Bildschirms erhalten bleibt. Ein Neuladen der Seite beginnt ein neues Gespräch.
 import { useSyncExternalStore } from 'react';
-import { api, ApiError } from '../../../api/client';
+import { api, ApiError } from '../../../api/client.ts';
 import { toast } from '../../../ui/toast';
-import { withoutHints } from './parse';
+import { withoutHints } from './parse.ts';
 
 export interface Turn { id: number; question: string; answer?: string; error?: string; needsKey?: boolean }
 interface Ask { open: boolean; busy: boolean; draft: string; turns: Turn[] }

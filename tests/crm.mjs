@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {createStore,sha,berlinDate} from '../local-storage.mjs';
-import {settingsStore} from '../local-secrets.mjs';
-import {createServices} from '../local-services.mjs';
-import worker from '../dist/server/index.js';
+import {createStore,sha,berlinDate} from '../server/store/storage.ts';
+import {settingsStore} from '../server/store/secrets.ts';
+import {createServices} from '../server/app/services.ts';
+import worker from '../server/app/worker.ts';
 
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-crm-'));
 const store=createStore(root,temp+'/data'),settings=settingsStore(store),origin='http://127.0.0.1:8787',date=berlinDate();

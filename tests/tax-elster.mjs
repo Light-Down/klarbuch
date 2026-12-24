@@ -1,8 +1,8 @@
 // ELSTER-Hilfe: richtige Felder und Zeilen, Summen, Prüfpunkte, PDF über die echte Schnittstelle. Nur erfundene Daten.
 import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { calculateTax, validateTaxInput, defaults, MONTH_FIELDS } from '../income-tax-2026.mjs';
-import { buildElster, euerKey, deadline } from '../tax-elster.mjs';
-import { elsterHtml } from '../tax-elster-pdf.mjs';
+import { calculateTax, validateTaxInput, defaults, MONTH_FIELDS } from '../server/tax/income-tax.ts';
+import { buildElster, euerKey, deadline } from '../server/tax/elster.ts';
+import { elsterHtml } from '../server/tax/elster-pdf.ts';
 import { startServer, seed, findChrome } from './fixtures/beispiel-server.mjs';
 
 const x = (date, description, category, amount, extra = {}) => ({ date, type: 'expense', description, category, amount, note: '', file_key: 'k', ...extra });

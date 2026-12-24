@@ -1,5 +1,5 @@
-import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import vm from 'node:vm';import {execFileSync} from 'node:child_process';
-import {createStore,sha,berlinDate} from '../local-storage.mjs';import {settingsStore} from '../local-secrets.mjs';import {createServices} from '../local-services.mjs';import worker from '../dist/server/index.js';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {buildItems} from '../web/src/screens/invoices/logic.ts';import {execFileSync} from 'node:child_process';
+import {createStore,sha,berlinDate} from '../server/store/storage.ts';import {settingsStore} from '../server/store/secrets.ts';import {createServices} from '../server/app/services.ts';import worker from '../server/app/worker.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-payment-statement-')),store=createStore(root,temp+'/data'),settings=settingsStore(store),date=berlinDate(),origin='http://127.0.0.1:8787';let deliveries=[];
 const profile={id:'fixture',name:'Matchmaker Frankfurt',from:'fixture@example.invalid',replyTo:'fixture@example.invalid',color:'#dc2626',invoiceDesign:'matchmaker-v1',logo:'',text:'Anbei die aktuelle Zahlungsübersicht.',smtp:{host:'smtp.example.invalid',port:465,user:'fixture'}};
 settings.set('delivery/profile/fixture',profile);settings.set('sender',{sender:'Fixture Sender',address:'Testweg 1',taxId:'TEST',iban:'TEST',email:profile.from});
@@ -23,8 +23,9 @@ try{
  await api('/api/invoices/'+invoice.id+'/pay',{date,amount:4000,idempotencyKey:'fixture-final-4000'});const paid=text(await api('/api/local/invoices/'+invoice.id+'/payment-statement'));assert(paid.includes('vollständig ausgeglichen'));assert.equal(sha(fs.readFileSync(original)),originalHash);
  // The final-invoice action follows its real relation, including cancelled and deleted cases.
  const advance={id:'advance',kind:'advance',number:'RE-2026-0100',status:'paid',total:10000,direct_paid:10000,paid_amount:10000,remaining:0,data:JSON.stringify({customer:'Testkunde',date,advanceIds:[]})},final={id:'final',kind:'final',number:'RE-2026-0101',status:'paid',data:JSON.stringify({customer:'Testkunde',date,advanceIds:['advance']})};
- const list={innerHTML:''};const sandbox={document:{body:{dataset:{environment:'main'}}},$:()=>list,year:()=>date.slice(0,4),money:n=>String(n),esc:v=>String(v??''),fixture:[advance,final]};vm.createContext(sandbox);const code=fs.readFileSync(root+'/invoice.js','utf8').split('function lineHTML')[0];vm.runInContext(code,sandbox);vm.runInContext('invoiceRecords=fixture;invoiceLoaded=true;renderInvoices()',sandbox);assert(!list.innerHTML.includes('data-finaldraft'));assert(list.innerHTML.includes('Schlussrechnung ansehen'));assert(list.innerHTML.includes('Vollständig abgerechnet'));
- final.status='cancelled';vm.runInContext('renderInvoices()',sandbox);assert(list.innerHTML.includes('data-finaldraft'));
- final.status='draft';final.number=null;vm.runInContext('renderInvoices()',sandbox);assert(list.innerHTML.includes('Schlussrechnung bearbeiten'));assert(!list.innerHTML.includes('data-finaldraft'));
+ const linked=()=>{const item=buildItems([advance,final],date).find(item=>item.row.id==='advance');return {final:item.final?.id??null,sub:item.sub}};
+ assert.deepEqual(linked(),{final:'final',sub:'Schlussrechnung RE-2026-0101'});
+ final.status='cancelled';assert.deepEqual(linked(),{final:null,sub:'Schlussrechnung fehlt noch'});
+ final.status='draft';final.number=null;assert.deepEqual(linked(),{final:'final',sub:'Schlussrechnung als Entwurf vorhanden'});
  console.log('PASS: payment-statement PDFs at partial/full payment, unchanged ledger and original, cached immutable snapshots, safe email attachment, stale-preview rejection, idempotent mail, linked/cancelled/draft final-invoice actions.');
 }finally{services.stop();store.close();fs.rmSync(temp,{recursive:true,force:true});}

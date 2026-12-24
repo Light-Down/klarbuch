@@ -1,11 +1,11 @@
-// Rückübernahme aus dem Mac-Ersatzbetrieb (local-ersatz.mjs), nur in Wegwerf-Ordnern.
+// Rückübernahme aus dem Mac-Ersatzbetrieb (server/store/ersatz.ts), nur in Wegwerf-Ordnern.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createStore } from '../local-storage.mjs';
-import { createErsatzImport, ERSATZ_IMPORT_PATH, ERSATZ_MAX_BYTES, requestLimit } from '../local-ersatz.mjs';
+import { createStore } from '../server/store/storage.ts';
+import { createErsatzImport, ERSATZ_IMPORT_PATH, ERSATZ_MAX_BYTES, requestLimit } from '../server/store/ersatz.ts';
 
 const app = path.resolve(import.meta.dirname, '..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-ersatz-'));

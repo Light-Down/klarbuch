@@ -1,5 +1,5 @@
 // Startet einen echten Klarbuch-Server mit Wegwerf-Ordnern und frei erfundenen Beispieldaten.
-// Genutzt vom Browser-Test (tests/neu-browser.mjs) und von den Fotos der alten Ansicht (scripts/fotos-alte-ansicht.mjs).
+// Genutzt vom Browser-Test (tests/neu-browser.mjs) und von den Fotos (scripts/fotos-neu.mjs).
 // Es werden nie echte Daten, Zugänge oder die eigene owner.local.json gelesen.
 import fs from 'node:fs';
 import os from 'node:os';

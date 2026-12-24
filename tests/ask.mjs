@@ -1,6 +1,6 @@
 // Frag Klarbuch: Klarbuch rechnet, Claude fragt mit Werkzeugen nach. Hier steht statt Claude ein kleiner Server mit festen Antworten.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
-import worker from '../dist/server/index.js'; import { createStore } from '../local-storage.mjs'; import { createServices } from '../local-services.mjs'; import { anthropicAsker } from '../local-ask.mjs'; import { TOOLS } from '../local-ask-tools.mjs'; import { anthropicJson } from '../local-ai-assist.mjs';
+import worker from '../server/app/worker.ts'; import { createStore } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts'; import { anthropicAsker } from '../server/ai/ask.ts'; import { TOOLS } from '../server/ai/ask-tools.ts'; import { anthropicJson } from '../server/ai/assist.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-ask-')), origin = 'http://127.0.0.1:8789', store = createStore(root, path.join(temp, 'data')), env = { DB: store.DB, BUCKET: store.BUCKET };
 const secrets = new Map(), vault = { async get(id) { return secrets.get(id) ?? null; }, async set(id, v) { secrets.set(id, v); } };

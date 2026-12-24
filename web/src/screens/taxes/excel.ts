@@ -1,6 +1,6 @@
-// Excel-Datei der ELSTER-Hilfe (.xlsx, ohne Fremdbibliothek), aus tax-export.js übernommen: Jedes Feld lässt sich über
+// Excel-Datei der ELSTER-Hilfe (.xlsx, ohne Fremdbibliothek): Jedes Feld lässt sich über
 // die Gliederung (+/− am linken Rand) bis zur einzelnen Buchung aufklappen. Der Test vergleicht beide Dateien Byte für Byte.
-import type { Elster, ElsterBooking, ElsterDetail } from './types';
+import type { Elster, ElsterBooking, ElsterDetail } from './types.ts';
 
 type Value = string | number | null;
 type Cell = Value | { v: Value; s: number };

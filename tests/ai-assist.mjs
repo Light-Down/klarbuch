@@ -1,9 +1,9 @@
 // Haiku-Helfer: Kategorie aus dem Verlauf/KI, Monats-Check, Mail-Vorfilter, gelernte Bank-Regeln.
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {createStore} from '../local-storage.mjs';
-import {createAssist,categoryFromHistory,monthFindings,squash} from '../local-ai-assist.mjs';
-import {createBank} from '../local-bank.mjs';
-import {parseMail,createMailReceipts} from '../local-mail-receipts.mjs';
+import {createStore} from '../server/store/storage.ts';
+import {createAssist,categoryFromHistory,monthFindings,squash} from '../server/ai/assist.ts';
+import {createBank} from '../server/bank/bank.ts';
+import {parseMail,createMailReceipts} from '../server/receipts/mail-receipts.ts';
 
 // ---- Verlauf ----
 const hist=[{description:'Hostinger Webhosting November',type:'expense',category:'Software & Abos',classification:'operating'},{description:'Hostinger Webhosting Oktober',type:'expense',category:'Software & Abos',classification:'operating'},{description:'Rewe Einkauf',type:'expense',category:'Sonstiges',classification:'private'},{description:'Rewe Einkauf',type:'expense',category:'Sonstiges',classification:'private'}];

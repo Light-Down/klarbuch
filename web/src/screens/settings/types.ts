@@ -1,5 +1,5 @@
 // Antworten der Einstellungs-Wege. Beträge in Cent.
-import type { LocalStatus } from '../../api/types';
+import type { LocalStatus } from '../../api/types.ts';
 
 export interface FullStatus extends LocalStatus {
   archiveRoot: string;

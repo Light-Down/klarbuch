@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import Anthropic from '@anthropic-ai/sdk';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import worker from '../dist/server/index.js';import {createStore,berlinDate} from '../local-storage.mjs';import {createServices} from '../local-services.mjs';
-import {normalizeExtraction,draftFrom,bookingFor,missingFor,validateDraft,detectType,EXTRACTION_SCHEMA,CATEGORIES,friendlyError} from '../local-receipt-ai.mjs';
+import worker from '../server/app/worker.ts';import {createStore,berlinDate} from '../server/store/storage.ts';import {createServices} from '../server/app/services.ts';
+import {normalizeExtraction,draftFrom,bookingFor,missingFor,validateDraft,detectType,EXTRACTION_SCHEMA,CATEGORIES,friendlyError} from '../server/receipts/receipt-ai.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-receipt-ai-')),origin='http://127.0.0.1:8789',date=berlinDate(),store=createStore(root,path.join(temp,'data')),env={DB:store.DB,BUCKET:store.BUCKET};
 // Ohne echten Schlüssel und ohne Netz: ein Speicher im Arbeitsspeicher und eine nachgebaute KI-Antwort.
 const secrets=new Map(),vault={async get(id){return secrets.get(id)??null;},async set(id,v){secrets.set(id,v);}};
@@ -97,7 +97,5 @@ try{
  L=await lib();assert.equal(L.receipts.find(y=>y.id===host.id).title,'Hostinger Website');assert.equal(L.receipts.find(y=>y.id===host.id).origin,'hand');
  x=await services.route(req('/api/local/receipts/entry/'+encodeURIComponent(host.id)+'/name',{title:''}));L=await lib();assert.equal(L.receipts.find(y=>y.id===host.id).title,'Hostinger');
  await assert.rejects(()=>services.route(req('/api/local/receipts/entry/gibtsnicht/name',{title:'a'})),/nicht gefunden/);
- // Seite und Stile werden ausgeliefert
- for(const p of ['/receipt-ai.js','/receipt-ai.css','/receipts-page.js'])assert.equal((await services.route(req(p))).status,200);
  console.log('PASS: Belegsammlung mit Namen, Schema, Normalisierung, Anteil, Fremdwährung, Schlüssel bleibt serverseitig, Upload-Prüfung, Auslesen im Hintergrund, Fehler und Wiederholen, Doppelte erkennen, Versionsschutz, nur vollständige Entwürfe buchen, Beleg an der Buchung, Verwerfen');
 }finally{await new Promise(r=>setTimeout(r,20));services.stop();store.close();fs.rmSync(temp,{recursive:true,force:true});}

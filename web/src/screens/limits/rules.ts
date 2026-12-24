@@ -1,4 +1,4 @@
-// Kleinunternehmer-Grenzen nach § 19 UStG: was angezeigt wird. Gerechnet wird auf dem Server (tax-controls.mjs).
+// Kleinunternehmer-Grenzen nach § 19 UStG: was angezeigt wird. Gerechnet wird auf dem Server (server/tax/controls.ts).
 import { euroWhole } from '../../lib/format.ts';
 import type { Tone } from '../../ui';
 

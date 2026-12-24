@@ -1,9 +1,9 @@
 // Der Entwurf, wie ihn das Formular hält, und seine Übersetzung in die gespeicherten Rechnungsdaten und zurück.
-import { invoiceData } from '../../../api/client';
-import type { Invoice } from '../../../api/types';
-import { addDays, daysBetween, today } from '../../../lib/format';
-import type { Brand, InvoiceKind } from './brands';
-import { advanceAmount, isValidAdvance, itemsTotal, lineTotal, numberInput, parseNumber, remainingAfter, type AdvanceMode, type Item } from './calc';
+import { invoiceData } from '../../../api/client.ts';
+import type { Invoice } from '../../../api/types.ts';
+import { addDays, daysBetween, today } from '../../../lib/format.ts';
+import type { Brand, InvoiceKind } from './brands.ts';
+import { advanceAmount, isValidAdvance, itemsTotal, lineTotal, numberInput, parseNumber, remainingAfter, type AdvanceMode, type Item } from './calc.ts';
 
 export interface Sender { sender: string; address: string; taxId: string; iban: string; email: string }
 

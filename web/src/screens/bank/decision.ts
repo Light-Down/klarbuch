@@ -1,5 +1,5 @@
-// Was mit einem Umsatz passieren soll. Ohne React, damit der Test es direkt laden kann. Regeln wie in der alten Ansicht (bank.js).
-import type { BankState, Kind, OpenInvoice, Tx } from './types';
+// Was mit einem Umsatz passieren soll. Ohne React, damit der Test es direkt laden kann.
+import type { BankState, Kind, OpenInvoice, Tx } from './types.ts';
 
 export interface Decision { kind: Kind; invoiceId: string; description: string; category: string; share: number }
 

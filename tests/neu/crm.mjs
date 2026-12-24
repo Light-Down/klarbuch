@@ -1,8 +1,8 @@
-// CRM der neuen Oberfläche: Beträge wie in der alten Ansicht, Leads, Kundenakte, Verträge, am Rechner und am Handy.
+// CRM der neuen Oberfläche: Beträge je Kunde, Leads, Kundenakte, Verträge, am Rechner und am Handy.
 import assert from 'node:assert/strict';
 import { customers, internationalPhone, initials, isDue, leadGroups, overdueDays, replies, totals } from '../../web/src/screens/crm/crm.ts';
 import { contractId, seedCrm } from '../fixtures/crm-sample.mjs';
-import { checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
 
 // Regeln ohne Browser
 for (const [phone, result] of [['0151 0000000', '491510000000'], ['+49 (0)69 0000000', '49690000000'], ['0049 69 0000000', '49690000000'], ['+43 1 000000', '431000000'], ['keine', null], ['123', null]]) assert.equal(internationalPhone(phone), result, phone);
@@ -21,11 +21,8 @@ const euro = cent => plain(new Intl.NumberFormat('de-DE', { style: 'currency', c
 await neuTest('CRM: Leads, Kundenakte, Verträge', async ({ server, api, open, phone }) => {
   const seeded = await seedCrm(server), crm = () => api('/api/local/crm'), project = async id => (await crm()).projects.find(item => item.id === id);
 
-  // Beträge je Kunde: alte Ansicht und neue Regeln stimmen auf den Cent überein.
-  const old = await open(''); await old.goto(server.origin + '/alt#seite=crm/customers'); await old.locator('.ko-contact').first().waitFor();
-  const before = Object.fromEntries(await old.locator('.ko-contact').evaluateAll(cards => cards.map(card => [card.querySelector('.ko-contact__name').textContent, [...card.querySelectorAll('.ko-contact__stats strong')].map(value => value.textContent.replace(/\s+/g, ' ').trim())])));
-  const after = Object.fromEntries(customers(await crm(), today()).map(customer => [customer.name, [euro(customer.billed), euro(customer.open), String(customer.projects.length)]]));
-  assert.deepEqual(after, before); assert.ok(Object.keys(after).length >= 9); await old.close();
+  // Beträge je Kunde: ausgestellt, offen, Anzahl der Projekte.
+  assert.equal(abdruck(Object.fromEntries(customers(await crm(), today()).map(customer => [customer.name, [euro(customer.billed), euro(customer.open), String(customer.projects.length)]]))), '52e451daa92c8e21');
 
   // Lead anlegen: doppeltes Absenden legt nur einen an, Eingaben gehen nicht still verloren.
   const page = await open('crm/leads'); await page.getByRole('heading', { name: 'Neu 3' }).waitFor(); await checkLayout(page);

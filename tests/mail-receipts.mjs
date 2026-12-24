@@ -1,7 +1,7 @@
 // Belege per E-Mail: MIME lesen, IMAP-Dialog, Abholen, KI-Auslesen und Anhängen an die passende Buchung.
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';
-import worker from '../dist/server/index.js';import {createStore,berlinDate} from '../local-storage.mjs';import {createServices} from '../local-services.mjs';
-import {parseMail,receiptFiles,imapClient} from '../local-mail-receipts.mjs';
+import worker from '../server/app/worker.ts';import {createStore,berlinDate} from '../server/store/storage.ts';import {createServices} from '../server/app/services.ts';
+import {parseMail,receiptFiles,imapClient} from '../server/receipts/mail-receipts.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-mail-')),origin='http://127.0.0.1:8789',store=createStore(root,path.join(temp,'data')),env={DB:store.DB,BUCKET:store.BUCKET};
 const mem=()=>{const m=new Map();return {async get(id){return m.get(id)??null;},async set(id,v){m.set(id,v);}};};
 const pdfBytes=label=>Buffer.from('%PDF-1.4\n% '+label+' '+'x'.repeat(400)+'\n%%EOF');

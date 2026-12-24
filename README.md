@@ -8,14 +8,14 @@ Belege, Bankabgleich, Steuerschätzung. Läuft mit Node ≥ 24 und SQLite auf de
 ```bash
 npm install
 cp owner.example.json owner.local.json   # eigene Angaben eintragen
-npm run build                            # Server-Teil und neue Oberfläche
+npm run build                            # Oberfläche; der Server läuft ohne Bauen
 npm run dev
 ```
 
-## Neue Oberfläche
+## Aufbau
 
-Die Hauptadresse öffnet die neue Oberfläche unter `/neu` (TypeScript, React, Vite). Die alte bleibt unter `/alt` erreichbar.
-Quelltext und Anleitung: [`web/`](web/README.md).
+Alles ist TypeScript: die Oberfläche in [`web/`](web/README.md) (React, Vite, erreichbar unter `/neu`), der Server in `server/`.
+Was wo liegt, steht in [`CLAUDE.md`](CLAUDE.md).
 
 ## Tests
 
@@ -31,4 +31,4 @@ Zugänge (API-Schlüssel, Passwörter) liegen im Zugangsspeicher des Geräts, pe
 
 Rollout auf einen eigenen Server: `scripts/rollout-fuji.sh <kurzname>` (gibt `owner.local.json` mit;
 SSH-Ziele stehen dort unter `deployHosts` oder in `KLARBUCH_DEPLOY_HOSTS`). Läuft auf dem Mac oder direkt auf dem
-Server; die neue Oberfläche wird dabei vorher gebaut, übertragen werden nur die fertigen Dateien.
+Server; die Oberfläche wird dabei vorher gebaut, übertragen werden nur die fertigen Dateien.

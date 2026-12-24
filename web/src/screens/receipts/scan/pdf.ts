@@ -1,5 +1,5 @@
 // Ein Foto als PDF mit einer Seite. Das JPEG liegt unverändert darin, die Seite ist so groß wie ein Blatt A4 oder kleiner.
-// An der zweiten Zeile erkennt der Server eigene Scans und gibt der KI wieder das Bild (scannedImage in local-receipt-ai.mjs).
+// An der zweiten Zeile erkennt der Server eigene Scans und gibt der KI wieder das Bild (scannedImage in server/receipts/receipt-ai.ts).
 const mark = '%Klarbuch-Scan';
 
 export function scanPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array<ArrayBuffer> {

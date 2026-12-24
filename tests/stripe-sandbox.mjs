@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import worker from '../dist/server/index.js';
-import {createStore,sha,berlinDate} from '../local-storage.mjs';
-import {createStripeSandbox,normalizeTransaction,StripeClient,validateTestKey} from '../local-stripe.mjs';
-import {createServices} from '../local-services.mjs';
-import {readZip} from '../local-zip.mjs';
+import worker from '../server/app/worker.ts';
+import {createStore,sha,berlinDate} from '../server/store/storage.ts';
+import {createStripeSandbox,normalizeTransaction,StripeClient,validateTestKey} from '../server/crm/stripe.ts';
+import {createServices} from '../server/app/services.ts';
+import {readZip} from '../server/store/zip-read.ts';
 const root=new URL('../',import.meta.url).pathname,temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-stripe-test-')),store=createStore(root,path.join(temp,'test')),main=createStore(root,path.join(temp,'main'));
 const origin='http://127.0.0.1:8792',date=berlinDate(),created=Math.floor(Date.parse(date+'T12:00:00Z')/1000),key='rk_test_'+'x'.repeat(32),account='acct_sandboxFixture';
 let credential={key,account},mode=false,txs=[],calls=0,backupsBefore=0,backupsAfter=0,pageSize=100;
@@ -17,11 +17,6 @@ let stripe=createStripeSandbox(options);
 async function local(endpoint,body){const r=await stripe.route(new Request(origin+'/api/local/stripe/'+endpoint,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}));return r.json();}
 async function api(endpoint,body){const r=await worker.fetch(new Request(origin+'/api/'+endpoint,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}),{DB:store.DB,BUCKET:store.BUCKET});const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;}
 const digest=()=>sha(JSON.stringify(store.read()));
-// Oberfläche: Stripe lebt in den Einstellungen, Kontonummer nur gekürzt, Dialog so breit wie die Ablage.
-const ui=fs.readFileSync(path.join(root,'stripe-sandbox.js'),'utf8');
-assert.ok(ui.includes('klarbuchSettings')&&!ui.includes(".nav,.navmobile"));assert.ok(ui.includes("addEventListener('klarbuch-stripe-review'"));assert.ok(ui.includes('width:min(850px,96vw)'));
-assert.ok(!/\+s\.account\+|esc\(s\.pending\.account\)/.test(ui),'acct_ nicht im Klartext');
-const maskSource=ui.match(/const stripeMask=(account=>\{[^\n]*?\});/)[1],stripeMask=eval(maskSource);assert.equal(stripeMask('acct_1AbCdEfGhIj1234'),'acct_…1234');
 try {
   const mainBefore=sha(JSON.stringify(main.read())),blocked=createStripeSandbox({...options,environment:{id:'main',testing:false},store:main});
   assert.equal((await blocked.route(new Request(origin+'/api/local/stripe/status'))).status,200);await assert.rejects(()=>blocked.route(new Request(origin+'/api/local/stripe/connect',{method:'POST',headers:{Origin:origin},body:JSON.stringify({key})})),/Live/);assert.equal(calls,0);

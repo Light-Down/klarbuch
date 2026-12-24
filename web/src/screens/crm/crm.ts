@@ -1,4 +1,4 @@
-// Regeln des CRM ohne React: Beträge je Kunde, Fälligkeiten, Gruppen, Links zum Antworten. Rechnet wie crm.js der alten Ansicht.
+// Regeln des CRM ohne React: Beträge je Kunde, Fälligkeiten, Gruppen, Links zum Antworten.
 // Beträge sind ganze Cent, Tage 'JJJJ-MM-TT'. Der heutige Tag wird immer übergeben (day).
 
 export type Stage = 'new' | 'contacted' | 'booked' | 'completed' | 'archived';
@@ -107,7 +107,7 @@ export function replies({ name, email, phone, package: wish, source }: { name: s
   return list.sort((a, b) => Number(b.channel === source) - Number(a.channel === source));
 }
 
-/** Was mit der Rechnung beim Widerruf passiert ist (local-contract-sync.mjs). */
+/** Was mit der Rechnung beim Widerruf passiert ist (server/crm/contract-sync.ts). */
 export const withdrawalNotes: Record<string, { text: string; problem?: boolean }> = {
   cancelled: { text: 'Die Anzahlungsrechnung wurde automatisch storniert.' },
   already_cancelled: { text: 'Die Rechnung war schon storniert.' },

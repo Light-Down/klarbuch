@@ -1,5 +1,5 @@
-// Rechnen mit Positionen und Anzahlungen, unverändert aus der alten Ansicht (invoice.js, invoice-delivery.js) und wie auf
-// dem Server (invoice-server.mjs). Beträge sind ganze Cent. Ohne React und ohne Importe, damit der Test die Datei direkt lädt.
+// Rechnen mit Positionen und Anzahlungen, wie auf
+// dem Server (server/invoices/html.ts). Beträge sind ganze Cent. Ohne React und ohne Importe, damit der Test die Datei direkt lädt.
 
 export interface Item { description: string; quantity: number; unit: string; price: number }
 export type AdvanceMode = 'euro' | 'percent';

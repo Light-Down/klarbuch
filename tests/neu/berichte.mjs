@@ -1,36 +1,21 @@
-// Jahresübersicht und Monatsbericht: Rechnung wie in der alten Ansicht (auf den Cent), Dateien vom Server, Klickwege.
+// Jahresübersicht und Monatsbericht: Rechnung auf den Cent, Dateien vom Server, Klickwege.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
-import { root } from '../fixtures/beispiel-server.mjs';
-import { checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
 import { pickMonth, pickYear, reportYears, shiftMonth, yearFigures } from '../../web/src/screens/report/report.ts';
 
 const money = cent => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cent / 100);
-/** Lässt report2.js mit einer Attrappe der Seite rechnen und gibt die erzeugten Texte zurück. */
-function oldReport(entries, year) {
-  const box = {}, categories = {}, totals = {};
-  const report = { classList: { contains: () => true }, querySelector: selector => selector === '#rp2-year' ? box : selector === '#categories' ? categories : null };
-  const context = { document: { querySelector: selector => selector === '#report' ? report : totals }, rows: () => entries.filter(x => x.date.startsWith(String(year))), year: () => year, money, esc: String, console, window: {} };
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'report2.js'), 'utf8'), context);
-  return { box: box.innerHTML, categories: categories.innerHTML };
-}
 // Zufällige, aber wiederholbare Buchungen, auch mit privaten und mit krummen Beträgen.
 let seedValue = 7; const random = max => (seedValue = (seedValue * 48271) % 2147483647) % max;
 const names = ['Material', 'Miete', 'Reisekosten', 'Software & Abos', 'Technik'];
 const entries = Array.from({ length: 600 }, () => ({ date: `${2024 + random(3)}-${String(1 + random(12)).padStart(2, '0')}-${String(1 + random(28)).padStart(2, '0')}`, type: random(3) ? 'expense' : 'income', amount: 1 + random(250000), category: names[random(5)], classification: ['operating', 'operating', 'asset', 'private'][random(4)], file_name: random(2) ? 'beleg.pdf' : null }));
 for (const year of [2023, 2024, 2025, 2026]) {
-  const now = yearFigures(entries, year), old = oldReport(entries, year);
-  for (const [label, cent, count] of [['Einnahmen', now.income, now.incomeCount], ['Ausgaben', now.expense, now.expenseCount]]) assert.match(old.box, new RegExp(`${label}</span><strong[^>]*>${money(cent).replace('.', '\\.')}</strong><small>${count} Buchungen`));
-  assert.ok(old.box.includes(`>${money(now.surplus)}</strong><small>${now.share === null ? 'noch keine Einnahmen' : now.share + ' % der Einnahmen'}</small>`));
-  const months = [...old.box.matchAll(/title="[^:"]+: (.*?) ein, (.*?) aus"/g)].map(match => [match[1], match[2]]);
-  assert.deepEqual(months, now.months.map(item => [money(item.income), money(item.expense)]));
-  // Die alte Ansicht zählte bei den Kategorien private Ausgaben mit. Ohne sie müssen beide gleich sein.
-  const list = oldReport(entries.filter(x => x.classification !== 'private'), year).categories;
-  assert.deepEqual([...list.matchAll(/<span>([^<]+)<span class="ko-progress.*?<span class="num">(.*?) <small[^>]*>(\d+) %/g)].map(match => [match[1], match[2], Number(match[3])]), now.categories.map(item => [item.name, money(item.amount), item.percent]));
-  assert.equal(now.categories.reduce((sum, item) => sum + item.amount, 0), now.expense);
+  const now = yearFigures(entries, year), own = entries.filter(entry => entry.date.startsWith(String(year)) && entry.classification !== 'private'), sum = type => own.filter(entry => entry.type === type).reduce((total, entry) => total + entry.amount, 0);
+  assert.deepEqual([now.income, now.expense, now.surplus], [sum('income'), sum('expense'), sum('income') - sum('expense')]);
+  assert.equal(now.months.reduce((total, month) => total + month.income - month.expense, 0), now.surplus); assert.equal(now.categories.reduce((total, item) => total + item.amount, 0), now.expense);
 }
+assert.equal(abdruck([2023, 2024, 2025, 2026].map(year => yearFigures(entries, year))), 'ba62101b8c815104');
 assert.deepEqual([reportYears('2026-12-22')[0], reportYears('2026-12-22').at(-1)], [2027, 2020]);
 assert.deepEqual([pickYear('2025', '2026-12-22'), pickYear('1999', '2026-12-22'), pickYear(null, '2026-12-22')], [2025, 2026, 2026]);
 assert.deepEqual([pickMonth('2026-02', '2026-12-22'), pickMonth('2026-13', '2026-12-22'), shiftMonth('2026-01', -1), shiftMonth('2026-12', 1)], ['2026-02', '2026-12', '2025-12', '2027-01']);

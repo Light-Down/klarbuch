@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {incomeTax2026,solidarity2026,hardship,calculateTax,validateTaxInput,defaults,MONTH_FIELDS} from '../income-tax-2026.mjs';
-import {createIncomeTax} from '../local-income-tax.mjs';import {createStore} from '../local-storage.mjs';import worker from '../dist/server/index.js';import {foreignServices} from '../foreign-services.mjs';
+import {incomeTax2026,solidarity2026,hardship,calculateTax,validateTaxInput,defaults,MONTH_FIELDS} from '../server/tax/income-tax.ts';
+import {createIncomeTax} from '../server/tax/income-tax-route.ts';import {createStore} from '../server/store/storage.ts';import worker from '../server/app/worker.ts';import {foreignServices} from '../server/tax/foreign-services.ts';
 
 // Statutory 2026 formula fixtures calculated independently with decimal arithmetic.
 for(const [zve,expected] of [[0,0],[12348,0],[12349,0],[17799,1034],[17800,1035],[20000,1570],[30000,4217],[40000,7209],[69878,18213],[69879,18213],[277825,105550],[277826,105551]])assert.equal(incomeTax2026(zve*100),expected*100);

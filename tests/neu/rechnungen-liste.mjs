@@ -1,12 +1,9 @@
 // Rechnungen in der neuen Oberfläche: Liste, Einzelansicht, Ausstellen, Zahlungen, Storno, Papierkorb, Schlussrechnung und
-// Nachtrag, am Rechner und am Handy. Jedes Ergebnis wird über die API geprüft, die Summen gegen die alte Ansicht.
+// Nachtrag, am Rechner und am Handy. Jedes Ergebnis wird über die API geprüft, die Summen unabhängig nachgerechnet.
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
-
-registerHooks({ resolve(name, context, next) { try { return next(name, context); } catch (error) { if (name.startsWith('.')) return next(name + '.ts', context); throw error; } } });
-const { buildItems, can, giroCode, nextStep, paymentEffect, search, todos, totals } = await import('../../web/src/screens/invoices/logic.ts');
-const { qrCode } = await import('../../web/src/screens/invoices/qr.ts');
+import { buildItems, can, giroCode, nextStep, paymentEffect, search, todos, totals } from '../../web/src/screens/invoices/logic.ts';
+import { qrCode } from '../../web/src/screens/invoices/qr.ts';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), year = today.slice(0, 4);
 const ago = n => { const day = new Date(Date.parse(today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10); return day < year + '-01-01' ? year + '-01-01' : day; };
@@ -54,16 +51,13 @@ await neuTest('Rechnungen: Liste, Einzelansicht, Zahlungen, Storno, Nachtrag', a
   const all = () => api('/api/invoices'), find = async name => (await all()).filter(row => JSON.parse(row.data).customer === name);
   const money = text => Math.round(Number(text.replace(/[^\d,-]/g, '').replace(',', '.')) * 100);
 
-  // ---------- Summen: neu gleich alt ----------
-  const page = await open('invoices'), old = await open('gibt-es-nicht');
-  await old.goto(server.origin + '/alt#seite=invoices'); await old.locator('.iv2-kpis .ko-kpi').first().waitFor();
-  await page.locator('.inv-table').waitFor();
-  const values = async (target, selector) => { const texts = await target.locator(selector).allTextContents(); return texts.map(money); };
-  const newSums = await values(page, '.kpi-row .ko-kpi__value');
-  assert.deepEqual(newSums, await values(old, '.iv2-kpis .ko-kpi__value'), 'Offen, Überfällig und Erhalten wie in der alten Ansicht'); assert.ok(newSums.every(cent => cent > 0));
-  assert.deepEqual((await page.locator('.inv-tools .ko-count').allTextContents()), await old.locator('.iv2-seg .ko-count').allTextContents(), 'Filter zählen gleich');
-  assert.deepEqual((await page.locator('.inv-table tbody td:first-child').allTextContents()).sort(), (await old.locator('.iv2-table tbody td:first-child').allTextContents()).sort());
-  await old.context().close(); await checkLayout(page);
+  // ---------- Summen ----------
+  const page = await open('invoices'); await page.locator('.inv-table').waitFor();
+  const newSums = (await page.locator('.kpi-row .ko-kpi__value').allTextContents()).map(money), rows = (await all()).filter(row => row.number && row.kind !== 'cancellation'), live = rows.filter(row => row.status !== 'cancelled');
+  const total = (list, key) => list.reduce((sum, row) => sum + row[key], 0), today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
+  assert.deepEqual(newSums, [total(live, 'remaining'), total(live.filter(row => JSON.parse(row.data).dueDate < today), 'remaining'), total(rows, 'direct_paid')], 'Offen, Überfällig und Erhalten'); assert.ok(newSums.every(cent => cent > 0));
+  assert.equal(await page.locator('.inv-table tbody tr').count(), (await all()).filter(row => !JSON.parse(row.data).draftDeletedAt).length);
+  await checkLayout(page);
 
   // ---------- Filter und Suche stehen in der Adresse ----------
   await page.getByRole('button', { name: /^Bezahlt/ }).click(); assert.match(page.url(), /zustand=paid/);

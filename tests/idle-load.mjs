@@ -2,8 +2,8 @@
 // billiger needsBackup-Fingerabdruck, Viertelstunden-Aufgaben ohne Schreiben, verkleinerte Logos, schlanke Protokoll-Liste.
 // Keine echten Mails, Bankabrufe oder Stripe-Aufrufe: Website, SMTP und Stripe sind nachgebaut.
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import zlib from 'node:zlib';
-import worker from '../dist/server/index.js';import {createStore,sha} from '../local-storage.mjs';import {createServices} from '../local-services.mjs';import {settingsStore} from '../local-secrets.mjs';
-import {decodePng,logoInfo,migrateStoredLogos,LOGO_MAX_WIDTH} from '../local-logo.mjs';
+import worker from '../server/app/worker.ts';import {createStore,sha} from '../server/store/storage.ts';import {createServices} from '../server/app/services.ts';import {settingsStore} from '../server/store/secrets.ts';
+import {decodePng,logoInfo,migrateStoredLogos,LOGO_MAX_WIDTH} from '../server/invoices/logo.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-idle-')),origin='http://127.0.0.1:8787',account='acct_fixture';
 if(!process.env.KLARBUCH_CHROME&&!fs.existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')){const runner=path.join(temp,'renderer');fs.writeFileSync(runner,'#!/bin/sh\nfor a in "$@"; do case "$a" in --print-to-pdf=*) t="${a#--print-to-pdf=}";; esac; done\nprintf "%%PDF-1.4\\n%%%%EOF\\n" > "$t"\n',{mode:0o700});process.env.KLARBUCH_CHROME=runner;}
 const store=createStore(root,path.join(temp,'main')),env={DB:store.DB,BUCKET:store.BUCKET},settings=settingsStore(store);

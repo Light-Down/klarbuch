@@ -1,6 +1,6 @@
 // Rechnung der Jahresübersicht, unverändert aus report2.js übernommen. Ohne React und ohne eigene Importe, damit der Test
-// (tests/neu/berichte.mjs) sie Cent für Cent mit der alten Ansicht vergleichen kann. Beträge in Cent.
-import type { Entry } from '../../api/types';
+// (tests/neu/berichte.mjs) sie direkt prüfen kann. Beträge in Cent.
+import type { Entry } from '../../api/types.ts';
 
 export const shortMonths = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 type Row = Pick<Entry, 'date' | 'type' | 'amount' | 'category' | 'classification' | 'file_name'>;

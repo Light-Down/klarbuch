@@ -1,24 +1,16 @@
-// Bankkonto in der neuen Oberfläche: Entscheidungen wie in der alten Ansicht, prüfen am Handy, Suche, Erledigt, Bankverbindung.
+// Bankkonto in der neuen Oberfläche: Entscheidungen je Umsatz, prüfen am Handy, Suche, Erledigt, Bankverbindung.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { actionName, businessPart, isChanged, isSure, kindsFor, matches, missing, rankInvoices, suggested, withKind } from '../../web/src/screens/bank/decision.ts';
-import { root } from '../fixtures/beispiel-server.mjs';
-import { checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
 
-// Dieselben Umsätze durch die alte Ansicht (Quelltext aus bank.js) und die neue Datei.
-const source = fs.readFileSync(path.join(root, 'bank.js'), 'utf8'), from = source.indexOf('  function decisionFor(t) {'), to = source.indexOf('  function setup() {');
-assert.ok(from > 0 && to > from, 'alte Regeln in bank.js gefunden');
-const old = new Function('decisions', source.slice(from, to) + 'return { decisionFor, changed, sure, ready };');
-const base = { id: 'x', date: '2026-12-01', party: 'Beispiel GmbH', iban: '', text: 'Kundennr. 1', status: 'open', version: 1, decision: null, result: null };
+// Jede Art von Vorschlag, bei Ausgabe und Eingang.
+const base = { id: 'x', date: '2026-12-01', party: 'Beispiel GmbH', iban: '', text: 'Kundennr. 1', status: 'open', version: 1, decision: null, result: null }, results = [];
 for (const amount of [-1250, 30000]) for (const extra of [{}, { title: 'Beispiel' }, { title: 'Beispiel', what: 'Abo' }]) for (const suggestion of [null, { kind: 'private', confidence: 'hoch' }, { kind: 'skip', confidence: 'mittel' }, { kind: 'expense', category: 'Technik', share: 20, confidence: 'hoch' }, { kind: 'expense', category: 'Technik', confidence: 'hoch', note: 'Bitte prüfen' }, { kind: 'invoice', invoiceId: 'r1', confidence: 'hoch' }, { kind: 'invoice', confidence: 'niedrig' }]) {
-  const tx = { ...base, ...extra, amount, suggestion }, before = old(new Map()), name = JSON.stringify(tx);
-  assert.deepEqual(suggested(tx), before.decisionFor(tx), name); assert.equal(isSure(tx), before.sure(tx), name);
-  assert.equal(missing(suggested(tx)) === null, before.ready(suggested(tx)), name);
-  // Unberührte Vorschläge ohne Rechnung oder Kategorie nannte die alte Ansicht „Von dir geändert“. Das war ein Versehen.
-  if (suggestion && (suggestion.kind !== 'invoice' || suggestion.invoiceId)) assert.equal(isChanged(tx, suggested(tx)), before.changed(tx), name);
-  for (const kind of kindsFor(tx)) { const map = new Map([['x', { ...suggested(tx), kind }]]); if (suggestion && kind !== suggestion.kind) assert.equal(isChanged(tx, map.get('x')), old(map).changed(tx), name + kind); }
+  const tx = { ...base, ...extra, amount, suggestion };
+  if (suggestion) assert.equal(isChanged(tx, suggested(tx)), false, 'ein unberührter Vorschlag gilt nicht als geändert');
+  results.push([suggested(tx), isSure(tx), missing(suggested(tx)) === null, kindsFor(tx).map(kind => isChanged(tx, { ...suggested(tx), kind }))]);
 }
+assert.equal(abdruck(results), 'dab076d9cc61a0aa');
 const expense = { ...base, amount: -1999, suggestion: null }, categories = { expense: ['Sonstiges', 'Technik'], income: ['Dienstleistungen'] };
 assert.equal(withKind({ ...suggested(expense), category: 'Dienstleistungen' }, 'expense', categories).category, 'Sonstiges');
 assert.equal(withKind({ ...suggested(expense), category: 'Technik' }, 'expense', categories).category, 'Technik');

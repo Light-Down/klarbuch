@@ -1,9 +1,9 @@
 // Zugriff auf die vorhandenen /api-Wege: Lesen (useApi), Ändern (api + useAction). Pfade immer ohne führendes „/api/“.
 import { QueryClient, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
-import { connectionLost, connectionWorks } from '../lib/connection';
+import { connectionLost, connectionWorks } from '../lib/connection.ts';
 import { toast } from '../ui/toast';
-import type { Invoice, InvoiceData, Reads } from './types';
+import type { Invoice, InvoiceData, Reads } from './types.ts';
 
 export class ApiError extends Error {
   /** body: vollständige Antwort des Servers, z. B. { error, duplicate: true } bei 409. */
@@ -30,7 +30,7 @@ export async function request(path: string, { method, body, headers = {}, signal
     response = (reading && await takeEarly(path)) || await fetch('/api/' + path, {
       method: method ?? (body === undefined ? 'GET' : 'POST'), signal: signal ?? null,
       // Die Kennung erlaubt dem Server, Daten zu packen und reines Lesen an der Warteschlange vorbeizulassen.
-      headers: { Accept: 'application/json', 'X-Klarbuch-Ansicht': 'neu', ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      headers: { Accept: 'application/json', ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
       ...(body === undefined ? {} : { body: raw ? body as BodyInit : JSON.stringify(body) })
     });
   } catch (error) {

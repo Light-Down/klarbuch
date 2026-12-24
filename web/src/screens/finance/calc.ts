@@ -1,5 +1,5 @@
-// Rechnungen der Finanzseiten, ohne React (tests/neu/finanzen.mjs vergleicht sie mit der alten Ansicht).
-import type { Finance, Item, Plan, Transaction } from './types';
+// Rechnungen der Finanzseiten, ohne React (Test: tests/neu/finanzen.mjs).
+import type { Finance, Item, Plan, Transaction } from './types.ts';
 
 export type LineId = 'income' | 'expected' | 'internal' | 'spent' | 'fixed' | 'everyday' | 'reserve' | 'purchases' | 'open';
 export type Cause = 'spent' | 'fixed' | 'reserve' | 'everyday' | 'past';

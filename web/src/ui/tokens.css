@@ -1,0 +1,39 @@
+/* Farben, Abstände und Schriften. Nur hier festlegen, überall sonst über var(--…). */
+:root{
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-12:48px;
+  --radius-sm:6px;--radius-md:10px;--radius-lg:16px;--radius-xl:24px;--radius-full:999px;
+  --duration-fast:120ms;--duration-base:200ms;--duration-slow:320ms;--duration-chart:700ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);
+  --font-sans:Geist,"Segoe UI",system-ui,sans-serif;--font-mono:"Geist Mono",ui-monospace,"SF Mono",monospace;
+}
+html[data-theme=dark]{
+  --bg:#0b0a12;--surface:#13111c;--surface-raised:#1b1827;--surface-overlay:#241f33;
+  --border:#2e2840;--border-strong:#6a5f8c;
+  --text:#f2effa;--text-muted:#a49cbc;--text-subtle:#8a82a4;
+  --primary:#a47cff;--primary-hover:#b896ff;--primary-soft:#2a1f4a;--on-primary:#12081f;
+  --ai:#ff7ad9;--ai-soft:#3a1631;
+  --positive:#4ade80;--positive-soft:#0f2a1a;--negative:#ff6b6b;--negative-soft:#3a1416;
+  --warning:#ff9f45;--warning-soft:#33200d;--planned:#7cc6ff;--planned-soft:#10263a;
+  --chart-grid:#2a2438;--chart-1:var(--primary);--chart-2:#ff7ad9;--chart-3:var(--planned);--chart-4:#f3b64c;--brand:#a47cff;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow-lg:0 16px 40px -12px rgba(0,0,0,.6);
+  --glow-primary:0 0 0 1px rgba(164,124,255,.35),0 8px 28px -6px rgba(164,124,255,.45);
+  --glow-accent:0 0 0 1px rgba(255,122,217,.35),0 8px 28px -8px rgba(255,122,217,.45);
+  --brand-page:#ffffff;--brand-leaf:#c9c4d6;--brand-band:#a47cff;
+  --line-mid:#3a3350;
+}
+html[data-theme=light]{
+  color-scheme:light;
+  --bg:#f6f4fb;--surface:#ffffff;--surface-raised:#fbfaff;--surface-overlay:#ffffff;
+  --border:#e4dff0;--border-strong:#8f86a8;
+  --text:#17131f;--text-muted:#5b5470;--text-subtle:#6e6787;
+  --primary:#6d3df0;--primary-hover:#5a2bd9;--primary-soft:#eee7ff;--on-primary:#ffffff;
+  --ai:#b8207f;--ai-soft:#fbe6f3;
+  --positive:#12733a;--positive-soft:#e3f6e8;--negative:#b42318;--negative-soft:#fde8e7;
+  --warning:#a84a06;--warning-soft:#fff0e0;--planned:#1a64a3;--planned-soft:#e3f0fb;
+  --chart-grid:#ebe7f3;--chart-1:var(--primary);--chart-2:#b8207f;--chart-3:var(--planned);--chart-4:#8a5900;--brand:#6d3df0;
+  --shadow-sm:0 1px 2px rgba(23,19,31,.06);--shadow-lg:0 16px 40px -16px rgba(23,19,31,.18);
+  --glow-primary:0 0 0 1px rgba(109,61,240,.22),0 8px 24px -10px rgba(109,61,240,.35);
+  --glow-accent:0 0 0 1px rgba(184,32,127,.2),0 8px 24px -12px rgba(184,32,127,.3);
+  --brand-page:#17131f;--brand-leaf:#8f86a8;--brand-band:#6d3df0;
+  --line-mid:#d3cce4;
+}

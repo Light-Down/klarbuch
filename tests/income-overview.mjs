@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {incomeOverview,overviewCsv,overviewHtml,validateRange} from '../income-overview.mjs';import {createIncomeOverview} from '../local-income-overview.mjs';import {createStore} from '../local-storage.mjs';
+import {incomeOverview,overviewCsv,overviewHtml,validateRange} from '../server/books/income-overview.ts';import {createIncomeOverview} from '../server/books/income-overview-route.ts';import {createStore} from '../server/store/storage.ts';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-overview-test-')),store=createStore(path.resolve(import.meta.dirname,'..'),path.join(temp,'data')),db=store.sqlite;
 try{
  const sample=[{id:'x',date:'2026-03-01',amount:12345,description:'Paarshooting',type:'income',classification:'operating'},{id:'y',date:'2026-04-01',amount:20000,description:'Videodreh',type:'income',classification:'operating'}];

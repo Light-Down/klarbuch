@@ -1,8 +1,8 @@
 // Beleg scannen: Foto plus Kommentar. Der Kommentar entscheidet über den Anteil, der Rest läuft wie bei Mail-Belegen
 // (Konto zuerst), nur Barzahlungen werden gleich gebucht. Ohne Netz, mit nachgebauter KI-Antwort.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import worker from '../dist/server/index.js'; import { createStore, berlinDate } from '../local-storage.mjs'; import { createServices } from '../local-services.mjs';
-import { SCAN_SCHEMA, EXTRACTION_SCHEMA, normalizeExtraction, applyRules, draftFrom, anthropicExtractor } from '../local-receipt-ai.mjs';
+import worker from '../server/app/worker.ts'; import { createStore, berlinDate } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts';
+import { SCAN_SCHEMA, EXTRACTION_SCHEMA, normalizeExtraction, applyRules, draftFrom, anthropicExtractor } from '../server/receipts/receipt-ai.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-scan-')), origin = 'http://127.0.0.1:8789', today = berlinDate();
 const store = createStore(root, path.join(temp, 'data')), env = { DB: store.DB, BUCKET: store.BUCKET }, db = store.sqlite;

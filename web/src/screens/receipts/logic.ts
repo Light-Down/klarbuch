@@ -1,5 +1,5 @@
 // Regeln der Belege-Seite ohne React. shortVendor und twins stammen unverändert aus receipt-ai.js (Vergleich im Test).
-import type { Draft, DraftFields } from './types';
+import type { Draft, DraftFields } from './types.ts';
 
 /** Anbieter kurz: Rechtsform und Länderzusatz weg, Klammerzusatz (z. B. „bunny.net“) bevorzugt. */
 export function shortVendor(name: string | null | undefined): string {

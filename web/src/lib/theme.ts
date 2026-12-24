@@ -1,4 +1,4 @@
-// Hell, Dunkel oder wie das Gerät. Gleicher Speicherplatz und gleiche Werte wie in der alten Ansicht (night.js).
+// Hell, Dunkel oder wie das Gerät.
 import { useSyncExternalStore } from 'react';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -24,7 +24,7 @@ export function setThemeMode(next: ThemeMode) {
   apply();
 }
 prefersLight.addEventListener('change', apply);
-// Umschalten in einem anderen Tab, auch in der alten Ansicht.
+// Umschalten in einem anderen Tab.
 addEventListener('storage', event => { if (event.key === key) { mode = savedMode(); apply(); } });
 apply();
 

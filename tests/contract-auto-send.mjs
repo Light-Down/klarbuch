@@ -1,7 +1,7 @@
 // Automatic deposit invoice after a website contract: issued once, mailed once
 // to the customer (plus archive BCC), never for old or adopted contracts.
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import worker from '../dist/server/index.js';import {createStore,sha} from '../local-storage.mjs';import {createServices} from '../local-services.mjs';import {settingsStore} from '../local-secrets.mjs';
+import worker from '../server/app/worker.ts';import {createStore,sha} from '../server/store/storage.ts';import {createServices} from '../server/app/services.ts';import {settingsStore} from '../server/store/secrets.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-autosend-')),origin='http://127.0.0.1:8787',account='acct_fixture';
 // Without Chrome (CI/Linux) a stand-in renderer writes a minimal PDF; the flow under test is issue, journal and mail.
 if(!process.env.KLARBUCH_CHROME&&!fs.existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')){const runner=path.join(temp,'renderer');fs.writeFileSync(runner,'#!/bin/sh\nfor a in "$@"; do case "$a" in --print-to-pdf=*) t="${a#--print-to-pdf=}";; esac; done\nprintf "%%PDF-1.4\\n%%%%EOF\\n" > "$t"\n',{mode:0o700});process.env.KLARBUCH_CHROME=runner;}

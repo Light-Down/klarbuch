@@ -1,9 +1,9 @@
 // Abgleich Beleg ↔ Abbuchung ↔ Buchung: derselbe Kauf wird einmal gebucht, bekommt seinen Beleg und keine doppelte Frage.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
-import worker from '../dist/server/index.js'; import { createStore, berlinDate } from '../local-storage.mjs'; import { createServices } from '../local-services.mjs';
-import { packKey } from '../local-bank.mjs'; import { settingsStore } from '../local-secrets.mjs';
-import { grossOf, refsOf, sharedRef, findEntryForDraft, findBankForDraft, findEntryForTx, historySuggestion, dropDateRemark, merchantWords } from '../local-match.mjs';
+import worker from '../server/app/worker.ts'; import { createStore, berlinDate } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts';
+import { packKey } from '../server/bank/bank.ts'; import { settingsStore } from '../server/store/secrets.ts';
+import { grossOf, refsOf, sharedRef, findEntryForDraft, findBankForDraft, findEntryForTx, historySuggestion, dropDateRemark, merchantWords } from '../server/bank/match.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-match-')), origin = 'http://127.0.0.1:8789', today = berlinDate();
 const store = createStore(root, path.join(temp, 'data')), env = { DB: store.DB, BUCKET: store.BUCKET }, db = store.sqlite;
@@ -191,7 +191,7 @@ try {
   const tw = txs().find(t => t.amount === -299);
   assert.equal(tw.status, 'booked'); assert.equal((await entries()).find(e => e.id === tw.res.entryId).amount, 60, '20 % von 2,99 €');
   // Kamera/Technik: nie automatisch, weder aus dem Beleg noch vom Konto, sondern eine Frage.
-  assert.equal((await import('../local-bank.mjs')).obviousSuggestion({ amount: -45900, party: 'Fotokiste Frankfurt', text: 'Kartenzahlung' }).auto, false);
+  assert.equal((await import('../server/bank/bank.ts')).obviousSuggestion({ amount: -45900, party: 'Fotokiste Frankfurt', text: 'Kartenzahlung' }).auto, false);
   const cam = await ingest('fotokiste', 'Fotokiste.pdf', receipt({ vendor: 'Fotokiste GmbH', invoice_number: 'FK-9', gross_total: 459, description: 'Objektiv', business_share: 100 }));
   out = await fetchBank([{ entry_reference: 'cam1', transaction_amount: { amount: '459.00', currency: 'EUR' }, credit_debit_indicator: 'DBIT', status: 'BOOK', booking_date: day(1), creditor: { name: 'Fotokiste GmbH' }, remittance_information: ['FK-9'] }]);
   await services.matcher.run();

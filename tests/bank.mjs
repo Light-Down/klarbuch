@@ -1,8 +1,8 @@
 // Bankanbindung über Enable Banking: ohne Netz, mit nachgebauter API und nachgebauter KI.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import worker from '../dist/server/index.js'; import { createStore, berlinDate } from '../local-storage.mjs'; import { createServices } from '../local-services.mjs';
-import { currentSlot, editDistance, packKey, unpackKey, signJwt, parseTransaction, ruleSuggestion, normalizeAi, checkPrivateKey, validateDecision, REDIRECT_URL } from '../local-bank.mjs';
+import worker from '../server/app/worker.ts'; import { createStore, berlinDate } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts';
+import { currentSlot, editDistance, packKey, unpackKey, signJwt, parseTransaction, ruleSuggestion, normalizeAi, checkPrivateKey, validateDecision, REDIRECT_URL } from '../server/bank/bank.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-bank-')), origin = 'http://127.0.0.1:8789', today = berlinDate();
 const store = createStore(root, path.join(temp, 'data')), env = { DB: store.DB, BUCKET: store.BUCKET };

@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { resolveEnvironment } from '../local-environments.mjs';
-import { readZip } from '../local-zip.mjs';
+import { resolveEnvironment } from '../server/app/environments.ts';
+import { readZip } from '../server/store/zip-read.ts';
 
 const root=new URL('../',import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-environments-'));
 const config={archiveRoot:path.join(temp,'archive'),driveRoot:path.join(temp,'drive')};
@@ -40,32 +40,13 @@ try {
   for(const id of ['main','test']) {
     assert.deepEqual(await request(id,'/api/entries'),[]);
     const status=await request(id,'/api/local/status');assert.equal(status.hasData,false);assert.equal(status.environment.id,id);
-    const html=await (await fetch(profiles[id].origin+'/alt')).text();assert.ok(html.includes(`data-environment="${id}"`));assert.ok(html.includes('aria-label="Umgebung"'));assert.equal((html.match(/class="ico"><svg/g)||[]).length,18);
-    assert.equal(html.includes('<script src="/stripe-sandbox.js">'),true);
-    // Einstellungen, Leistengruppierung und Rechnungsansichten in beiden Umgebungen; Online-Abrechnung nur im Test.
-    for(const asset of ['/settings.js','/settings.css','/workspace-ui.js','/workspace-ui.css','/invoice-list.js','/invoice-editor.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
-    assert.ok(html.indexOf('/settings.js')<html.indexOf('/workspace-ui.js'));
-    assert.equal(html.includes('/online-sync.js'),id==='test');
-    // Gleiche Oberfläche in allen Umgebungen: nur Sandbox-Abgleich und „Echte Daten übernehmen“ gibt es allein im Test.
-    for(const asset of ['/finance.js','/finance.css','/night.js','/night-ui.js','/night.css','/night-base.css','/light-base.css','/design2.css','/ko.css','/overview2.css','/overview2.js','/bank2.css','/invoice2.css','/invoice-editor2.css','/invoice-pay2.css','/invoice-pay2.js','/receipts2.css','/entries2.css','/entries2.js','/dialogs2.js','/dialogs2.css','/nav2.css','/ask2.js','/ask2.css','/scan2.js','/scan2.css','/datei-ansicht.js','/datei-ansicht.css','/settings2.css','/report2.js','/alte-ansicht.js','/reports2.css','/income-tax2.css','/finance2.css','/crm2.css','/historical-invoices.js']){assert.ok(html.includes(asset),id+' lädt '+asset);const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
-    assert.equal(html.includes('/live-copy.js'),id==='test');
-    pageAssets[id]=[...html.matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]).filter(x=>!['/online-sync.js','/live-copy.js'].includes(x));
-    assert.ok(!html.includes('${'),'keine unausgewerteten Platzhalter im HTML');
-    // Neue Oberfläche: in beiden Umgebungen da, mit denselben Dateien (Browser-Prüfung: tests/neu-browser.mjs).
+    // Die Oberfläche ist in beiden Umgebungen da, mit denselben Dateien (Browser-Prüfung: tests/neu-browser.mjs).
     const neu=await fetch(profiles[id].origin+'/neu/');assert.equal(neu.status,200,'/neu ist gebaut (npm run build) und in '+id+' erreichbar');
-    pageAssets[id].push(...[...(await neu.text()).matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]));
-    if(id==='test')assert.ok(html.includes('<span class="testbadge">Testumgebung</span>'));else assert.ok(!html.includes('class="testbadge"'));
+    const html=await neu.text();pageAssets[id]=[...html.matchAll(/(?:src|href)="(\/[^"?]+)/g)].map(x=>x[1]);assert.ok(pageAssets[id].length>3);
+    for(const asset of pageAssets[id]){const r=await fetch(profiles[id].origin+asset);assert.equal(r.status,200,asset);await r.arrayBuffer();}
   }
   assert.deepEqual(pageAssets.main,pageAssets.test,'Buchhaltung und Testumgebung laden dieselben Dateien');
-  for(const file of ['invoice-list.js','invoice-editor.js','finance.js','night-ui.js','workspace-ui.js'])assert.ok(!/dataset\.environment\s*!==?\s*'test'/.test(fs.readFileSync(new URL(file,root),'utf8')),file+' ist nicht auf die Testumgebung beschränkt');
-  // Module tragen sich in die Einstellungen ein, statt eigene Leistenknöpfe anzuhängen.
-  for(const file of ['local.js','stripe-sandbox.js','online-sync.js','invoice-delivery.js','historical-invoices.js']){const source=fs.readFileSync(new URL(file,root),'utf8').split('// BEGIN KLARBUCH ATELIER THEME')[0];assert.ok(source.includes('klarbuchSettings'),file+' registriert Einstellungen');assert.ok(!/querySelectorAll\('\.nav,\.navmobile'\)/.test(source),file+' hängt keinen Leistenknopf an');}
-  const settings=fs.readFileSync(new URL('settings.js',root),'utf8'),workspace=fs.readFileSync(new URL('workspace-ui.js',root),'utf8');
-  assert.ok(settings.includes("'.sidebarbottom'")||settings.includes('aside .sidebarbottom'));assert.ok(settings.includes("dataset.page = 'settings'"));
-  assert.ok(!workspace.includes("dataset.environment !== 'test'"),'Leistengruppierung in beiden Umgebungen');
-  assert.ok(workspace.includes("['overview', 'invoices', 'entries', 'receipts']")&&workspace.includes("['report', 'month', 'taxes', '*']")&&workspace.includes("'history', 'assets']);"));
   assert.equal((await fetch(profiles.main.origin+'/api/local/stripe/status')).status,200);
-  assert.equal((await fetch(profiles.main.origin+'/stripe-sandbox.js')).status,200);
   const before=await request('main','/api/local/backup',{});
   // A browser in one environment cannot mutate the other environment.
   assert.equal((await fetch(profiles.main.origin+'/api/local/backup',{method:'POST',headers:{Origin:profiles.test.origin},body:'{}'})).status,403);
@@ -87,5 +68,5 @@ try {
   assert.ok(fs.existsSync(path.join(main.driveRoot,path.basename(after.path))));assert.ok(fs.existsSync(path.join(test.driveRoot,path.basename(testBackup.path))));
   await stop('test');start('test');await ready('test');assert.equal((await request('test','/api/entries'))[0].id,entry.id);
   assert.deepEqual(await request('main','/api/entries'),[]);
-  console.log('PASS: empty separate environments, SVG navigation, settings/workspace UI in both environments, profile identity, cross-origin isolation, test-only entries/exports, separate full backups/Drive copies, unchanged main revision and test persistence after restart');
+  console.log('PASS: empty separate environments, same page assets in both environments, profile identity, cross-origin isolation, test-only entries/exports, separate full backups/Drive copies, unchanged main revision and test persistence after restart');
 } finally {await Promise.all([stop('main'),stop('test')]);fs.rmSync(temp,{recursive:true,force:true});}

@@ -1,8 +1,8 @@
 // Finanzen: Händler und Kategorien, Abo-Erkennung, ausgebliebene Zahlungen, Rückfragen, Mail-Hinweise, Pläne und Ausblick.
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {createStore} from '../local-storage.mjs';
-import {createBank} from '../local-bank.mjs';
-import {createFinance,merchantOf,kindOf,enrich,detect,intervalFromGaps,nextDate,planRate,planCovered,upcoming,monthSummary,cumulative,addMonths,noisyText} from '../local-finance.mjs';
+import {createStore} from '../server/store/storage.ts';
+import {createBank} from '../server/bank/bank.ts';
+import {createFinance,merchantOf,kindOf,enrich,detect,intervalFromGaps,nextDate,planRate,planCovered,upcoming,monthSummary,cumulative,addMonths,noisyText} from '../server/finance/finance.ts';
 import {sampleRows} from './fixtures/finance-sample.mjs';
 
 // ---- Händler ----

@@ -1,5 +1,5 @@
-// Lesbare Texte und Stände für die Historie. Die Tabellen sind unverändert aus workspace.js übernommen, der Test
-// (tests/neu/historie.mjs) vergleicht sie mit der alten Ansicht. Ohne React und ohne eigene Importe.
+// Lesbare Texte und Stände für die Historie. Ohne React und ohne eigene Importe, damit der Test
+// (tests/neu/historie.mjs) sie direkt prüfen kann.
 
 export interface AuditItem { id: string; entity: string; entity_id: string; action: string; reason: string | null; created: string; has_before: 0 | 1; has_after: 0 | 1; subject: string | null }
 export type Snapshot = Record<string, unknown>;

@@ -1,10 +1,10 @@
-// Klarbuch als App auf dem iPhone, alte und neue Ansicht: Menüleiste unten, nichts breiter als der Bildschirm (auch in
+// Klarbuch als App auf dem iPhone: Menüleiste unten, nichts breiter als der Bildschirm (auch in
 // der Testumgebung mit echten Daten), Dateien öffnen in der App und lassen sich mit „Zurück“ schließen.
 import assert from 'node:assert/strict';
 import { neuTest } from '../fixtures/neu.mjs';
 
 const phones = [320, 375, 390, 428];
-/** Sichtbares, das über den Rand ragt, ohne in einem eigenen Rollbereich zu liegen. scrollWidth allein reicht nicht: Die alte Seite schneidet ab, das iPhone macht sie trotzdem breiter. */
+/** Sichtbares, das über den Rand ragt, ohne in einem eigenen Rollbereich zu liegen. scrollWidth allein reicht nicht: Schneidet eine Seite ab, macht das iPhone sie trotzdem breiter. */
 const tooWide = page => page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => {
   const box = el.getBoundingClientRect();
   if (!box.width || !box.height || (box.right <= screen.width + 1 && box.left >= -1) || el.closest('svg') !== null && el.tagName !== 'svg') return false;
@@ -12,12 +12,12 @@ const tooWide = page => page.evaluate(() => [...document.querySelectorAll('body 
   return true;
 }).map(el => el.tagName + '.' + el.className + ' bis ' + Math.round(el.getBoundingClientRect().right)));
 /** Mitte der Symbole und Beschriftungen, dazu die Zahlen an der Leiste. */
-const barOf = (page, selector) => page.evaluate(selector => {
-  const bar = document.querySelector(selector), rect = el => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; };
+const barOf = page => page.evaluate(() => {
+  const bar = document.querySelector('.bottom-bar'), rect = el => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; };
   const items = [...bar.children].filter(el => el.offsetWidth && !el.matches('.scan-button'));
-  return { bar: rect(bar), height: innerHeight, items: items.map(el => ({ name: el.textContent.trim(), icon: rect(el.querySelector('svg')), badges: [...el.querySelectorAll('.badge, .ws-badge, .ki-badge')].filter(b => b.offsetWidth).map(rect) })) };
-}, selector);
-function checkBar({ bar, height, items }, where, count = 5) {
+  return { bar: rect(bar), height: innerHeight, items: items.map(el => ({ name: el.textContent.trim(), icon: rect(el.querySelector('svg')), badges: [...el.querySelectorAll('.badge')].filter(b => b.offsetWidth).map(rect) })) };
+});
+function checkBar({ bar, height, items }, where, count = 4) {
   assert.equal(items.length, count, where + ': ' + count + ' Punkte'); assert.ok(Math.abs(bar.bottom - height) <= 1, where + ': Leiste sitzt unten');
   for (const { name, icon, badges } of items) {
     assert.ok(Math.abs(icon.top - items[0].icon.top) <= 1.5, where + ': „' + name + '“ sitzt nicht auf einer Höhe mit den anderen');
@@ -34,39 +34,24 @@ await neuTest('Handy als App: Leiste, Breite, Dateien mit „Zurück“', async 
     const page = await open('', { viewport: { width, height: 800 }, isMobile: true, hasTouch: true }), cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, topMax: 47, bottomMax: 34 } });
     await page.route('**/api/local/live-copy', route => route.fulfill({ json: { available: true, sourceAt: day + 'T03:41:00Z', info: { sourceAt: day + 'T03:41:00Z', invoices: 1, entries: 1, bank: 1 } } }));
-    for (const screen of ['overview', 'invoices', 'receipts', 'report', 'crm/customers']) {
+    for (const screen of ['overview', 'invoices', 'receipts', 'report', 'bank', 'crm/customers']) {
       await page.goto(server.origin + '/neu/' + screen); await page.locator('main h1').first().waitFor(); await page.waitForTimeout(250);
-      assert.deepEqual(await tooWide(page), [], 'neu, ' + screen + ', ' + width + ' px');
+      assert.deepEqual(await tooWide(page), [], screen + ', ' + width + ' px');
     }
-    checkBar(await barOf(page, '.bottom-bar'), 'neu, ' + width + ' px', 4);
+    checkBar(await barOf(page), width + ' px');
     // Zwei Punkte links, Scannen genau in der Mitte, zwei rechts.
     const order = await page.evaluate(() => [...document.querySelectorAll('.bottom-bar > *')].map(el => el.getAttribute('aria-label') ?? el.querySelector('.nav-name').textContent)), scan = await page.locator('.scan-button').boundingBox();
     assert.deepEqual(order, ['Übersicht', 'Belege', 'Beleg scannen', 'Rechnungen', 'Mehr']); assert.ok(Math.abs(scan.x + scan.width / 2 - width / 2) <= 1);
-    for (const screen of ['overview', 'invoices', 'receipts', 'bank', 'crm/customers']) {
-      await page.goto('about:blank'); await page.goto(server.origin + '/alt#seite=' + screen); await page.getByText('Testumgebung · Echte Daten').waitFor({ state: 'attached' }); await page.waitForTimeout(700);
-      assert.deepEqual(await tooWide(page), [], 'alt, ' + screen + ', ' + width + ' px');
-      if (screen !== 'crm/customers') {
-        await page.evaluate(() => document.querySelectorAll('.navmobile .bank-badge').forEach(badge => { badge.textContent = '5'; badge.classList.remove('hide'); }));
-        const bar = await barOf(page, '.navmobile'); checkBar(bar, 'alt, ' + screen + ', ' + width + ' px'); assert.ok(bar.items.some(item => item.badges.length));
-      }
-    }
     await page.context().close();
   }
 
-  // Die Hauptadresse öffnet die neue Ansicht, auch über ein altes Symbol auf dem Startbildschirm. Bankkonto steht im Blatt „Mehr“ vorn.
+  // Die Hauptadresse öffnet die Übersicht, auch über ein altes Symbol auf dem Startbildschirm. Bankkonto steht im Blatt „Mehr“ vorn.
   const home = await open('', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await home.goto(server.origin + '/#seite=bank'); await home.locator('.bottom-bar').waitFor(); assert.equal(new URL(home.url()).pathname, '/neu/');
   await home.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap(); const sheet = home.getByRole('dialog', { name: 'Mehr' }); assert.match(await sheet.locator('.sheet-links a').first().textContent(), /^Bankkonto/);
   await sheet.getByRole('link', { name: 'Bankkonto' }).tap(); await home.locator('main h1', { hasText: 'Bankkonto' }).waitFor(); assert.equal(await home.locator('.bottom-bar [aria-current]').textContent().then(text => text.startsWith('Mehr')), true);
 
-  // Alte Ansicht: Bild und PDF aus den Buchungen, Rechnungsentwurf als Vorschau. Kein neuer Tab, „Zurück“ schließt.
-  const old = await open('', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), dialog = old.locator('dialog.dv'), back = dialog.getByRole('button', { name: 'Zurück' });
-  await old.goto(server.origin + '/alt#seite=entries');
-  const links = old.locator('#allentries a[target="_blank"][href^="/api/file/"]:visible'); await links.first().waitFor();
-  for (let i = 0, count = await links.count(); i < count; i++) { await links.nth(i).tap(); await dialog.locator('img, iframe').waitFor(); const box = await back.boundingBox(); assert.ok(box.y >= 0 && box.height >= 44); await back.tap(); await dialog.waitFor({ state: 'hidden' }); }
-  assert.equal(old.context().pages().length, 1); assert.equal(new URL(old.url()).pathname, '/alt');
-
-  // Neue Ansicht: dasselbe, auch aus dem Menü einer Rechnung und mit der Zurück-Geste.
+  // Kein neuer Tab, „Zurück“ schließt. Auch aus dem Menü einer Rechnung und mit der Zurück-Geste.
   const page = await open('entries', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), viewer = page.getByRole('dialog', { name: 'Beleg' });
   await page.locator('.entry-row', { hasText: 'Beleg als PDF' }).first().tap(); await page.getByRole('link', { name: 'Beleg ansehen' }).tap(); await viewer.locator('iframe').waitFor();
   await page.waitForTimeout(80); await page.evaluate(() => history.back()); await viewer.waitFor({ state: 'detached' }); await page.getByRole('link', { name: 'Beleg ansehen' }).tap();

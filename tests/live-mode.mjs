@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {StripeClient,validateStripeKey,normalizeTransaction} from '../local-stripe.mjs';
-import {PaymentLinkClient,verifyWebhook} from '../local-payment-links.mjs';
+import {StripeClient,validateStripeKey,normalizeTransaction} from '../server/crm/stripe.ts';
+import {PaymentLinkClient,verifyWebhook} from '../server/crm/payment-links.ts';
 const keys={test:'rk_test_'+'a'.repeat(24),live:'rk_live_'+'b'.repeat(24)};
 for(const testing of [true,false]){
   const mode=testing?'test':'live',other=testing?'live':'test';let calls=0;

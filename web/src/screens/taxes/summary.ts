@@ -1,5 +1,5 @@
-// Kennzahlen der Steuerseite, unverändert aus income-tax.js übernommen. Die Steuer selbst rechnet der Server.
-import type { Scenario, TaxParts, TaxResult } from './types';
+// Kennzahlen der Steuerseite. Die Steuer selbst rechnet der Server.
+import type { Scenario, TaxParts, TaxResult } from './types.ts';
 
 /** Freibetrag der Gewerbesteuer für Einzelunternehmer. */
 export const TRADE_TAX_ALLOWANCE = 2450000;

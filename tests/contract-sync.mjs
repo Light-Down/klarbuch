@@ -1,5 +1,5 @@
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';
-import {createStore,sha,validateDatabase} from '../local-storage.mjs';import {settingsStore} from '../local-secrets.mjs';import {createContractSync} from '../local-contract-sync.mjs';import worker from '../dist/server/index.js';
+import {createStore,sha,validateDatabase} from '../server/store/storage.ts';import {settingsStore} from '../server/store/secrets.ts';import {createContractSync} from '../server/crm/contract-sync.ts';import worker from '../server/app/worker.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'contract-sync-')),store=createStore(root,temp),settings=settingsStore(store),pdf=Buffer.from('%PDF-1.7\nfake isolated contract\n%%EOF'),sourceId='fixture-source';
 const configOverride={url:'https://matchmaker-frankfurt.de/klarbuch-contract-sync.php',sourceId},origin='http://127.0.0.1:8787';
 settings.set('sender',{sender:'Test Sender',address:'Teststraße 1',taxId:'TEST',iban:'',email:'inhaber@matchmaker-frankfurt.de'});

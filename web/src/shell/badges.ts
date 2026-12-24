@@ -1,8 +1,8 @@
-// Zahlen an der Navigation, nach denselben Regeln wie in der alten Ansicht (workspace-ui.js, bank.js).
+// Zahlen an der Navigation.
 import { useMemo } from 'react';
-import { invoiceData, useRead } from '../api/client';
-import type { Entry, Invoice } from '../api/types';
-import { today } from '../lib/format';
+import { invoiceData, useRead } from '../api/client.ts';
+import type { Entry, Invoice } from '../api/types.ts';
+import { today } from '../lib/format.ts';
 import type { ScreenId } from './areas';
 
 export interface Badge { count: number; warn?: boolean; label: string }

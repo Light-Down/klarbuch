@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import worker from '../dist/server/index.js';
-import { createStore } from '../local-storage.mjs';
-import { createServices } from '../local-services.mjs';
-import { settingsStore, secretVault } from '../local-secrets.mjs';
-import { smtpProblem } from '../local-delivery.mjs';
+import worker from '../server/app/worker.ts';
+import { createStore } from '../server/store/storage.ts';
+import { createServices } from '../server/app/services.ts';
+import { settingsStore, secretVault } from '../server/store/secrets.ts';
+import { smtpProblem } from '../server/invoices/delivery.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-mailboxes-')), origin = 'http://127.0.0.1:8789';
 const store = createStore(root, temp + '/data'), settings = settingsStore(store), memory = new Map();
@@ -54,7 +54,7 @@ try {
   assert.equal((await brand(other.id)).from, 'info@example.org'); assert.equal((await brand(other.id)).passwordConfigured, true);
   await refused(() => call('invoice-profiles', { ...other, mailboxId: mailbox.id, password: 'neu' }), /Einstellungen → Postfächer/, 409);
   await refused(() => call('invoice-profiles', { ...other, mailboxId: 'gibt-es-nicht' }), /nicht mehr/, 409);
-  // Die alte Ansicht kennt das Feld nicht: Die Zuordnung bleibt.
+  // Fehlt das Feld: Die Zuordnung bleibt.
   const { mailboxId, ...old } = await brand(other.id); assert.equal(mailboxId, mailbox.id);
   await call('invoice-profiles', { ...old, name: 'Foto neu' }); assert.equal((await brand(other.id)).mailboxId, mailbox.id); assert.equal((await brand(other.id)).name, 'Foto neu');
 

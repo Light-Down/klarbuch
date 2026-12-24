@@ -1,4 +1,4 @@
-// Antwort von GET /api/local/finance (local-finance.mjs, view). Beträge in Cent, Tage 'JJJJ-MM-TT', Monate 'JJJJ-MM'.
+// Antwort von GET /api/local/finance (server/finance/finance.ts, view). Beträge in Cent, Tage 'JJJJ-MM-TT', Monate 'JJJJ-MM'.
 export type Interval = 'weekly' | 'biweekly' | 'fourweekly' | 'monthly' | 'quarterly' | 'halfyearly' | 'yearly';
 type Direction = 'in' | 'out';
 

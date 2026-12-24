@@ -1,6 +1,6 @@
 // Aufbewahrung der Sicherungen nach dem Sohn-Vater-Großvater-Prinzip, und verdichtete Sicherungs-ZIPs.
 import assert from 'node:assert/strict'; import { randomBytes } from 'node:crypto';
-import { backupsToRemove } from '../local-services.mjs'; import { zipStream } from '../zip-stream.mjs'; import { readZip } from '../local-zip.mjs';
+import { backupsToRemove } from '../server/app/services.ts'; import { zipStream } from '../server/store/zip-write.ts'; import { readZip } from '../server/store/zip-read.ts';
 const pad = n => String(n).padStart(2, '0');
 const name = (d, i = 0, test = false) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(i)}_abcdef12_Klarbuch${test ? '-Test' : ''}-Sicherung.zip`;
 const keptOf = (names, now) => { const drop = new Set(backupsToRemove(names, now)); return names.filter(n => !drop.has(n) && /Sicherung\.zip$/.test(n)).sort().reverse(); };

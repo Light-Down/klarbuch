@@ -8,8 +8,8 @@ Texte, Kommentare, Commits und Pull Requests sind auf Deutsch.
 ## Dieses Repository ist öffentlich
 
 - Nie einchecken: Kundennamen, echte Umsätze und Beträge, Kontodaten, Belege, Bildschirmfotos mit echten Daten, Schlüssel, Serveradressen.
-- Persönliches steht in `owner.local.json` (nicht im git, Vorlage `owner.example.json`), gelesen über `local-owner.mjs`. Neue persönliche Regeln dort als Feld anlegen, nicht im Code.
-- Zugänge liegen im Zugangsspeicher (`secretVault` in `local-secrets.mjs`), nie in Einstellungen oder Protokoll.
+- Persönliches steht in `owner.local.json` (nicht im git, Vorlage `owner.example.json`), gelesen über `server/app/owner.ts`. Neue persönliche Regeln dort als Feld anlegen, nicht im Code.
+- Zugänge liegen im Zugangsspeicher (`secretVault` in `server/store/secrets.ts`), nie in Einstellungen oder Protokoll.
 - Tests und Beispiele nur mit erfundenen Daten.
 - Nur den eigenen Branch pushen, nie `git push --all` oder `--tags`.
 
@@ -19,12 +19,12 @@ Node ≥ 24 ist Pflicht. Im Hauptordner npm benutzen; `web/` hat eine eigene `pa
 
 ```bash
 npm ci
-npm run build                     # Server-Teil und Oberfläche; vor jedem Test nötig, dist/ liegt nicht im git
+npm run build                     # Oberfläche; vor Browser-Tests nötig, dist/ liegt nicht im git
 node tests/<name>.mjs             # ein Test
-node tests/neu/<name>.mjs         # ein Bildschirm der neuen Oberfläche, im Browser
+node tests/neu/<name>.mjs         # ein Bildschirm, im Browser
 npm run test:all                  # bauen und alles ohne externe Dienste
 npm run probe                     # App mit Beispieldaten, getrennt von echten Daten (Port 8796)
-npm --prefix web run typecheck
+npm run typecheck                 # Server und Oberfläche
 ```
 
 - Einzelne Tests mit `KLARBUCH_OWNER_CONFIG=owner.example.json` starten, sonst lesen sie die eigene `owner.local.json`. `test:all` macht das selbst.
@@ -35,30 +35,29 @@ npm --prefix web run typecheck
 
 | Ort | Inhalt |
 | --- | --- |
-| `web/src/` | **Neue Oberfläche** unter `/neu`, Standard. Aufbau und Bedienregeln: `web/README.md`, vor Änderungen dort lesen |
-| `app.html`, `*.js` und `*.css` im Hauptordner | Alte Oberfläche unter `/alt`. Neue Funktionen nur in `web/` |
-| `local-server.mjs` | Einstieg: Port, Zugriffsschutz, Warteschlange, Zeitpläne |
-| `local-services.mjs` | Verdrahtet die `local-*.mjs` und verteilt `/api/local/…`; Sicherungen |
-| `worker.mjs` | Übrige `/api/…`: `ledger-server` (Buchungen), `invoices-v2` (Rechnungen), `assets-server` (Anlagen), `reports-server` (Berichte), `payments-correction` |
-| `local-storage.mjs`, `drizzle/` | SQLite, Dateien, Migrationen |
-| `local-bank.mjs`, `local-match.mjs`, `local-rules.mjs` | Bankabruf und Buchungsvorschläge, Abgleich Beleg/Abbuchung/Buchung, feste Regeln |
-| `local-receipt-ai.mjs`, `local-mail-receipts.mjs`, `local-mail-rules.mjs` | Belege einlesen, Belege aus E-Mails |
-| `local-ask*.mjs`, `local-ai-*.mjs` | „Frag Klarbuch“, KI-Helfer, Sammelaufträge, Verbrauch |
-| `income-tax-2026.mjs`, `tax-elster*.mjs`, `elster-lines.mjs`, `tax-controls.mjs` | Einkommensteuer (alle Jahre, `TAX_RULES`), ELSTER-Hilfe, Kleinunternehmer-Grenzen |
-| `invoice-*.mjs`, `einvoice.mjs`, `local-invoice-pdf.mjs`, `local-delivery.mjs` | Rechnungsbild, E-Rechnung, PDF, Versand |
-| `local-crm.mjs`, `local-contract-sync.mjs`, `local-stripe.mjs`, `local-payment-links.mjs` | Kunden, Verträge von der Website, Stripe-Zahlungen und Bezahllinks |
-| `local-finance.mjs` | Bereich Finanzen: Abos, Planung; liest Umsätze nur |
+| `web/src/` | Oberfläche unter `/neu`. Aufbau und Bedienregeln: `web/README.md`, vor Änderungen dort lesen |
+| `local-server.mjs` | Nur der Einstieg, lädt `server/app/main.ts`. Name und Ort bleiben, die Dienste starten diese Datei |
+| `server/app/` | `main` (Port, Zugriffsschutz, Warteschlange, Zeitpläne), `services` (verdrahtet alles, `/api/local/…`, Sicherungen), `worker` (übrige `/api/…`), `web` (liefert die Oberfläche) |
+| `server/store/`, `drizzle/` | SQLite, Dateien, Zugangsspeicher, ZIP, PDF, Jahresarchiv, Migrationen |
+| `server/books/` | Buchungen, Anlagen, Berichte, Einnahmenübersicht, Zahlungskorrektur |
+| `server/bank/` | Bankabruf und Buchungsvorschläge, Abgleich Beleg/Abbuchung/Buchung (`match`), feste Regeln (`rules`) |
+| `server/receipts/` | Belege einlesen, Belege aus E-Mails |
+| `server/ai/` | „Frag Klarbuch“, KI-Helfer, Sammelaufträge, Verbrauch |
+| `server/tax/` | Einkommensteuer (alle Jahre, `TAX_RULES`), ELSTER-Hilfe, Kleinunternehmer-Grenzen |
+| `server/invoices/` | Rechnungen, Rechnungsbild, E-Rechnung, PDF, Versand |
+| `server/crm/` | Kunden, Verträge von der Website, Stripe-Zahlungen und Bezahllinks |
+| `server/finance/` | Bereich Finanzen: Abos, Planung; liest Umsätze nur |
 
 Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 
-**Erzeugte Dateien** nie von Hand ändern: `dist/`, `night-base.css`, `light-base.css`, `atelier-theme.js`. Die Farben, Abstände und Schriften beider Oberflächen kommen aus dem Abschnitt „Tokens“ in `design2.css`. `DESIGN.md` beschreibt noch das frühere Design „Atelier“ und gilt dafür nicht.
+**TypeScript im Server:** Node führt die Dateien direkt aus, ohne Bauen. Deshalb Importe mit Endung `.ts`, `import type` für Typen und keine `enum`, `namespace` oder Parameter-Eigenschaften. `dist/` ist erzeugt, nie von Hand ändern. Farben, Abstände und Schriften stehen in `web/src/ui/tokens.css`.
 
 ## Regeln beim Buchen
 
 - Beträge sind ganze Cent. Das Datum ist der Tag in Berlin (`today()`, `berlinDate()`), nicht UTC.
 - Das Bankkonto ist die Quelle der Wahrheit. Belege aus E-Mails werden vorgemerkt und erst mit der Abbuchung gebucht. Zwei Abbuchungen sind zwei Zahlungen, auch bei gleichem Betrag am selben Tag.
 - Von allein wird nur gebucht, was eindeutig ist. Sonst schlägt Klarbuch etwas vor oder stellt eine Frage.
-- Bei anteiligen Buchungen steht „X €, davon N % geschäftlich“ im Vermerk; `grossOf` in `local-match.mjs` liest das. Wortlaut nicht ändern.
+- Bei anteiligen Buchungen steht „X €, davon N % geschäftlich“ im Vermerk; `grossOf` in `server/bank/match.ts` liest das. Wortlaut nicht ändern.
 - Änderungen an Buchungen, Rechnungen und Zahlungen kommen ins Protokoll (`audit`). Buchungen werden mit Grund storniert, nicht aus der Datenbank gelöscht.
 - Gespeichert wird mit `version`. Ist sie veraltet, lehnt der Server ab; das nicht umgehen.
 - Speichern, Buchen und Senden nie von selbst wiederholen, wenn die Antwort ausbleibt. Sonst gehen Rechnungen doppelt raus.
@@ -66,12 +65,12 @@ Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 
 ## Regeln im Server
 
-- **Migrationen:** Angewandte Dateien in `drizzle/` nie ändern, der Server startet sonst nicht (Prüfsumme). Immer eine neue Datei anlegen. Einige `local-*.mjs` legen ihre eigenen Tabellen beim Start selbst an.
-- **Warteschlange:** Anfragen laufen nacheinander. Langsame Arbeit hält sonst das Speichern auf. Wann ein Leseweg daneben laufen darf, steht in `local-lesen.mjs`.
+- **Migrationen:** Angewandte Dateien in `drizzle/` nie ändern, der Server startet sonst nicht (Prüfsumme). Immer eine neue Datei anlegen. Einige Module legen ihre eigenen Tabellen beim Start selbst an.
+- **Warteschlange:** Anfragen laufen nacheinander. Langsame Arbeit hält sonst das Speichern auf. Wann ein Leseweg daneben laufen darf, steht in `server/app/read-beside.ts`.
 - **Datenbank merken:** `currentDb(store)` benutzen, nicht `store.sqlite` festhalten. Nach dem Wiederherstellen einer Sicherung ist es eine andere Verbindung.
-- **Zeitstempel und Zähler** von Abrufen gehören in `local-runtime.mjs`, nicht in die Datenbank. Jede Änderung dort löst eine Sicherung aus.
+- **Zeitstempel und Zähler** von Abrufen gehören in `server/app/runtime.ts`, nicht in die Datenbank. Jede Änderung dort löst eine Sicherung aus.
 - **Netz:** Der Server lauscht nur auf `127.0.0.1`. Prüfung von Host und Herkunft nicht lockern.
-- **KI:** Summen rechnet Klarbuch, nie das Modell. Nachdenken zählt zu `max_tokens`, deshalb genug Platz lassen und `stop_reason` prüfen. Verbrauch über `local-ai-usage.mjs` melden.
+- **KI:** Summen rechnet Klarbuch, nie das Modell. Nachdenken zählt zu `max_tokens`, deshalb genug Platz lassen und `stop_reason` prüfen. Verbrauch über `server/ai/usage.ts` melden.
 - **Abhängigkeiten** im Hauptordner sparsam halten: Ändern sie sich, bricht der Rollout ab, bis sie auf dem Server von Hand installiert sind.
 
 ## Umgebungen und Rollout

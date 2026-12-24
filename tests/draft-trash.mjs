@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import worker from '../dist/server/index.js';import {createStore,berlinDate} from '../local-storage.mjs';import {createServices} from '../local-services.mjs';
+import worker from '../server/app/worker.ts';import {createStore,berlinDate} from '../server/store/storage.ts';import {createServices} from '../server/app/services.ts';
 const root=path.resolve(import.meta.dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-trash-')),origin='http://127.0.0.1:8789',date=berlinDate(),store=createStore(root,path.join(temp,'data')),env={DB:store.DB,BUCKET:store.BUCKET};
 const options={root,store,worker,origin,environment:{id:'test',testing:true},archiveRoot:path.join(temp,'archive'),driveRoot:null,paymentLinkOptions:{cliEnabled:false}},services=createServices(options);services.structure(date.slice(0,4));
 const req=(url,body)=>new Request(origin+url,{method:body===undefined?'GET':'POST',headers:{Origin:origin,...(body instanceof FormData?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)});

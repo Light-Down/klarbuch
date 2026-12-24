@@ -1,7 +1,7 @@
 // Vom Belegfoto zum Scan: öffnen, zuschneiden, als PDF verpacken.
-import { stamp } from '../image';
-import { sizeOf, straighten, type Corners } from './geometry';
-import { scanPdf } from './pdf';
+import { stamp } from '../image.ts';
+import { sizeOf, straighten, type Corners } from './geometry.ts';
+import { scanPdf } from './pdf.ts';
 
 // Fotos mit mehr Pixeln verkraftet eine Zeichenfläche auf dem iPhone nicht.
 const longSide = 2400, maxPixels = 12_000_000;

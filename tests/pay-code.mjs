@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import worker from '../dist/server/index.js';
-import { createStore, berlinDate } from '../local-storage.mjs';
-import { createServices } from '../local-services.mjs';
-import { invoiceHtml } from '../invoice-server.mjs';
+import worker from '../server/app/worker.ts';
+import { createStore, berlinDate } from '../server/store/storage.ts';
+import { createServices } from '../server/app/services.ts';
+import { invoiceHtml } from '../server/invoices/html.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-paycode-')), origin = 'http://127.0.0.1:8789', day = berlinDate(), store = createStore(root, path.join(temp, 'test'));
 const services = createServices({ root, store, worker, archiveRoot: path.join(temp, 'archive'), driveRoot: path.join(temp, 'drive'), environment: { id: 'test', testing: true }, origin, deliveryOptions: { vault: { get: async () => null, set: async () => {} }, transportFactory: () => { throw Error('kein Versand in diesem Test'); } } });

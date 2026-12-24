@@ -1,9 +1,9 @@
 // Daten und Änderungen, die alle drei CRM-Bildschirme brauchen.
 import { useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, useAction, useApi } from '../../api/client';
+import { api, useAction, useApi } from '../../api/client.ts';
 import { confirm } from '../../ui';
-import type { Crm, Project } from './crm';
+import type { Crm, Project } from './crm.ts';
 
 /** Ein Weg für alle CRM-Bildschirme. Neue Anfragen erscheinen ohne Neuladen; im Hintergrund wird nicht abgefragt. */
 export const useCrm = () => useApi<Crm>('local/crm', { refetchInterval: 15_000 });

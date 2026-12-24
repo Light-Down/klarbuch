@@ -1,5 +1,5 @@
-// Kennzahlen der Übersicht. Gleiche Rechnung wie in der alten Ansicht (overview2.js), ohne React, damit Tests sie direkt prüfen.
-import type { BankNotes, Entry, Invoice, InvoiceData } from '../../api/types';
+// Kennzahlen der Übersicht. Ohne React, damit Tests sie direkt prüfen.
+import type { BankNotes, Entry, Invoice, InvoiceData } from '../../api/types.ts';
 import { daysBetween, euro, monthNames } from '../../lib/format.ts';
 import { missesReceipt } from '../entries/list.ts';
 

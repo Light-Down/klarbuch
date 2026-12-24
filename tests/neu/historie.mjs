@@ -1,31 +1,24 @@
-// Historie: Texte wie in der alten Ansicht, Vorher/Nachher, Suche, Filter und Weiterblättern.
+// Historie: Texte, Vorher/Nachher, Suche, Filter und Weiterblättern.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { root } from '../fixtures/beispiel-server.mjs';
-import { checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
 import { auditAction, auditEntity, auditGroups, auditMatches, auditSubject, snapshotDiff, snapshotFields } from '../../web/src/screens/history/audit.ts';
 
 const money = cent => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cent / 100);
-// Die Funktionen der alten Ansicht stehen in den ersten Zeilen von workspace.js.
-const source = fs.readFileSync(path.join(root, 'workspace.js'), 'utf8'), head = source.slice(0, source.indexOf('let workspaceData'));
-const old = vm.runInNewContext(head + ';({snapshotDetails,auditAction,auditEntity,auditSubject,auditActionLabels,auditEntityLabels})', { money, esc: String, encodeURIComponent });
-for (const action of [...Object.keys(old.auditActionLabels), 'apply_invoice', 'apply_neue_sache', 'irgend_was']) for (const entity of [...Object.keys(old.auditEntityLabels), 'neue_sache']) {
-  assert.equal(auditAction({ action, entity }), old.auditAction({ action, entity })); assert.equal(auditEntity(entity), old.auditEntity(entity));
-}
-for (const subject of ['tax:2026', 'income-tax/2026', 'payroll-evidence:2025', 'Kamera Beispiel']) assert.equal(auditSubject({ subject, entity_id: 'x' }).name, old.auditSubject(subject));
+const entities = Object.values(auditGroups).flatMap(group => group.entities); assert.equal(new Set(entities).size, entities.length, 'jede Art gehört zu genau einem Filter');
+const actions = ['create', 'correct', 'void', 'create_draft', 'delete_draft', 'issue', 'payment', 'refund', 'cancel', 'upload', 'update', 'save', 'archive', 'receipt', 'sent', 'failed', 'unknown', 'prepared', 'queued', 'sending', 'import', 'import_contract', 'withdrawal', 'historical_income', 'income_tax_update', 'payroll_import', 'apply_invoice', 'apply_neue_sache', 'irgend_was'];
+assert.equal(abdruck([...entities, 'neue_sache'].map(entity => [auditEntity(entity), actions.map(action => auditAction({ action, entity }))])), 'd688f7806c4c985c');
+assert.deepEqual(['tax:2026', 'income-tax/2026', 'payroll-evidence:2025', 'Kamera Beispiel'].map(subject => auditSubject({ subject, entity_id: 'x' }).name), ['Kleinunternehmer-Grenzen 2026', 'Steuerplanung 2026', 'Gehaltsnachweise 2025', 'Kamera Beispiel']);
 assert.deepEqual(auditSubject({ subject: null, entity_id: 'payment:0123456789abcdef0123' }), { name: 'Kennung 01234567…', internal: 'payment:0123456789abcdef0123' });
-for (const value of [
+const shown = [
   { description: 'Studiomiete', type: 'expense', classification: 'private', amount: 12050, category: 'Miete', archived: 1, note: '' },
   { number: 'RE-1', status: 'partial', kind: 'final', total: 99999, data: JSON.stringify({ customer: 'Thea Muster', sender: 'Erika Beispiel' }) },
   { startYear: 2026, priorTurnover: 0, estimatedTax: 5, paidAdvances: 100 }, { name: 'Kamera', cost: 129900, method: 'linear', years: 7, business_percent: 80, archived: 0 }, {}
-]) {
-  const rows = [...old.snapshotDetails(value, 'id', 'after').matchAll(/<span>([^<]*)<\/span><span style="[^"]*">([^<]*)<\/span>/g)].map(match => [match[1], match[2]]);
-  assert.deepEqual(snapshotFields(value).map(field => [field.label, field.kind === 'money' ? money(field.value) : String(field.value)]), rows);
-}
+].map(value => snapshotFields(value).map(field => [field.label, field.kind === 'money' ? money(field.value) : String(field.value)]));
+assert.equal(abdruck(shown), 'b79def6d4f9777cc');
 assert.deepEqual(snapshotDiff({ amount: 100, note: 'a' }, { amount: 200, note: 'a', category: 'Miete' }).filter(row => row.changed).map(row => row.key), ['amount', 'category']);
-const known = Object.values(auditGroups).flatMap(group => group.entities); assert.deepEqual([...known].sort(), Object.keys(old.auditEntityLabels).sort(), 'jede Art gehört zu genau einem Filter');
 assert.ok(auditMatches({ entity: 'entry', action: 'void', subject: 'Miete', entity_id: '1', reason: 'doppelt' }, 'buchungen', 'miete DOPPELT'));
 
 await neuTest('Historie', async ({ server, api, open, phone }) => {

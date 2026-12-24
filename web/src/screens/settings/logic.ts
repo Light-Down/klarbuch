@@ -1,5 +1,5 @@
 // Regeln und Texte der Einstellungen ohne React, geprüft in tests/neu/einstellungen.mjs.
-import type { Brand, FullStatus, LinkPayment, OnlineObject, StripeRow, TemplateKind, Templates } from './types';
+import type { Brand, FullStatus, LinkPayment, OnlineObject, StripeRow, TemplateKind, Templates } from './types.ts';
 
 /** Stripe-Konto nur gekürzt zeigen: acct_1ABC…WXYZ wird zu acct_…WXYZ. */
 export const maskAccount = (account: string | null | undefined) => { const text = account ?? ''; return text.length > 12 ? text.slice(0, 5) + '…' + text.slice(-4) : text; };

@@ -1,4 +1,4 @@
-// Bildschirme, die es in der neuen Oberfläche schon gibt. Alles, was hier fehlt, öffnet die Navigation in der alten Ansicht.
+// Alle Bildschirme der Oberfläche.
 //
 // Neuer Bildschirm: Datei web/src/screens/<name>/screen.tsx mit einem default-Export anlegen, <name> wie in
 // shell/areas.tsx (z. B. screens/crm/leads/screen.tsx). Mehr ist nicht nötig, eingetragen wird er von selbst.
@@ -13,7 +13,7 @@ const files = new Map(Object.entries(import.meta.glob<Module>('./**/screen.tsx')
 // Große Teile, die ein Bildschirm erst beim Öffnen nachlädt.
 const parts = Object.values(import.meta.glob(['./invoices/editor/Editor.tsx', './invoices/send/SendDialog.tsx', './receipts/scan/ScanDialog.tsx', './ki/ask/AskPanel.tsx']));
 
-export const screens: Partial<Record<ScreenId, LazyExoticComponent<ComponentType<ScreenProps>>>> = {};
+export const screens = {} as Record<ScreenId, LazyExoticComponent<ComponentType<ScreenProps>>>;
 const enter = (id: ScreenId) => { screens[id] = lazy(() => loadScreen(id)); };
 
 /** Lädt einen Bildschirm vor, z. B. beim Berühren eines Links. Nach einem Abbruch der Verbindung klappt der nächste Versuch. */

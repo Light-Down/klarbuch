@@ -1,12 +1,12 @@
-// Neue Oberfläche unter /neu im echten Browser, mit erfundenen Beispieldaten: Auslieferung, Navigation, Wechsel
-// zwischen alter und neuer Ansicht, Hell/Dunkel, Zahlen an der Navigation, Handy, beide Umgebungen, Tailscale.
+// Neue Oberfläche unter /neu im echten Browser, mit erfundenen Beispieldaten: Auslieferung, Navigation,
+// Hell/Dunkel, Zahlen an der Navigation, Handy, beide Umgebungen, Tailscale.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { launchBrowser, root, seed, startServer } from './fixtures/beispiel-server.mjs';
-import { createNeu, isNeu } from '../local-neu.mjs';
+import { createNeu, isNeu } from '../server/app/web.ts';
 
 const ports = { test: 18801, main: 18802, own: 18803 };
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-neu-')), servers = [];
@@ -45,7 +45,7 @@ try {
     if (file.startsWith('/neu/')) assert.equal((await raw(ports.test, file, { 'If-None-Match': first.headers.etag })).status, 304, file + ' wird nicht doppelt geladen');
   }
   for (const bad of ['/neu/assets/fehlt.js', '/neu/gibtsnicht.png']) assert.equal((await raw(ports.test, bad)).status, 404, bad);
-  for (const bad of ['/neu/../local-owner.mjs', '/neu/assets/../../../package.json', '/neu/assets/..%2f..%2f..%2fpackage.json', '/neu/%2e%2e/%2e%2e/owner.example.json']) {
+  for (const bad of ['/neu/../server/app/owner.ts', '/neu/assets/../../../package.json', '/neu/assets/..%2f..%2f..%2fpackage.json', '/neu/%2e%2e/%2e%2e/owner.example.json']) {
     const { text } = await raw(ports.test, bad); assert.ok(!text.includes('"dependencies"') && !text.includes('deployHosts') && !text.includes('ownerText'), bad + ' gibt nichts preis');
   }
   // Ein Code-Stand: Buchhaltung und Testumgebung laden dieselben Dateien.
@@ -67,7 +67,7 @@ try {
   tab.on('request', request => requests.push(request.method() + ' ' + new URL(request.url()).pathname));
   await tab.goto(test.origin + '/neu/');
 
-  // Daten aus der vorhandenen API, nur lesend und ohne Dateien der alten Seite.
+  // Daten aus der vorhandenen API, nur lesend.
   const [entries, invoices] = await Promise.all([test.api('/api/entries'), test.api('/api/invoices')]);
   const cent = text => Number(text.replace(/[^\d,-]/g, '').replace(',', '')), openCard = page => page.locator('.ov-kpi', { hasText: 'Offene Rechnungen' }).locator('.ko-kpi__value');
   const year = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }).slice(0, 4), business = entries.filter(entry => entry.date.startsWith(year) && entry.classification !== 'private');
@@ -81,15 +81,11 @@ try {
   const foreign = requests.filter(request => !/^GET \/(?:neu\/|api\/|brand\/)/.test(request) && !request.endsWith('favicon.ico'));
   assert.deepEqual(foreign, ['POST /api/local/refresh'], 'nur /neu, /brand und lesende /api-Aufrufe, dazu einmal Aktualisieren beim Öffnen');
 
-  // Zahlen an der Navigation stimmen mit der alten Ansicht überein.
-  const badge = (scope, name, selector) => scope.locator(`button:has-text("${name}") ${selector}, a:has-text("${name}") ${selector}`).first().textContent();
-  const fresh = {}; for (const name of ['Rechnungen', 'Belege', 'Bankkonto']) fresh[name] = await badge(tab.locator('.sidebar'), name, '.badge');
-  // Bankkonto gegen die API: In der alten Ansicht überschreibt die KI-Zahl diese Zahl (beide tragen .ki-badge).
-  assert.equal(fresh.Bankkonto, String((await test.api('/api/local/bank')).transactions.filter(row => row.status === 'open').length)); delete fresh.Bankkonto;
-  const old = await open(); await old.goto(test.origin + '/alt');
-  for (const [name, value] of Object.entries(fresh)) await old.waitForFunction(([label, count]) => [...document.querySelectorAll('aside button')].some(b => b.textContent.includes(label) && b.querySelector('.ws-badge:not(.hide)')?.textContent.trim() === count), [name, value], { timeout: 10000 }).catch(() => { throw Error('Zahl an „' + name + '“ weicht ab: neu ' + value); });
+  // Zahlen an der Navigation gegen die API
+  const badge = name => tab.locator(`.sidebar a:has-text("${name}") .badge`).first().textContent();
+  assert.equal(await badge('Bankkonto'), String((await test.api('/api/local/bank')).transactions.filter(row => row.status === 'open').length));
 
-  // Hell/Dunkel: sofort wirksam, bleibt nach dem Neuladen, gilt auch in der alten Ansicht und umgekehrt.
+  // Hell/Dunkel: sofort wirksam, bleibt nach dem Neuladen.
   const theme = p => p.evaluate(() => document.documentElement.dataset.theme);
   assert.equal(await theme(tab), 'dark');
   const darkBackground = await tab.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -100,13 +96,7 @@ try {
   await tab.emulateMedia({ colorScheme: 'dark' }); await tab.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 3000 });
   await tab.emulateMedia({ colorScheme: 'light' }); await tab.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 3000 });
 
-  // Sprungziele der alten Ansicht (gleiche Darstellung) und der Weg zurück.
-  const oldPage = name => tab.waitForFunction(id => document.getElementById(id)?.classList.contains('active') || document.querySelector(`[data-page="${id}"].active, [data-crm-tab="${id}"].active, [data-crm-tab="${id}"][aria-selected="true"], [data-crm-tab="${id}"][aria-pressed="true"]`), name, { timeout: 10000 });
-  await tab.goto(test.origin + '/alt#seite=entries'); await oldPage('entries'); assert.equal(await theme(tab), 'light');
-  await tab.locator('aside').getByRole('link', { name: 'Neue Ansicht' }).click(); await tab.waitForURL(test.origin + '/neu/');
-  await tab.goto(test.origin + '/alt#seite=crm/customers'); await oldPage('customers');
   await tab.goto(test.origin + '/neu/gibt-es-nicht'); await tab.getByRole('heading', { name: 'Übersicht', exact: true }).waitFor();
-  await tab.locator('.sidebar').getByRole('link', { name: 'Zurück zur alten Ansicht' }).click(); await tab.waitForURL(url => url.pathname === '/alt'); await oldPage('overview');
 
   // Gelöschte Entwürfe zählen nicht mit.
   await tab.route('**/api/invoices', async route => { const response = await route.fetch(), rows = await response.json(); await route.fulfill({ response, json: [...rows, { ...rows.find(row => row.number && row.remaining > 0), id: 'papierkorb', data: JSON.stringify({ ...JSON.parse(rows.find(row => row.number && row.remaining > 0).data), draftDeletedAt: '2026-01-01' }) }] }); });
@@ -123,15 +113,14 @@ try {
   assert.equal(await mainTab.locator('.environment [aria-current=page] strong').textContent(), 'Buchhaltung'); assert.equal(await mainTab.locator('.test-badge').count(), 0);
   await mainTab.keyboard.press('Escape'); assert.equal(await mainTab.locator('.environment').getAttribute('open'), null);
 
-  // Handy: nichts ragt über den Rand, „Mehr“ enthält alles Übrige, Wechsel in beide Richtungen.
+  // Handy: nichts ragt über den Rand, „Mehr“ enthält alles Übrige.
   const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await phone.goto(test.origin + '/neu/');
   await phone.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap(); await phone.locator('dialog[open]').getByRole('link', { name: 'Einstellungen' }).waitFor();
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   // Gerät gedreht oder Fenster vergrößert: Das Blatt schließt sich, die Seite bleibt bedienbar.
   await phone.setViewportSize({ width: 1000, height: 700 }); await phone.locator('dialog[open]').waitFor({ state: 'detached' });
   await phone.setViewportSize({ width: 390, height: 844 }); await phone.locator('.bottom-bar').getByRole('button', { name: 'Mehr' }).tap();
-  await phone.locator('dialog[open]').getByRole('link', { name: 'Zurück zur alten Ansicht' }).tap(); await phone.waitForURL(url => url.pathname === '/alt');
-  await phone.locator('.kb-more').tap(); await phone.getByRole('link', { name: 'Neue Ansicht' }).tap(); await phone.waitForURL(test.origin + '/neu/');
+  await phone.locator('dialog[open]').waitFor();
 
   // Eigene Texte mit Sonderzeichen machen das gebaute Skript nicht kaputt.
   const ownTab = await open(); await ownTab.goto(own.origin + '/neu/'); await ownTab.locator('.ov-recent h2').waitFor();
@@ -141,7 +130,7 @@ try {
   // Fehler beim Laden: verständliche Meldung statt leerer Seite.
   const broken = await browser.newPage(); await broken.route('**/api/entries', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Testfehler"}' }));
   await broken.goto(test.origin + '/neu/'); await broken.getByRole('alert').waitFor({ timeout: 20000 });
-  console.log('PASS: /neu ausgeliefert, ohne alte Dateien, Navigation und Wechsel alt/neu, Hell/Dunkel, Zahlen wie in der alten Ansicht, beide Umgebungen, Handy, Tailscale, eigene Texte');
+  console.log('PASS: /neu ausgeliefert, Navigation, Hell/Dunkel, Zahlen, beide Umgebungen, Handy, Tailscale, eigene Texte');
 } finally {
   await browser?.close(); await Promise.all(servers.map(server => server.stop())); fs.rmSync(temp, { recursive: true, force: true });
 }

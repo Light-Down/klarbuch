@@ -1,5 +1,5 @@
 // Änderungen an der Steuerplanung ohne React: Homeoffice-Tage und Lohnmonate.
-import type { MonthField, TaxInput, TaxMonth } from './types';
+import type { MonthField, TaxInput, TaxMonth } from './types.ts';
 
 export const HOME_OFFICE_MAX_DAYS = 210;
 /** Gesamtbrutto, Steuer-Brutto und Minijob-Brutto bleiben leer, wenn sie fehlen: Eine 0 wäre dort eine falsche Angabe. */

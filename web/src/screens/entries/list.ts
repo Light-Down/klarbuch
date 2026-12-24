@@ -1,5 +1,5 @@
 // Buchungen filtern, summieren und nach Monaten ordnen. Ohne React, damit ein Node-Test die Regeln direkt prüfen kann.
-import type { Entry, Invoice } from '../../api/types';
+import type { Entry, Invoice } from '../../api/types.ts';
 
 export type TypeFilter = 'all' | Entry['type'];
 /** year: 'JJJJ' oder 'alle'; month: 'JJJJ-MM' oder leer. */

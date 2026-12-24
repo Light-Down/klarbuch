@@ -1,6 +1,6 @@
 // Belegfoto zuschneiden: Rechnung für die Ecken, PDF mit dem Foto darin, Erkennung und Ecken von Hand im Browser.
 import assert from 'node:assert/strict';
-import { scannedImage } from '../../local-receipt-ai.mjs';
+import { scannedImage } from '../../server/receipts/receipt-ai.ts';
 import { moveCorner, sizeOf, straighten, turn, usable, whole, widen } from '../../web/src/screens/receipts/scan/geometry.ts';
 import { scanPdf } from '../../web/src/screens/receipts/scan/pdf.ts';
 import { makePdf, photographReceipt, read, startAi } from '../fixtures/belege-ki.mjs';

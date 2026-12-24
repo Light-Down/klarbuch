@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { encodingFor } from '../../local-packen.mjs';
-import { createStore } from '../../local-storage.mjs';
-import { readBeside } from '../../local-lesen.mjs';
+import { encodingFor } from '../../server/app/pack.ts';
+import { createStore } from '../../server/store/storage.ts';
+import { readBeside } from '../../server/app/read-beside.ts';
 import { root } from '../fixtures/beispiel-server.mjs';
 import { checkLayout, neuTest } from '../fixtures/neu.mjs';
 import { openDatabase, seedMany } from '../fixtures/viele-daten.mjs';
@@ -42,7 +42,6 @@ for (const [id, files] of Object.entries(JSON.parse(fs.readFileSync(path.join(we
 }
 
 const raw = (origin, pathname, headers = {}) => new Promise((resolve, reject) => http.get(origin + pathname, { headers }, response => { const chunks = []; response.on('data', chunk => chunks.push(chunk)); response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) })); }).on('error', reject));
-const neu = { 'X-Klarbuch-Ansicht': 'neu' };
 
 // Steht für alles, was lange dauert: Claude antwortet erst, wenn der Test es erlaubt.
 let asked = 0, free = false; const waiting = [], answer = () => { free = true; for (const send of waiting.splice(0)) send(); };
@@ -65,9 +64,9 @@ try { await neuTest('Tempo: Ausliefern, Abrufe, Warteschlange, Verbindungsabbruc
     const small = await raw(origin, script, { 'Accept-Encoding': accept });
     assert.equal(small.headers['content-encoding'], accept); assert.equal(small.headers.vary, 'Accept-Encoding'); assert.match(small.headers['cache-control'], /max-age=31536000, immutable/); assert.ok(small.body.length < plain.body.length / 2.5); assert.ok(unpack(small.body).equals(plain.body));
   }
-  // Daten: nur für die neue Oberfläche gepackt, Inhalt gleich
-  const entries = await raw(origin, '/api/entries', { 'Accept-Encoding': 'br' }), small = await raw(origin, '/api/entries', { 'Accept-Encoding': 'br', ...neu });
-  assert.equal(entries.headers['content-encoding'], undefined, 'die alte Ansicht bekommt dieselbe Antwort wie bisher'); assert.equal(entries.headers['cache-control'], small.headers['cache-control']);
+  // Daten: gepackt, Inhalt gleich
+  const entries = await raw(origin, '/api/entries'), small = await raw(origin, '/api/entries', { 'Accept-Encoding': 'br' });
+  assert.equal(entries.headers['cache-control'], small.headers['cache-control']);
   assert.equal(small.headers['content-encoding'], 'br'); assert.ok(small.body.length < entries.body.length / 4); assert.ok(zlib.brotliDecompressSync(small.body).equals(entries.body));
 
   // Lesen neben der Warteschlange: Während dort eine lange Aufgabe läuft (hier ein Kategorie-Vorschlag von Claude), antworten die Lesewege sofort, mit demselben Inhalt.
@@ -78,22 +77,21 @@ try { await neuTest('Tempo: Ausliefern, Abrufe, Warteschlange, Verbindungsabbruc
   await api('/api/local/finance'); // merkt sich beim ersten Mal die erkannten Abos
   const { db } = openDatabase(server.dataDir), stand = () => db.prepare('PRAGMA data_version').get().data_version, before = Object.fromEntries(await Promise.all(reads.map(async item => [item, same((await raw(origin, '/api/' + item)).body)])));
   asked = 0; const written = stand(), question = api('/api/local/assist/category', { type: 'expense', description: 'Völlig Unbekanntes', amount: 5, categories: ['Material', 'Miete'] }); for (let i = 0; !asked && i < 250; i++) await new Promise(resolve => setTimeout(resolve, 20)); assert.ok(asked, 'die lange Aufgabe läuft');
-  let oldDone = false; const old = raw(origin, '/api/entries').then(result => { oldDone = true; return result; });
   try { for (const item of reads) {
-    const result = await Promise.race([raw(origin, '/api/' + item, neu), new Promise((_, reject) => setTimeout(reject, 3000, Error(item + ' wartet in der Schlange')))]);
+    const result = await Promise.race([raw(origin, '/api/' + item), new Promise((_, reject) => setTimeout(reject, 3000, Error(item + ' wartet in der Schlange')))]);
     assert.equal(result.status, 200, item); assert.equal(same(result.body), before[item], item);
   }
-  assert.equal((await raw(origin, '/api/audit/fehlt', neu)).status, 404); assert.equal((await raw(origin, '/api/entries', { ...neu, Origin: 'https://example.com' })).status, 403);
-  assert.equal(stand(), written, 'Lesen ändert nichts an der Datenbank'); assert.equal(oldDone, false, 'die alte Ansicht wartet wie bisher'); }
+  assert.equal((await raw(origin, '/api/audit/fehlt')).status, 404); assert.equal((await raw(origin, '/api/entries', { Origin: 'https://example.com' })).status, 403);
+  assert.equal(stand(), written, 'Lesen ändert nichts an der Datenbank'); }
   finally { answer(); } // sonst käme der Server nach einem Fehler nie zur Ruhe
-  await question; assert.equal((await old).status, 200); db.close();
-  // „Frag Klarbuch“ hält nichts auf: Während Claude antwortet, lässt sich speichern, auch aus der alten Ansicht.
+  await question; db.close();
+  // „Frag Klarbuch“ hält nichts auf: Während Claude antwortet, lässt sich speichern.
   asked = 0; free = false; const thinking = api('/api/local/ask', { question: 'Wie viele Rechnungen sind offen?', history: [] }); for (let i = 0; !asked && i < 250; i++) await new Promise(resolve => setTimeout(resolve, 20)); assert.ok(asked, 'die Frage an Claude läuft');
   try { await Promise.race([api('/api/month-note?month=' + month, { note: 'Während der Frage gespeichert', agreedAmount: 0, transferredAmount: 0 }), new Promise((_, reject) => setTimeout(reject, 3000, Error('Speichern wartet auf Claude')))]); } finally { answer(); }
   assert.equal((await thinking).answer, 'Fertig.'); assert.equal((await api('/api/month-note?month=' + month)).note, 'Während der Frage gespeichert');
   // Eigene Änderungen sind sofort zu sehen.
   const form = new FormData(); for (const [key, value] of Object.entries({ date: month + '-01', description: 'Eben gebucht', type: 'expense', amount: '12.5', category: 'Material', classification: 'operating', turnover: '0' })) form.set(key, value);
-  await api('/api/entries', form); assert.ok(JSON.parse((await raw(origin, '/api/entries', neu)).body).some(entry => entry.description === 'Eben gebucht'));
+  await api('/api/entries', form); assert.ok(JSON.parse((await raw(origin, '/api/entries')).body).some(entry => entry.description === 'Eben gebucht'));
 
   // Start: jeder Datenweg einmal, Dateien beim zweiten Mal gar nicht mehr
   const small390 = await phone('settings'), calls = []; await small390.locator('main h1').waitFor(); small390.on('request', request => calls.push(new URL(request.url()).pathname));

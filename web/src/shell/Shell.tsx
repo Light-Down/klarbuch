@@ -4,7 +4,7 @@ import { environment } from '../lib/environment';
 import { dateTime } from '../lib/format';
 import { followLink, pathOf } from '../lib/router';
 import { AskButton, AskHost } from '../screens/ki/ask/AskButton';
-import { allItems, areas, Icon, oldView, mobileItems, settingsItem, type NavItem, type ScreenId } from './areas';
+import { allItems, areas, Icon, mobileItems, settingsItem, type NavItem, type ScreenId } from './areas';
 import { useBadges } from './badges';
 import { ConnectionNote } from './Connection';
 import { EnvironmentPicker } from './EnvironmentPicker';
@@ -38,7 +38,6 @@ function TestBadge() {
 export function Shell({ screen, children }: { screen: ScreenId; children: ReactNode }) {
   const [areaId, setAreaId] = useState(() => areaOf(screen).id), badges = useBadges(), [more, setMore] = useState(false);
   const area = areas.find(item => item.id === areaId)!, name = allItems.find(item => item.id === screen)!.name;
-  const old = <a className="button" href={oldView(screen)}>Zurück zur alten Ansicht</a>;
   const link = (item: NavItem, onFollow?: () => void) => <NavLink key={item.id} item={item} current={item.id === screen} badge={badges[item.id]} {...(onFollow && { onFollow })} />;
 
   useRefreshOnOpen();
@@ -60,7 +59,7 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
         <nav className="nav" aria-label={area.name}>
           {area.groups.map((group, index) => <div className="nav-group" key={index}>{group.map(item => link(item))}</div>)}
         </nav>
-        <div className="sidebar-bottom">{old}{link(settingsItem)}</div>
+        <div className="sidebar-bottom">{link(settingsItem)}</div>
       </aside>
 
       <header className="topbar">
@@ -85,7 +84,7 @@ export function Shell({ screen, children }: { screen: ScreenId; children: ReactN
           {badges.bank && badges.bank.count > 0 && <span className="badge" aria-label={badges.bank.label}>{badges.bank.count}</span>}
         </button>
       </nav>
-      {more && <MoreSheet onClose={() => setMore(false)} link={link} old={old} />}
+      {more && <MoreSheet onClose={() => setMore(false)} link={link} />}
       <ScanHost />
       <FileHost />
       <AskHost area={areaId} />

@@ -7,7 +7,7 @@ const isLoadError = (error: unknown) => error instanceof Error && /dynamically i
 
 interface State { failed: 'no' | 'load' | 'broken' }
 
-/** Fängt Fehler eines Bildschirms ab. Navigation und Rückweg zur alten Ansicht bleiben benutzbar. */
+/** Fängt Fehler eines Bildschirms ab. Die Navigation bleibt benutzbar. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   override state: State = { failed: 'no' };
   static getDerivedStateFromError = (error: unknown): State => ({ failed: isLoadError(error) ? 'load' : 'broken' });

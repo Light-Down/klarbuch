@@ -8,7 +8,7 @@ export const percent = (share: number) => Math.round(share * 100) + ' %';
 /** 'claude-haiku-5-5' wird zu „Haiku 5.5“. */
 export const modelName = (id: string) => id.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2').replace(/^./, letter => letter.toUpperCase());
 
-/** Betrag in Cent, der bei einem Anteil gebucht wird. Gleiche Rundung wie beim Buchen im Server (local-bank.mjs). */
+/** Betrag in Cent, der bei einem Anteil gebucht wird. Gleiche Rundung wie beim Buchen im Server (server/bank/bank.ts). */
 export const shareOf = (cent: number, share: number) => Math.round(Math.abs(cent) * share / 100);
 /** Ganze Prozent von 1 bis 100, sonst null. */
 export function parseShare(text: string) {

@@ -2,9 +2,9 @@
 // Versionen stimmen; hat der Server den Entwurf inzwischen selbst geändert, werden nur die eigenen Felder darübergelegt.
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError } from '../../api/client.ts';
 import { toast } from '../../ui';
-import type { Draft, DraftFields, ReceiptState } from './types';
+import type { Draft, DraftFields, ReceiptState } from './types.ts';
 
 const listPath = 'local/receipt-ai', pause = 600;
 

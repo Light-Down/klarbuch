@@ -1,7 +1,7 @@
 // Bankkonto-Seite: lesbare Kurzfassung je Umsatz statt rohem Verwendungszweck.
 import assert from 'node:assert/strict';
-import { readable, tidyText } from '../local-bank.mjs';
-import { fxCandidates } from '../local-receipt-ai.mjs';
+import { readable, tidyText } from '../server/bank/bank.ts';
+import { fxCandidates } from '../server/receipts/receipt-ai.ts';
 
 const paypal = 'PayPal Europe S.a.r.l. et Ci';
 const apple = readable({ party: paypal, amount: -99, text: '1050000000004/PP.7491.PP/. Apple Services, Ihr Einkauf bei Apple Services PayPal Europe S.a.r.l. et Cie S.C.A 1050000000004/PP.7491.PP/. Apple Se rvices, Ihr Einkauf bei Apple Servi ces End-to-End-Ref.: 1050000000004 Mandatsref: MANDAT0000TST Gläubiger-ID: LU96ZZZ0000000000000000058 SEPA-BASISLASTSCHRIFT wiederholend' }, { kind: 'expense', description: 'Apple Services Abo', category: 'Software & Abos', share: 100 });

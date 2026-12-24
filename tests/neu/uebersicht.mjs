@@ -1,4 +1,4 @@
-// Übersicht: gleiche Beträge wie in der alten Ansicht, Aufgaben, Jahresverlauf mit Monatsklick, Grenzen, Ausfall einer Quelle.
+// Übersicht: Beträge auf den Cent, Aufgaben, Jahresverlauf mit Monatsklick, Grenzen, Ausfall einer Quelle.
 import assert from 'node:assert/strict';
 import { bills, cashflow, focusMonth, invoiceTodos, monthly, openBills, receiptTodo, scale, yearFigures } from '../../web/src/screens/overview/figures.ts';
 import { filterOf, select } from '../../web/src/screens/entries/list.ts';
@@ -28,28 +28,25 @@ const list = bills([bill('1', {}), bill('2', { number: null }), bill('3', { kind
 assert.deepEqual(openBills(list), { count: 1, sum: 100, lateCount: 1, lateSum: 100 });
 const todos = invoiceTodos(list, '2026-06-10'); assert.match(todos.late[0].text, /einen Tag überfällig/); assert.deepEqual(todos.rest.map(item => item.key), ['draft', 'final']); assert.equal(todos.rest[1].to, 'invoices/3');
 
-await neuTest('Übersicht: Beträge wie alt, Aufgaben, Jahresverlauf, Grenzen, Handy', async ({ server, api, open, phone }) => {
+await neuTest('Übersicht: Beträge, Aufgaben, Jahresverlauf, Grenzen, Handy', async ({ server, api, open, phone }) => {
   const add = (date, type, amount, extra = {}) => { const f = new FormData(); for (const [k, v] of Object.entries({ date, description: 'Probe ' + amount, type, amount, category: 'Sonstiges', classification: 'operating', turnover: '0', ...extra })) f.set(k, v); return api('/api/entries', f); };
   await add(last + '-02-10', 'income', '1000.55'); await add(last + '-03-11', 'expense', '333.33'); await add(last + '-05-12', 'expense', '80.10'); await add(last + '-05-20', 'income', '19.99');
   await add(day, 'expense', '7.77', { classification: 'private' }); await add(day, 'income', '0.29');
 
-  const old = await open(); await old.goto(server.origin + '/alt'); await old.locator('#kb-k-open').waitFor();
   const page = await open(''); await page.locator('.ov-kpi').nth(3).waitFor();
-  const oldValue = id => old.locator(id).textContent().then(digits), kpi = name => page.locator('.ov-kpi', { hasText: name }).locator('.ko-kpi__value').textContent().then(digits);
-  const same = async label => {
-    assert.equal(digits(await page.locator('.ov-hero .ko-kpi__value').textContent()), await oldValue('#kb-hero-v'), 'Überschuss ' + label);
-    assert.equal(await kpi('Einnahmen'), await oldValue('#kb-k-in'), 'Einnahmen ' + label); assert.equal(await kpi('Ausgaben'), await oldValue('#kb-k-out'), 'Ausgaben ' + label);
+  const entries = await api('/api/entries'), kpi = name => page.locator('.ov-kpi', { hasText: name }).locator('.ko-kpi__value').textContent().then(digits);
+  const check = async (wanted, label) => {
+    const months = Array.from({ length: 12 }, (_, index) => type => entries.filter(entry => entry.date.startsWith(wanted + '-' + String(index + 1).padStart(2, '0')) && entry.type === type && entry.classification !== 'private').reduce((sum, entry) => sum + entry.amount, 0));
+    const [income, expense] = ['income', 'expense'].map(type => months.reduce((sum, month) => sum + month(type), 0)), focus = months[focusMonth(monthly(entries, wanted), wanted, day)];
+    assert.deepEqual([digits(await page.locator('.ov-hero .ko-kpi__value').textContent()), ...(await page.locator('.ov-hero dd').allTextContents()).map(digits)], [income - expense, income, expense], 'Jahr, ' + label);
+    assert.deepEqual([await kpi('Einnahmen'), await kpi('Ausgaben')], [focus('income'), focus('expense')], 'Monat, ' + label);
   };
-  await old.waitForFunction(() => document.querySelector('#kb-k-res'));
-  await same('laufend'); assert.equal(await kpi('Offene Rechnungen'), await oldValue('#kb-k-open')); assert.equal(await kpi('Zurücklegen'), await oldValue('#kb-k-res'));
-  // Gleiche Aufgaben. Die alte Ansicht blendet Bankumsätze in Testumgebungen ohne eigenen Bankabruf aus, die neue zeigt sie wie die Zahl an „Bankkonto“.
+  await check(year, 'laufend');
+  assert.equal(await kpi('Offene Rechnungen'), (await api('/api/invoices')).filter(invoice => invoice.number && invoice.kind !== 'cancellation' && invoice.status !== 'cancelled').reduce((sum, invoice) => sum + invoice.remaining, 0));
+  assert.equal(await kpi('Zurücklegen'), (await api('/api/local/income-tax/reserve')).monthReserve);
   await page.locator('.ov-todo li', { hasText: 'Bankums' }).waitFor();
-  assert.deepEqual((await page.locator('.ov-todo li small').allTextContents()).filter(text => !text.startsWith('Buchen,')), await old.locator('#kb-todo li small').allTextContents());
-  await old.locator('#year').evaluate((select, value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }, String(last));
-  await old.waitForFunction(value => document.querySelector('#kb-hero .ko-label').textContent.includes(value), String(last));
   await page.getByLabel('Jahr', { exact: true }).selectOption(String(last)); await page.getByText('Überschuss ' + last).waitFor();
-  await same('Vorjahr'); assert.match(page.url(), new RegExp('jahr=' + last));
-  const entries = await api('/api/entries'); assert.equal(yearFigures(monthly(entries, last), 4).surplus, 60711);
+  await check(last, 'Vorjahr'); assert.match(page.url(), new RegExp('jahr=' + last)); assert.equal(yearFigures(monthly(entries, last), 4).surplus, 60711);
 
   // Monat antippen: Zahlen darunter, Verweis auf die Buchungen des Monats
   await page.getByRole('button', { name: /^März/ }).click(); await page.locator('.ov-month', { hasText: 'März ' + last }).waitFor(); assert.match(await page.locator('.ov-month').textContent(), /333,33/);

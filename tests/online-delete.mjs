@@ -1,5 +1,5 @@
 import {requireOnline} from './online-prereq.mjs';const onlineRoot=requireOnline('online-delete',['var/neon-test/connection.json','tests/billing/delete-fixture.php']);
-import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {createStore,validateDatabase} from '../local-storage.mjs';import {createOnlineSync} from '../local-online-sync.mjs';
+import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {createStore,validateDatabase} from '../server/store/storage.ts';import {createOnlineSync} from '../server/crm/online-sync.ts';
 const app=path.resolve(import.meta.dirname,'..'),source=onlineRoot,tmp=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-delete-')),fixture=tmp+'/fixture.json',archive=tmp+'/archive',store=createStore(app,tmp+'/data'),secret=JSON.parse(fs.readFileSync(source+'/var/neon-test/connection.json'));
 const config={url:'http://127.0.0.1:8094',environment:'test',ledgerId:'klarbuch-test-20261027'},client=createOnlineSync({store,environment:{testing:true},origin:'http://127.0.0.1:8796',configOverride:config,tokenOverride:secret.desktop_token,archiveRoot:archive,reconcile:async()=>{},backup:async()=>{}});
 try{

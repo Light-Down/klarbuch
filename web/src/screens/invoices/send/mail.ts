@@ -1,8 +1,8 @@
-// Betreff und Nachricht, die Klarbuch vorschlägt, und die Antworten der Versandwege. Texte wie in der alten Ansicht.
-import { invoiceData } from '../../../api/client';
-import type { Invoice } from '../../../api/types';
-import { euro } from '../../../lib/format';
-import { kindTitle, type Brand, type InvoiceKind } from '../editor/brands';
+// Betreff und Nachricht, die Klarbuch vorschlägt, und die Antworten der Versandwege.
+import { invoiceData } from '../../../api/client.ts';
+import type { Invoice } from '../../../api/types.ts';
+import { euro } from '../../../lib/format.ts';
+import { kindTitle, type Brand, type InvoiceKind } from '../editor/brands.ts';
 
 export type DocumentKind = 'invoice' | 'balance' | 'receipt' | 'invoice-receipt';
 

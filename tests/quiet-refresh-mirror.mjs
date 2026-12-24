@@ -2,8 +2,8 @@
 // K2: Die Testumgebung übernimmt Bankdaten aus der Buchhaltung, ohne selbst bei der Bank anzufragen.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
-import worker from '../dist/server/index.js'; import { createStore, berlinDate } from '../local-storage.mjs'; import { createServices } from '../local-services.mjs';
-import { packKey } from '../local-bank.mjs';
+import worker from '../server/app/worker.ts'; import { createStore, berlinDate } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts';
+import { packKey } from '../server/bank/bank.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-quiet-')), today = berlinDate();
 const memory = () => { const m = new Map(); return { async get(id) { return m.get(id) ?? null; }, async set(id, v) { m.set(id, v); } }; };

@@ -1,5 +1,5 @@
 // Antworten von /api/local/bank. Beträge in Cent, Ausgänge negativ.
-import type { Entry } from '../../api/types';
+import type { Entry } from '../../api/types.ts';
 
 export type Kind = 'invoice' | 'income' | 'expense' | 'private' | 'skip';
 export interface Suggestion {

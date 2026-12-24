@@ -1,7 +1,7 @@
 // Echte Daten in der Testumgebung: Übernahme aus einem Live-Datenordner, ohne Netz.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import worker from '../dist/server/index.js'; import { createStore, berlinDate, sha } from '../local-storage.mjs'; import { createServices } from '../local-services.mjs';
-import { settingsStore } from '../local-secrets.mjs'; import { isLiveCopy, liveSource, LIVE_COPY_KEY } from '../local-live-copy.mjs';
+import worker from '../server/app/worker.ts'; import { createStore, berlinDate, sha } from '../server/store/storage.ts'; import { createServices } from '../server/app/services.ts';
+import { settingsStore } from '../server/store/secrets.ts'; import { isLiveCopy, liveSource, LIVE_COPY_KEY } from '../server/store/live-copy.ts';
 
 const root = path.resolve(import.meta.dirname, '..'), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'klarbuch-livecopy-')), today = berlinDate();
 const make = (name, environment, origin, extra = {}) => {

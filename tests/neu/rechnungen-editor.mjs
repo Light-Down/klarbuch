@@ -1,37 +1,19 @@
-// Rechnungseditor der neuen Oberfläche: Rechnen wie bisher auf den Cent, neue Rechnung am Rechner und am Handy, Anzahlung,
+// Rechnungseditor der neuen Oberfläche: Rechnen auf den Cent, neue Rechnung am Rechner und am Handy, Anzahlung,
 // Schlussrechnung, Pakete, Vorschau, Versionskonflikt und Schutz vor verlorenen Eingaben.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
 import { advanceAmount, isValidAdvance, itemsTotal, parseNumber, remainingAfter } from '../../web/src/screens/invoices/editor/calc.ts';
-import { root } from '../fixtures/beispiel-server.mjs';
-import { checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
 import { testBrand } from '../fixtures/smtp-attrappe.mjs';
 
-// Alte Rechnung aus den alten Dateien, mit nachgebauten Feldern statt eines Browsers.
+// Viele zufällige, aber wiederholbare Rechnungen
 {
-  const old = fs.readFileSync(root + 'invoice.js', 'utf8').match(/function invoiceItems\(\)\{.*?\}function updateInvoiceTotal\(\)\{.*?\}(?=\r?\n)/s)?.[0];
-  const oldAdvance = fs.readFileSync(root + 'invoice-delivery.js', 'utf8').match(/amount=(mode==='percent'\?Math\.round\(total\*value\/100\):Math\.round\(value\*100\))/)?.[1];
-  assert.ok(old && oldAdvance, 'die alte Berechnung steht noch dort');
-  let lines = [], advances = [], shown = '';
-  const context = vm.createContext({
-    document: { querySelectorAll: what => what === '.invoiceline' ? lines.map(line => ({ querySelector: field => ({ value: line[field.slice(5)] }) })) : advances.map((_, value) => ({ value })) },
-    $: () => ({ set textContent(text) { shown = text; } }), money: cent => String(cent)
-  });
-  vm.runInContext(old + ';', context);
-  vm.runInContext('var invoiceRecords=[];function oldAdvance(total,mode,value){return ' + oldAdvance + '}', context);
-  let seed = 7; const random = max => { seed = (seed * 48271) % 2147483647; return seed % max; };
+  let seed = 7; const random = max => { seed = (seed * 48271) % 2147483647; return seed % max; }, results = [];
   for (let run = 0; run < 3000; run++) {
     const items = Array.from({ length: 1 + random(6) }, () => ({ quantity: (1 + random(run % 3 ? 900 : 90000)) / 100, price: random(run % 5 ? 90000 : 9000000) }));
-    lines = items.map(item => ({ description: 'x', quantity: String(item.quantity), unit: '', price: (item.price / 100).toFixed(2) }));
-    advances = run % 4 ? [] : [random(5000), random(5000)]; context.invoiceRecords = advances.map((total, id) => ({ id, total }));
-    vm.runInContext('updateInvoiceTotal()', context);
-    const total = itemsTotal(items), sum = advances.reduce((a, b) => a + b, 0);
-    assert.equal(String(total) + (sum ? ' · Restbetrag ' + remainingAfter(total, advances) : ''), shown);
-    const percent = (1 + random(10000)) / 100, cents = 1 + random(500000);
-    assert.equal(advanceAmount(total, 'percent', percent), context.oldAdvance(total, 'percent', percent));
-    assert.equal(advanceAmount(total, 'euro', cents), context.oldAdvance(total, 'euro', Number((cents / 100).toFixed(2))));
+    const advances = run % 4 ? [] : [random(5000), random(5000)], total = itemsTotal(items);
+    results.push([total, remainingAfter(total, advances), advanceAmount(total, 'percent', (1 + random(10000)) / 100), advanceAmount(total, 'euro', 1 + random(500000))]);
   }
+  assert.equal(abdruck(results), '0132ddcc7051fe17');
   assert.deepEqual(['1', '1,5', '1.25', '0,01', '', 'zwei', '1,234', '-1'].map(parseNumber), [1, 1.5, 1.25, 0.01, null, null, null, null]);
   assert.ok(isValidAdvance(10000, 'euro', 10000) && !isValidAdvance(10000, 'euro', 10001) && !isValidAdvance(10000, 'percent', 101) && !isValidAdvance(10000, 'percent', null) && !isValidAdvance(1, 'percent', 1));
 }

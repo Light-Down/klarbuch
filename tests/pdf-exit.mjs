@@ -1,4 +1,4 @@
-import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {renderPdf} from '../local-pdf.mjs';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {renderPdf} from '../server/store/pdf.ts';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'klarbuch-pdf-exit-')),previous=process.env.KLARBUCH_CHROME;
 try{
  const runner=path.join(dir,'renderer');

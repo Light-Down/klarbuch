@@ -1,11 +1,11 @@
-// Steuern in der neuen Oberfläche: gleiche Zahlen wie die alte Seite, Angaben, Kalender, Lohnmonate, Grenzen, ELSTER.
+// Steuern in der neuen Oberfläche: Zahlen wie vom Server, Angaben, Kalender, Lohnmonate, Grenzen, ELSTER.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildTaxWorkbook, shareOf } from '../../web/src/screens/taxes/excel.ts';
+import { ledger } from '../../web/src/screens/taxes/summary.ts';
 import { fillZeros, monthDays, toggleHomeDay, withState } from '../../web/src/screens/taxes/input.ts';
-import { root } from '../fixtures/beispiel-server.mjs';
-import { checkLayout, neuTest } from '../fixtures/neu.mjs';
-import { readZip } from '../../local-zip.mjs';
+import { abdruck, checkLayout, neuTest } from '../fixtures/neu.mjs';
+import { readZip } from '../../server/store/zip-read.ts';
 
 const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), year = Number(now.slice(0, 4));
 
@@ -20,15 +20,15 @@ const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 
   assert.equal(withState({ state: 'actual', gross: 5 }, 'none').gross, 0);
 }
 
-// Excel: Byte für Byte dieselbe Datei wie aus der alten Ansicht.
+// Excel: Byte für Byte dieselbe Datei.
 const booking = (date, description, category, amount, note = '') => ({ kind: 'booking', date, description, category, amount, note, field: 'Feld ' + category });
-const expenses = [booking(year + '-03-04', 'Testwolke · März', 'Software & Abos', 1400), booking(year + '-02-04', 'Testwolke · Februar', 'Software & Abos', 1400), booking(year + '-04-01', 'Beispielfunk <Tarif> & "Co"', 'Büro & Telefon', 560, 'Abbuchung · 28,00 €, davon 20 % geschäftlich'), booking(year + '-05-01', 'Beispielfunk <Tarif> & "Co"', 'Büro & Telefon', 1400, '28,00 €, davon 50 % geschäftlich'), booking(year + '-06-01', 'Druckerpapier', 'Büro & Telefon', 899)];
+const expenses = [booking('2026-03-04', 'Testwolke · März', 'Software & Abos', 1400), booking('2026-02-04', 'Testwolke · Februar', 'Software & Abos', 1400), booking('2026-04-01', 'Beispielfunk <Tarif> & "Co"', 'Büro & Telefon', 560, 'Abbuchung · 28,00 €, davon 20 % geschäftlich'), booking('2026-05-01', 'Beispielfunk <Tarif> & "Co"', 'Büro & Telefon', 1400, '28,00 €, davon 50 % geschäftlich'), booking('2026-06-01', 'Druckerpapier', 'Büro & Telefon', 899)];
 const elster = {
-  year, formYear: year - 1, footer: 'Beispiel. Schätzung, keine Steuerberatung.',
+  year: 2026, formYear: 2025, footer: 'Beispiel. Schätzung, keine Steuerberatung.',
   checks: [{ level: 'todo', title: 'Homeoffice-Tage nachtragen', text: 'Für 2 Tage fehlt das Datum.' }, { level: 'info', title: 'Abgabefrist', text: 'Ende Juli.' }],
   groups: [
     { id: 'euer', form: 'Anlage EÜR', lead: 'Einnahmen und Ausgaben deines Geschäfts.', items: [
-      { key: 'income', line: 12, field: 'Betriebseinnahmen als Kleinunternehmer', amount: 61900, entry: '619,00', hint: 'Alle Zahlungen', details: [booking(year + '-07-01', 'Shooting', 'Sonstiges', 61900)] },
+      { key: 'income', line: 12, field: 'Betriebseinnahmen als Kleinunternehmer', amount: 61900, entry: '619,00', hint: 'Alle Zahlungen', details: [booking('2026-07-01', 'Shooting', 'Sonstiges', 61900)] },
       { key: 'edv', line: null, field: 'Laufende EDV-Kosten', amount: 2800, entry: '28,00', hint: '', details: expenses.slice(0, 2) },
       { key: 'phone', line: 44, field: 'Aufwendungen für Telekommunikation', amount: 1960, entry: '19,60', hint: '', details: [...expenses.slice(2, 4), { kind: 'calc', label: 'Pauschale', calc: '10 € × 20 %', gross: 1000, share: 20, amount: 200 }] },
       { key: 'tools', line: 50, field: 'Arbeitsmittel', amount: 899, entry: '8,99', hint: '', details: expenses.slice(4) },
@@ -36,16 +36,12 @@ const elster = {
     { id: 'none', form: 'Nicht eintragen', lead: '', items: [{ key: 'x', line: 7, field: 'Beispielzuschuss', amount: null, entry: 'leer lassen', hint: 'Steuerfrei', details: [] }] }],
   expenses, flat: [{ label: 'Homeoffice-Pauschale', gross: 1200, share: null, amount: 1200, calc: '2 Tage × 6 €' }, { label: 'Handy', gross: 1000, share: 20, amount: 200, calc: '10 € × 20 %' }]
 };
-{
-  globalThis.window = {}; (0, eval)(fs.readFileSync(root + 'tax-export.js', 'utf8'));
-  const old = window.klarbuchTaxXlsx, bytes = async blob => Buffer.from(await blob.arrayBuffer());
-  delete globalThis.window;
-  for (const model of [elster, { ...elster, expenses: [], flat: [], groups: [] }]) assert.ok((await bytes(old.build(structuredClone(model)))).equals(await bytes(buildTaxWorkbook(model))), 'gleiche Excel-Datei');
-  for (const note of ['1.042,98 €, davon 20 % geschäftlich', '', 'ohne Anteil']) assert.deepEqual(shareOf(note, 500), old.shareOf(note, 500));
-}
+const bytes = async model => Buffer.from(await buildTaxWorkbook(model).arrayBuffer());
+assert.deepEqual([abdruck(await bytes(elster)), abdruck(await bytes({ ...elster, expenses: [], flat: [], groups: [] }))], ['e66a63a06ef930d5', '0e0334e8e2d62026']);
+assert.deepEqual(['1.042,98 €, davon 20 % geschäftlich', '', 'ohne Anteil'].map(note => shareOf(note, 500)), [{ gross: 104298, share: 20 }, { gross: 500, share: 100 }, { gross: 500, share: 100 }]);
 
 const wages = { state: 'actual', gross: 210000, taxableGross: 205000, wageTax: 12000, churchTax: 1080, soli: 0, pension: 19530, health: 17000, care: 4800, unemployment: 2730, miniGross: 40000, miniWageTax: 0, miniChurchTax: 0, miniSoli: 0, miniPension: 0 };
-const path = '/api/local/income-tax?year=' + year, plain = text => text.replace(/\s+/g, ' ').replace(/-/g, '−').trim();
+const path = '/api/local/income-tax?year=' + year, plain = text => text.replace(/\s+/g, ' ').replace(/-/g, '−').replace(/− /g, '−').trim();
 const saved = page => page.getByText('Alles gespeichert').waitFor();
 /** Schritt öffnen und auf seinen Inhalt warten. */
 const step = async (page, name) => { await page.getByRole('button', { name }).click(); await page.locator('.tax-step-body').waitFor(); };
@@ -54,23 +50,22 @@ await neuTest('Steuern: Zahlen, Angaben, Kalender, Lohn, Grenzen, ELSTER', async
   const { input } = await api(path);
   await api(path, { ...input, minijobTaxation: 'unknown', months: input.months.map(month => ({ ...month, ...wages })), homeOfficeDays: 2, savedReserve: 1000, advanceIncomeTax: 500 });
 
-  // Überblick: dieselbe Überschrift und derselbe Rechenweg wie in der alten Ansicht, in beiden Minijob-Varianten.
-  const page = await open('taxes'), old = await open('');
-  await old.goto(server.origin + '/alt#seite=taxes'); await old.locator('#tax-breakdown li').first().waitFor();
-  await page.locator('.tax-ledger li').first().waitFor(); await checkLayout(page);
-  assert.equal(plain(await page.locator('.tax-amount').innerText()).toLowerCase(), plain(await old.locator('.tax2-amount').innerText()).toLowerCase());
-  const rows = async (from, selector) => (await from.locator(selector).allInnerTexts()).map(plain);
+  // Überblick: Betrag und Rechenweg, in beiden Minijob-Varianten.
+  const page = await open('taxes'); await page.locator('.tax-ledger li').first().waitFor(); await checkLayout(page);
+  const { result, elster: model } = await api(path), euroText = cent => plain(new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cent / 100));
   for (const [variant, id] of [[/pauschal/, 'flat'], [/Steuerklasse/, 'individual']]) {
-    await page.getByRole('button', { name: variant }).click(); await old.locator(`[data-view=${id}]`).click();
-    assert.deepEqual(await rows(page, '.tax-ledger li'), await rows(old, '#tax-breakdown li'), id);
+    await page.getByRole('button', { name: variant }).click(); const scenario = result.scenarios.find(item => item.id === id);
+    await page.locator('.tax-ledger li', { hasText: 'Steuer im Jahr' }).filter({ hasText: new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(scenario.withBusiness.total / 100) }).waitFor();
+    assert.deepEqual((await page.locator('.tax-ledger li').allInnerTexts()).map(plain), ledger(result, scenario).map(line => plain(line.label + ' ' + euroText(line.amount))), id);
+    assert.equal(scenario.withBusiness.total, scenario.withBusiness.incomeTax + scenario.withBusiness.churchTax + scenario.withBusiness.soli); assert.ok(plain(await page.locator('.tax-ledger li').last().innerText()).endsWith(euroText(Math.abs(scenario.owed))));
   }
   await page.getByText('Was schon eingetragen ist').waitFor(); await page.getByText('5 Buchungen:').or(page.getByText('4 Buchungen:')).first().waitFor();
 
-  // ELSTER mit den echten Antworten des Servers: jedes Feld und jeder Wert wie in der alten Ansicht.
+  // ELSTER mit den echten Antworten des Servers: jedes Feld und jeder Wert.
   await page.getByRole('button', { name: 'ELSTER' }).click(); await page.locator('.tax-elster-item').first().waitFor(); await checkLayout(page);
   const elsterRows = await page.locator('.tax-elster-item').evaluateAll(items => items.map(item => [item.querySelector('.row-title').textContent, item.querySelector('strong').textContent]));
-  const oldElster = await old.locator('.tax-elster .tax-figures tr').evaluateAll(items => items.map(item => { const name = item.cells[0].cloneNode(true); name.querySelectorAll('.tax-line,small').forEach(part => part.remove()); return [name.textContent.trim(), item.cells[1].textContent]; }));
-  assert.ok(oldElster.length > 10); assert.deepEqual(elsterRows, oldElster);
+  const items = model.groups.flatMap(group => group.items); assert.ok(items.length > 10); assert.deepEqual(elsterRows.map(row => row[0]), items.map(item => item.field));
+  for (const [index, item] of items.entries()) if (item.entry !== null) assert.ok(elsterRows[index][1].startsWith(item.entry), item.field);
   await page.getByRole('button', { name: 'Überblick' }).click();
 
   // Grenzen einrichten.

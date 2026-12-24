@@ -1,5 +1,5 @@
 // Marken (Absenderprofile) mit Texten, Paketen und Postfach. Gepflegt werden sie in den Einstellungen.
-import { useApi } from '../../../api/client';
+import { useApi } from '../../../api/client.ts';
 
 export interface Product { id: string; name: string; description: string; unit: string; price: number }
 export type InvoiceKind = 'standard' | 'advance' | 'final';

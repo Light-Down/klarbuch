@@ -1,4 +1,4 @@
-// Neue Finanzseiten: Rechnungen, Vergleich mit der alten Ansicht auf den Cent, alle Aktionen am Rechner und am Handy.
+// Neue Finanzseiten: Rechnungen auf den Cent, alle Aktionen am Rechner und am Handy.
 // Mit KLARBUCH_FOTOS=<Ordner> entstehen nebenbei Fotos der Dialoge.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,44 +26,24 @@ await neuTest('Finanzen: Überblick, Abos, Planung und Umsätze', async ({ serve
   const settled = page => page.locator('.fin-body:not([aria-busy])').waitFor();
   const itemOf = async name => (await finance()).items.find(item => item.name === name);
 
-  // Alt gegen neu: Zeilen ergeben die Summe, Zahlen gleich der alten Ansicht, in jedem Monat.
-  const old = await open('../alt#seite=finance/overview'), page = await open('finance/overview');
-  await old.locator('#finance .ko-budget__free').waitFor(); await settled(page);
-  const compare = async data => {
-    const b = budget(data, false); assert.equal(sumLines(b), b.free, data.month);
-    const oldFree = cents(await old.locator('#finance .ko-budget__free').innerText());
-    assert.equal(b.free, oldFree, 'frei ' + data.month);
-    assert.equal(cents(await page.locator('.fin-free').innerText()), oldFree);
-    const oldLines = (await old.locator('#finance .ko-ledger li .num').allInnerTexts()).map(cents), line = id => (b.lines.find(entry => entry.id === id)?.cent ?? 0) + 0;
-    assert.equal(line('income') + Math.max(0, line('internal')), oldLines[0]); assert.equal(line('spent') + Math.min(0, line('internal')), oldLines[1]);
-    if (data.isCurrent) { assert.equal(line('fixed'), oldLines[2]); assert.ok(Math.abs(line('everyday') - oldLines[3]) <= 50); assert.equal(line('reserve'), oldLines[4]); }
-  };
+  // Zeilen ergeben die Summe, und die Seite zeigt genau diese Zahlen, in jedem Monat.
+  const page = await open('finance/overview'); await settled(page);
+  const compare = async data => { const b = budget(data, false); assert.equal(sumLines(b), b.free, data.month); assert.equal(cents(await page.locator('.fin-free').innerText()), b.free, 'frei ' + data.month); };
   await compare(start);
   assert.equal(projection(start), start.series.current.length < start.series.days ? start.series.current.at(-1) + start.summary.restOut + (start.outlook.rows[0].everyday ?? 0) : null);
   for (const month of start.months.slice(0, -1).reverse()) {
-    await old.getByRole('button', { name: 'Vorheriger Monat' }).first().click(); await page.getByRole('button', { name: 'Vorheriger Monat' }).click();
+    await page.getByRole('button', { name: 'Vorheriger Monat' }).click();
     await page.waitForURL(url => url.searchParams.get('monat') === month); await settled(page);
     const long = new Date(month + '-15').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-    await page.locator('.fin-monthnav h2', { hasText: long }).waitFor(); await old.locator('.fin2-monthnav h2', { hasText: long }).waitFor();
+    await page.locator('.fin-monthnav h2', { hasText: long }).waitFor();
     const data = await finance(month); await compare(data);
     assert.equal(projection(data), null);
   }
   await checkLayout(page);
 
-  // Umsätze: gleiche Kurzzeilen und Beträge wie in der alten Tabelle.
-  await old.goto(server.origin + '/alt#seite=finance/overview'); await old.reload(); await old.locator('#finance .ko-budget__free').waitFor();
-  // Die alte Ansicht zeichnet sich beim Laden mehrmals neu, ein früher Klick geht dabei verloren.
-  for (let n = 0; n < 10 && !await old.locator('#finance .fin-tx tbody tr').count(); n++) { await old.locator('#finance [data-fin-tab=tx]').first().click(); await old.waitForTimeout(300); }
-  const oldNames = await old.locator('#finance .fin-tx tbody tr').evaluateAll(rows => rows.map(row => [row.querySelector('strong').textContent, row.querySelector('small')?.textContent ?? '', row.querySelector('td:last-child').textContent]));
-  assert.equal(oldNames.length, start.transactions.length);
-  start.transactions.forEach((t, index) => { const [name, line, amount] = oldNames[index]; assert.equal(t.name, name); assert.equal(t.short || tidy(t), line); assert.equal(t.amount, cents(amount)); });
-  await old.locator('#finance [data-fin-tab=plan]').first().click();
-  const outlook = selector => target => target.locator(selector).evaluateAll(rows => rows.map(row => row.lastElementChild.firstChild.textContent));
-  await old.locator('#finance .fin-outlook tbody tr').first().waitFor();
-  const oldOutlook = await outlook('#finance .fin-outlook tbody tr')(old);
+  // Planung: die Vorschau zeigt die Beträge vom Server in vollen Euro.
   await page.goto(server.origin + '/neu/finance/plan'); await page.locator('table').waitFor();
-  assert.deepEqual((await page.locator('table tbody tr td:last-child b').allInnerTexts()).map(cents), oldOutlook.map(cents));
-  await old.context().close();
+  assert.deepEqual((await page.locator('table tbody tr td:last-child b').allInnerTexts()).map(cents), start.outlook.rows.map(row => Math.round(row.free / 100) * 100));
 
   // Überblick: offene Rechnungen einrechnen, Diagramm mit Tasten, Kategorie öffnen.
   await page.goto(server.origin + '/neu/finance/overview'); await settled(page);
