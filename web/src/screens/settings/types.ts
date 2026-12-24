@@ -44,7 +44,6 @@ export interface Mailbox { id: string; from: string; smtp: Smtp; passwordConfigu
 export interface Mailboxes { mailboxes: Mailbox[] }
 export interface Brands { profiles: Brand[]; archiveBcc: string; sender: Partial<SenderData> }
 
-
 export interface StripeStatus {
   configured: boolean;
   account: string | null;
