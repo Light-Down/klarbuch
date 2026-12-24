@@ -13,6 +13,7 @@ import { berlinDate, currentDb, hasTable, type Row, type Store } from '../store/
 import { grossOf } from '../bank/match.ts';
 import { cachedSystem } from './knowledge.ts';
 import { learnedMailRows, deriveRules, ruleFor, pdfText, pdfPart } from '../receipts/mail-rules.ts';
+import type { MailPart, ParsedMail } from '../receipts/mime.ts';
 import type { MailFacts, Stage } from './stage.ts';
 import type { Meter } from './usage.ts';
 
@@ -184,8 +185,7 @@ interface Rule {
   key: string; direction?: 'in' | 'out'; label: string; kind: 'private' | 'expense'; category: string | null; share: number | null;
   description: string | null; created: string; basedOn: number;
 }
-interface MailPart { type: string; data: Uint8Array; disposition?: string; charset?: string; name?: string }
-interface Mail { from: string; subject: string; parts: MailPart[] }
+type Mail = Pick<ParsedMail, 'from' | 'subject' | 'parts'>;
 interface Options {
   store: Store; apiKey: () => Promise<string | null>; meter?: Meter; prefilterStage?: Stage | null;
   clientFactory?: typeof anthropicJson; today?: () => string; now?: () => number;
