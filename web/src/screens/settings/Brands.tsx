@@ -8,7 +8,7 @@ import { readLogo } from './logo';
 import type { AreaProps } from './screen';
 import type { Brand, Brands as BrandList, Mailboxes, TemplateKind } from './types';
 
-const path = 'settings?bereich=marken', designs = [['classic', 'Klassisch'], ['matchmaker-v1', 'Matchmaker: Weiß, Anthrazit und Akzent'], ['true-love-v1', 'True Love: Editorial'], ['olenberg-media-v1', 'Olenberg Media: Weiß und Orange, mit QR-Code']] as const;
+const path = 'settings?bereich=marken', designs = [['classic', 'Klassisch'], ['matchmaker-v1', 'Matchmaker: Weiß, Anthrazit und Akzent'], ['true-love-v1', 'True Love: Editorial'], ['olenberg-media-v1', 'Olenberg Media: Weiß und Orange']] as const;
 
 export function MailboxState({ access }: { access: Pick<Brand, 'smtp' | 'smtpStatus' | 'passwordConfigured'> }) {
   if (access.smtpStatus?.state === 'failed') return <Status tone="bad">Postfach prüfen</Status>;
