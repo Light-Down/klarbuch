@@ -53,10 +53,12 @@ export function Cropper({ file, cut, onCut, onError }: { file: File; cut: Cut | 
   }, [file, ready]);
   useEffect(() => {
     if (!cut || editing) return;
-    let current = true, url = '';
-    cutOut(cut).then(scan => { if (current) setPicture(url = URL.createObjectURL(scan.picture)); }, (error: Error) => { if (current) latest.current.onError(error.message); });
-    return () => { current = false; if (url) URL.revokeObjectURL(url); };
+    let current = true;
+    cutOut(cut).then(scan => { if (current) setPicture(URL.createObjectURL(scan.picture)); }, (error: Error) => { if (current) latest.current.onError(error.message); });
+    return () => { current = false; };
   }, [cut, editing]);
+  // Erst freigeben, wenn das nächste Bild schon im Dokument steht. Sonst lädt der Browser bei schnellem Drehen ein Bild, das es nicht mehr gibt.
+  useEffect(() => () => URL.revokeObjectURL(picture), [picture]);
 
   if (!cut) return <div className="scan-state" role="status"><span className="ko-spinner" aria-hidden="true" /><p>Beleg wird gesucht …</p></div>;
   const change = (corners: Corners) => onCut({ ...cut, corners });
