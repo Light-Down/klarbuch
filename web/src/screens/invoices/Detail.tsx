@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { api, useAction, useApi, useRead } from '../../api/client';
 import type { Payment } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
-import { BackLink, Button, Callout, Card, Empty, Link, Loaded, Menu, PageHead } from '../../ui';
+import { BackLink, Button, Callout, Card, Facts, Empty, Link, Loaded, Menu, PageHead } from '../../ui';
 import { stepLabel, useInvoiceActions } from './actions';
 import { PaymentList, PaymentSums, VoidDialog } from './dialogs';
 import './invoices.css';
@@ -66,7 +66,7 @@ function Content({ rows, id }: { rows: Row[]; id: string }) {
           <Documents item={item} document={document} />
         </div>
         <div className="stack">
-          <Facts item={item} items={items} />
+          <Details item={item} items={items} />
           {mail && (
             <Card title="Versand" action={allowed.send && <Button small onClick={() => void actions.run('send', item)}>{history.data?.history.length ? 'Erneut senden' : 'Senden'}</Button>}>
               <History query={history} plain />
@@ -114,7 +114,7 @@ function Documents({ item, document }: { item: Item; document: string }) {
   );
 }
 
-function Facts({ item, items }: { item: Item; items: Item[] }) {
+function Details({ item, items }: { item: Item; items: Item[] }) {
   const { row, data } = item, link = (other: Row) => <Link to={invoicePath(other.id)}>{other.number ?? 'Entwurf'}</Link>, find = (id: string | null | undefined) => id ? items.find(entry => entry.row.id === id)?.row : undefined;
   const parent = find(row.parent_id), children = items.filter(entry => entry.row.parent_id === row.id && !entry.data.draftDeletedAt).map(entry => entry.row);
   const facts: [string, ReactNode][] = [
@@ -127,5 +127,5 @@ function Facts({ item, items }: { item: Item; items: Item[] }) {
     ...children.map(other => [other.kind === 'cancellation' ? 'Stornorechnung' : 'Ersatzrechnung', link(other)] as [string, ReactNode]),
     ['Grund', data.correctionReason], ['Verwendungszweck', data.historical?.reference], ['Zahlungsnachweis', data.historical?.evidence], ['Einleitung', data.intro], ['Notiz', data.note]
   ];
-  return <Card title="Angaben"><dl className="inv-facts">{facts.filter(([, value]) => value).map(([name, value], index) => <div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></Card>;
+  return <Card title="Angaben"><Facts className="inv-facts" rows={facts.filter(([, value]) => value)} /></Card>;
 }

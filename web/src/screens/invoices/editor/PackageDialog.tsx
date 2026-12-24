@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { api, useAction } from '../../../api/client';
 import { euro } from '../../../lib/format';
 import { Button, Dialog, MoneyField, Row, TextArea, TextField } from '../../../ui';
-import { FormFoot } from '../parts';
 import type { Brand, Product } from './brands';
 
 const empty = { name: '', description: '', price: null as number | null };
@@ -20,7 +19,7 @@ export function PackageDialog({ brand, onPick, onClose }: { brand: Brand; onPick
   }, { success: 'Eigenes Paket gespeichert.', onDone: () => { setAdding(false); setFresh(empty); } });
   return (
     <Dialog title={'Leistungen · ' + brand.name} onClose={onClose} busy={save.busy} dirty={!!(name || description || price)} onSubmit={() => { if (adding && ready) void save.run(); }}
-      footer={adding ? <FormFoot onClose={() => setAdding(false)} action="Paket speichern" busy={save.busy} disabled={!ready} /> : <Button onClick={() => setAdding(true)}>Eigenes Paket hinterlegen</Button>}>
+      footer={adding ? <><Button onClick={() => setAdding(false)} disabled={save.busy}>Abbrechen</Button><Button kind="primary" type="submit" busy={save.busy} disabled={!ready}>Paket speichern</Button></> : <Button onClick={() => setAdding(true)}>Eigenes Paket hinterlegen</Button>}>
       {adding ? <>
         <TextField label="Paketname" maxLength={100} autoFocus value={name} onValue={value => set({ name: value })} />
         <TextArea label="Leistungsbeschreibung" rows={3} maxLength={300} placeholder="Leistung, Umfang und enthaltene Leistungen" value={description} onValue={value => set({ description: value })} />

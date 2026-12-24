@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { api, ApiError, useAction, useRead } from '../../api/client';
 import type { Payment } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
-import { Button, Callout, DateField, Dialog, MoneyField, TextArea } from '../../ui';
+import { Button, Callout, DateField, Dialog, FormDialog, MoneyField, TextArea } from '../../ui';
 import { buildItems, invoicePath, paymentEffect, paymentName, type Item, type Row } from './logic';
-import { FormFoot, Icon, StateBadge } from './parts';
+import { Icon, StateBadge } from './parts';
 
 export const Problem = ({ error }: { error: Error | null }) => error && <div className="ko-callout callout-bad" role="alert"><p>{error.message}</p></div>;
 
@@ -58,8 +58,8 @@ export function PaymentDialog({ item: opened, action, onClose }: { item: Item; a
     </Dialog>
   );
   return (
-    <Dialog title={refund ? 'Tatsächliche Rückzahlung erfassen' : 'Zahlung erfassen'} onClose={onClose} busy={save.busy} dirty={amount !== preset || day !== first} onSubmit={() => { if (effect && !effect.wrong) void save.run(); }}
-      footer={<FormFoot onClose={onClose} action={thing + ' speichern'} busy={save.busy} disabled={!effect || effect.wrong || !day} />}>
+    <FormDialog title={refund ? 'Tatsächliche Rückzahlung erfassen' : 'Zahlung erfassen'} action={thing + ' speichern'} onClose={onClose} busy={save.busy} dirty={amount !== preset || day !== first}
+      valid={!!effect && !effect.wrong && !!day} onSubmit={() => save.run()}>
       <div className="inv-who"><div><strong>{data.customer}</strong><span className="ko-muted"><span className="ko-mono">{row.number}</span>{data.dueDate && ' · fällig ' + date(data.dueDate)}</span></div><StateBadge item={item} /></div>
       <PaymentSums item={item} />
       {row.payments.length > 0 && <details className="inv-details"><summary>Zahlungsverlauf ({row.payments.length})</summary><PaymentList payments={row.payments} /></details>}
@@ -70,7 +70,7 @@ export function PaymentDialog({ item: opened, action, onClose }: { item: Item; a
       {effect && <p className={effect.wrong ? 'inv-bad' : 'ko-muted'} role="status">{effect.text}</p>}
       <p className="ko-subtle">{refund ? 'Nur eintragen, wenn das Geld wirklich zurückgezahlt wurde. Es entsteht eine Ausgabe.' : 'Es entsteht eine Einnahme in deinen Buchungen. Bitte nur erfassen, wenn sie dort noch nicht steht.'}</p>
       <Problem error={save.error} />
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -78,13 +78,12 @@ function ReasonDialog({ title, text, action, withDate, minDate, work, success, o
   const [reason, setReason] = useState(''), [day, setDay] = useState(today), [first] = useState(today);
   const save = useAction(work, { success, onDone: onClose, onError: () => true });
   return (
-    <Dialog title={title} onClose={onClose} busy={save.busy} dirty={!!reason || day !== first} onSubmit={() => { if (reason.trim()) void save.run(reason.trim(), day); }}
-      footer={<FormFoot onClose={onClose} action={action} kind="danger" busy={save.busy} disabled={!reason.trim() || (withDate && !day)} />}>
+    <FormDialog title={title} action={action} danger onClose={onClose} busy={save.busy} dirty={!!reason || day !== first} valid={!!reason.trim() && (!withDate || !!day)} onSubmit={() => save.run(reason.trim(), day)}>
       <p>{text}</p>
       <TextArea label="Grund" value={reason} onValue={setReason} maxLength={500} rows={3} required autoFocus />
       {withDate && <DateField label="Datum der Stornorechnung" value={day} onValue={setDay} min={minDate} max={today()} required />}
       <Problem error={save.error} />
-    </Dialog>
+    </FormDialog>
   );
 }
 

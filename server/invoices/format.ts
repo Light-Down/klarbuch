@@ -1,6 +1,8 @@
 // Gemeinsames für Rechnungsbild, PDF, E-Rechnung und Versand. Ohne Node-Module, die Oberfläche darf es mitnutzen.
 import type { AdvanceMode } from './calc.ts';
 
+export { esc } from '../store/html.ts';
+
 export const MEDIA_DESIGN = 'olenberg-media-v1';
 export const designs = ['classic', 'matchmaker-v1', 'true-love-v1', MEDIA_DESIGN];
 
@@ -24,8 +26,6 @@ export interface InvoiceData {
 }
 export const dataOf = (row: { data?: string }): InvoiceData => JSON.parse(row.data!);
 
-const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }), number = new Intl.NumberFormat('de-DE');
 export const eur = (cent: number) => money.format(cent / 100);
 export const count = (value: number) => number.format(value);
