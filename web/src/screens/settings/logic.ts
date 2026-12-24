@@ -6,10 +6,11 @@ export const maskAccount = (account: string | null | undefined) => { const text 
 
 export interface Problem { title: string; text: string }
 /** Alles, was bei Sicherung, Ablage und den Nacharbeiten zu prüfen ist. */
-export function backupProblems(status: Pick<FullStatus, 'backupError' | 'archiveError' | 'driveError' | 'driveRoot' | 'driveArchive' | 'automations'>): Problem[] {
+export function backupProblems(status: Pick<FullStatus, 'backupError' | 'archiveError' | 'driveError' | 'driveRoot' | 'driveArchive' | 'automations' | 'yearArchive'>): Problem[] {
   const out: Problem[] = [], add = (title: string, text: string | null | undefined) => { if (text) out.push({ title, text }); };
   add('Die letzte Sicherung hat nicht geklappt', status.backupError);
   add('Dokumente konnten nicht abgelegt werden', status.archiveError);
+  add('Das Jahresarchiv hat nicht geklappt', status.yearArchive?.error && status.yearArchive.error + ' Klarbuch versucht es stündlich noch einmal.');
   // Ohne eingerichteten Drive-Ordner meldet der Server denselben Fehler. Das ist dann kein Problem, sondern eine Einstellung.
   if (status.driveRoot) add('Die Kopie nach Google Drive hat nicht geklappt', status.driveError);
   if (status.driveRoot && status.driveArchive?.pending) add('Kopien nach Google Drive stehen aus', (status.driveArchive.pending === 1 ? '1 PDF wartet' : status.driveArchive.pending + ' PDFs warten') + ' auf die Kopie.');
