@@ -20,8 +20,10 @@
 .fold-plain ul { margin: 0 0 var(--space-2); padding-left: var(--space-5); overflow-wrap: anywhere; }
 .steps { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); }
 
-.upload-zone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px dashed var(--border-strong); }
-.upload-zone p:empty { display: none; }
+.upload-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-3); }
+.upload-zone, .assign-zone { display: grid; grid-template-rows: auto 1fr auto; gap: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px dashed var(--border-strong); }
+.upload-ways h2 { margin: 0; font-size: 15px; line-height: 22px; }
+.upload-ways .actions { margin-top: var(--space-1); align-self: end; }
 .file-name { overflow-wrap: anywhere; }
 
 .filter-bar > p { flex: 1 1 260px; }
@@ -74,8 +76,6 @@
   .file-stage { min-height: 180px; }
   .file-image img { max-height: 42dvh; }
   .file-pdf { height: 46dvh; min-height: 280px; }
-  .upload-zone { padding: 0; border: 0; }
-  .upload-zone > .ko-btn { flex: 1 1 150px; }
 }
 @media (max-width: 640px) {
   .card-foot { padding: var(--space-3) var(--space-4); }

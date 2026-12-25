@@ -68,7 +68,7 @@ function Editor({ item, twin, categories, onNext }: { item: Draft; twin: Draft |
         {fields.share > 0 && fields.share < 100 && fields.gross > 0 && <p className="ko-muted">Gebucht werden {euro(part)}, das sind {fields.share} % von {euro(fields.gross)}.</p>}
         <dl className="facts">
           {fields.vendor && <><dt>Anbieter</dt><dd>{fields.vendor}</dd></>}
-          <dt>Beleg</dt><dd>{[extraction?.documentType || 'Beleg', fields.invoiceNumber && 'Nr. ' + fields.invoiceNumber].filter(Boolean).join(' ')}{origin?.kind === 'mail' ? ', aus einer E-Mail' : origin?.kind === 'scan' ? ', gescannt' : ''}</dd>
+          <dt>Beleg</dt><dd>{[extraction?.documentType || 'Beleg', fields.invoiceNumber && 'Nr. ' + fields.invoiceNumber].filter(Boolean).join(' ')}{origin?.kind === 'mail' ? ', aus einer E-Mail' : origin?.kind === 'scan' && origin.via !== 'ask' ? ', gescannt' : ''}</dd>
           {origin?.subject && <><dt>E-Mail</dt><dd>{origin.subject}</dd></>}
           {origin?.comment && <><dt>Dein Kommentar</dt><dd>{origin.comment}</dd></>}
           {extraction?.hints && <><dt>Notiz der KI</dt><dd>{extraction.hints}</dd></>}

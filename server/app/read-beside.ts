@@ -16,7 +16,7 @@ import type { Store } from '../store/storage.ts';
 const paths = [
   /^\/api\/(?:entries|invoices|sender|tax|month-report|month-note|annual-preparation|assets|audit|documents)$/,
   /^\/api\/audit\/[^/]+$/,
-  /^\/api\/local\/(?:status|live-copy|crm|bank|bank\/notes|bank\/erledigt|bank\/umsatz\/[0-9a-f]{32}|income-tax|income-tax\/reserve|home-office|stripe\/links\/status|finance|receipt-ai|receipt-ai\/settings)$/,
+  /^\/api\/local\/(?:status|live-copy|crm|bank|bank\/notes|bank\/erledigt|bank\/umsatz\/[0-9a-f]{32}|income-tax|income-tax\/reserve|home-office|stripe\/links\/status|finance|receipt-ai|receipt-ai\/settings|receipt-ai\/batch)$/,
   /^\/api\/local\/invoices\/[^/]+\/delivery\/history$/,
 ];
 export const isPureRead = (method: string, pathname: string) => method === 'GET' && paths.some(path => path.test(pathname));
