@@ -318,12 +318,13 @@ export function createBank({
     });
   }
 
+  /** Die Testumgebung hat nur die Stripe-Sandbox und kann echte Auszahlungen nicht prüfen. */
+  const checksStripe = () => !mirrorUrl && config().autoBook !== false;
   /**
    * Auszahlungen von Stripe: Was darin steckt, sind Kundenzahlungen und damit Einnahmen. Geht alles auf, ist der Eingang ohne
    * Rückfrage erledigt. Läuft beim Stripe-Abgleich in der Warteschlange (nicht beim Bankabruf, der daneben läuft), weil dabei
-   * auch gebucht werden kann. Die Testumgebung hat nur die Stripe-Sandbox und kann echte Auszahlungen nicht prüfen.
+   * auch gebucht werden kann.
    */
-  const checksStripe = () => !mirrorUrl && config().autoBook !== false;
   async function stripePayouts() {
     if (!checksStripe()) return;
     for (const tx of ledger.rows("status='open' AND amount>0 ORDER BY date").filter(isStripePayout)) {
