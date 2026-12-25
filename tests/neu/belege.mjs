@@ -50,7 +50,7 @@ try {
 
     // Fremde Währung: ohne Euro-Betrag nicht buchbar. Danach privat ablegen und zurückholen.
     await page.goto(page.url().replace(/receipts.*/, 'receipts')); await page.locator('.row', { hasText: 'Beispielcloud' }).click();
-    await page.locator('iframe.file-pdf').waitFor(); await page.getByText('Fehlt noch: Betrag').waitFor(); assert.ok(await page.getByRole('button', { name: 'Buchen', exact: true }).isDisabled());
+    await page.locator('.file-pdf canvas').first().waitFor(); await page.getByText('Fehlt noch: Betrag').waitFor(); assert.ok(await page.getByRole('button', { name: 'Buchen', exact: true }).isDisabled());
     await page.getByRole('button', { name: 'Privat', exact: true }).click(); await page.getByRole('button', { name: 'Privat ablegen' }).click(); await page.getByText('Privat abgelegt, nicht gebucht').first().waitFor();
     assert.equal((await state()).private.length, 1);
     await page.goto(page.url().replace(/receipts.*/, 'receipts')); await page.locator('summary', { hasText: 'Privat abgelegt' }).click(); await checkLayout(page); await page.getByRole('button', { name: 'Zurückholen' }).click();

@@ -63,6 +63,8 @@ Damit alles gleich aussieht und sich gleich bedient:
 - Kleinunternehmer-Grenzen und ihr Dialog: `src/screens/limits/`, überall dieselben Zahlen und Worte.
 - Dateien (Belege, Rechnungen, Verträge) als `<a target="_blank">` verlinken oder mit `openFile` aus `lib/files.ts` öffnen. Am
   Handy erscheinen sie über der Seite mit „Zurück“ (`shell/FileViewer.tsx`): Als App vom Startbildschirm gäbe es sonst keinen Weg zurück.
+- PDFs zeigt `PdfPages` aus `src/ui/` (pdf.js, erst bei Bedarf geladen), nie ein `iframe`: Das bleibt auf dem iPhone weiß. Schriften und
+  Bildformate dafür legt der Bau nach `dist/web/`. Test: `tests/neu/pdf.mjs`.
 - Fotos von Belegen gehen durch `screens/receipts/scan/Cropper.tsx`: Ecken im Browser erkennen (`detect.ts`, kleines Netz aus `scanic`,
   braucht `'wasm-unsafe-eval'` in den Sicherheitsregeln für `/neu`), gerade ziehen, als PDF mit einem JPEG ablegen. Der Server gibt der KI
   das Bild daraus (`scannedImage` in `server/receipts/receipt-ai.ts`). `scanic` und `scanic-ml` nur zusammen aktualisieren. Test: `tests/neu/zuschnitt.mjs`.

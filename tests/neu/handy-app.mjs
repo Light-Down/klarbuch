@@ -53,7 +53,7 @@ await neuTest('Handy als App: Leiste, Breite, Dateien mit „Zurück“', async 
 
   // Kein neuer Tab, „Zurück“ schließt. Auch aus dem Menü einer Rechnung und mit der Zurück-Geste.
   const page = await open('entries', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), viewer = page.getByRole('dialog', { name: 'Beleg' });
-  await page.locator('.entry-row', { hasText: 'Beleg als PDF' }).first().tap(); await page.getByRole('link', { name: 'Beleg ansehen' }).tap(); await viewer.locator('iframe').waitFor();
+  await page.locator('.entry-row', { hasText: 'Beleg als PDF' }).first().tap(); await page.getByRole('link', { name: 'Beleg ansehen' }).tap(); await viewer.locator('canvas').waitFor();
   await page.waitForTimeout(80); await page.evaluate(() => history.back()); await viewer.waitFor({ state: 'detached' }); await page.getByRole('link', { name: 'Beleg ansehen' }).tap();
   await viewer.getByRole('button', { name: 'Zurück' }).tap(); await viewer.waitFor({ state: 'detached' });
   const draft = (await api('/api/invoices')).find(invoice => !invoice.number); await page.goto(server.origin + '/neu/invoices/' + draft.id);

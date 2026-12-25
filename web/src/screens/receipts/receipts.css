@@ -53,7 +53,7 @@
 .file-stage .skeleton { padding: var(--space-5); }
 .file-image { display: grid; place-items: center; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
 .file-image img { display: block; max-width: 100%; max-height: calc(100dvh - 260px); min-height: 0; object-fit: contain; }
-.file-pdf { display: block; width: 100%; height: calc(100dvh - 260px); min-height: 420px; border: 0; background: var(--surface); }
+.file-pdf { display: block; width: 100%; height: calc(100dvh - 260px); min-height: 420px; }
 .file-preview figcaption { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .file-large { overflow: auto; }
 .file-large img { display: block; max-width: none; min-width: 100%; }
