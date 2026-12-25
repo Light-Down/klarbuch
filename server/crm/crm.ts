@@ -221,6 +221,8 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
       };
     });
     const contractProjects = new Map(contractList.map(c => [c.id, c.projectId]));
+    /** Erste Teilrechnung je Zahlungsplan: Alle Teile gehören zu ihrem Vorgang. */
+    const firstParts = new Map(all.filter(row => row.details.plan?.index === 1 && !row.parent_id).map(row => [row.details.plan.id, row.id]));
     /** Vorgang einer Rechnung: von Hand zugeordnet, über ihren Vertrag, über verbundene Rechnungen, sonst ein eigener. */
     function invoiceProject(row: Row, seen = new Set<string>()): string | null {
       if (seen.has(row.id)) return null;
@@ -231,7 +233,7 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
         || contractList.findLast(c => c.reference === data.sourceContractNumber)?.id;
       const linked = contractProjects.get(contractId);
       if (linked) return linked;
-      const related = new Set([row.parent_id, data.sourceAdvanceId, ...(data.advanceIds || [])].flatMap(id => byId.get(id) ?? [])
+      const related = new Set([row.parent_id, data.sourceAdvanceId, firstParts.get(data.plan?.id), ...(data.advanceIds || [])].flatMap(id => byId.get(id) ?? [])
         .map(parent => invoiceProject(parent, new Set(seen))).filter(id => id !== null));
       if (related.size === 1) return [...related][0];
       return ensure('invoice-' + row.id, {

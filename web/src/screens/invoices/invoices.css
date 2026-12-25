@@ -18,6 +18,9 @@
 .inv-tasks li:last-child, .inv-mails li:last-child { border-bottom: 0; padding-bottom: 0; }
 .inv-tasks + .ko-btn { margin-top: var(--space-3); }
 
+.inv-plan-sum { padding: var(--space-3) var(--space-4) var(--space-4); font-size: 14px; }
+.inv-planned { padding: var(--space-3) var(--space-4); font-size: 14px; }
+
 .inv-table { display: table; }
 .inv-table tbody tr { cursor: pointer; animation: none; }
 .inv-table a { color: var(--text); text-decoration: none; }

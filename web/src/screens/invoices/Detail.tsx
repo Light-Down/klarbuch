@@ -8,7 +8,7 @@ import { stepLabel, useInvoiceActions } from './actions';
 import { PaymentList, PaymentSums, VoidDialog } from './dialogs';
 import './invoices.css';
 import { kindTitle } from './editor/brands';
-import { buildItems, can, invoicePath, nextStep, type Item, type Row } from './logic';
+import { buildItems, can, invoicePath, nextStep, partName, planOf, type Item, type Row } from './logic';
 import { DocLink, StateBadge } from './parts';
 import { History } from './send/History';
 import type { Delivery } from './send/mail';
@@ -62,6 +62,7 @@ function Content({ rows, id }: { rows: Row[]; id: string }) {
               </div>
             </Card>
           )}
+          {data.plan && <Plan item={item} items={items} />}
           <Positions item={item} />
           <Documents item={item} document={document} />
         </div>
@@ -93,6 +94,22 @@ function Positions({ item: { row, data } }: { item: Item }) {
         <div className="grand"><span>{settled > 0 ? 'Restbetrag' : 'Gesamt'}</span><span className="num">{euro(row.total - settled)}</span></div>
       </div>
       <p className="ko-subtle">Ohne Umsatzsteuer nach § 19 UStG.</p>
+    </Card>
+  );
+}
+
+/** Alle Teilrechnungen des Zahlungsplans mit ihrem Stand. */
+function Plan({ item, items }: { item: Item; items: Item[] }) {
+  const { parts, total, paid } = planOf(items, item);
+  return (
+    <Card flush title="Zahlungsplan">
+      <ul className="inv-rows">{parts.map(part => (
+        <li key={part.row.id}><Link to={invoicePath(part.row.id)} className="row" aria-current={part === item ? 'page' : undefined}>
+          <span className="row-main"><span className="row-title">{partName(part.data.plan!)}</span><span className="row-meta">{part.row.number && <><span className="ko-mono">{part.row.number}</span> · </>}{date(part.data.date)}</span></span>
+          <span className="row-right"><span className="num">{euro(part.row.total)}</span><StateBadge item={part} /></span>
+        </Link></li>
+      ))}</ul>
+      <p className="ko-muted inv-plan-sum">{euro(paid)} von {euro(total)} bezahlt</p>
     </Card>
   );
 }

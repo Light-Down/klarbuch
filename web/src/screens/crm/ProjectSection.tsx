@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, useAction } from '../../api/client';
 import { addDays, date, dateShort, dateTime, euro, today } from '../../lib/format';
+import { plannedDay } from '../../lib/planned';
 import { navigate } from '../../lib/router';
 import { Button, Card, DateField, FormDialog, Link, Menu, Select, TextArea, TextField, toast } from '../../ui';
 import { kindNames, sourceNames, stageNames, stages, type Crm, type CrmInvoice, type CrmEvent, type Project, type Stage } from './crm';
@@ -64,7 +65,8 @@ function Invoices({ crm, project, onSend }: { crm: Crm; project: Project; onSend
     }
   });
   const valid = invoices.filter(invoice => invoice.number && invoice.status !== 'cancelled'), advances = valid.filter(invoice => invoice.kind === 'advance'), hasFinal = invoices.some(invoice => invoice.kind === 'final' && invoice.status !== 'cancelled');
-  const settled = advances.find(invoice => !invoice.historical && invoice.directPaid === invoice.amount);
+  const settled = advances.find(invoice => invoice.directPaid === invoice.amount);
+  const planned = settled && plannedDay(settled, settled, today());
   return (
     <Card flush title="Rechnungen" action={<Menu label="Rechnung anlegen" items={[
       { name: 'Rechnung', onSelect: () => void navigate(here + 'standard') }, { name: 'Anzahlung', onSelect: () => void navigate(here + 'advance') },
@@ -89,7 +91,7 @@ function Invoices({ crm, project, onSend }: { crm: Crm; project: Project; onSend
           </li>
         );
       })}</ul>
-      {advances.length > 0 && !hasFinal && <div className="crm-final"><span>{settled ? 'Die Schlussrechnung fehlt noch.' : 'Die Schlussrechnung folgt, sobald die Anzahlung bezahlt ist.'}</span>{settled && <Button kind="primary" busy={final.busy} onClick={() => void final.run(settled.id)}>Schlussrechnung anlegen</Button>}</div>}
+      {advances.length > 0 && !hasFinal && <div className="crm-final"><span>{planned ? 'Die Schlussrechnung ist für den ' + date(planned) + ' geplant.' : settled ? 'Die Schlussrechnung fehlt noch.' : 'Die Schlussrechnung folgt, sobald die Anzahlung bezahlt ist.'}</span>{settled && <Button kind={planned ? 'secondary' : 'primary'} busy={final.busy} onClick={() => void final.run(settled.id)}>Schlussrechnung anlegen</Button>}</div>}
       {assigning && <AssignInvoice crm={crm} project={project} candidates={candidates} onClose={() => setAssigning(false)} />}
     </Card>
   );

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { invoiceData, useRead } from '../api/client.ts';
 import type { Entry, Invoice } from '../api/types.ts';
 import { today } from '../lib/format.ts';
+import { plannedDay } from '../lib/planned.ts';
 import type { ScreenId } from './areas';
 
 export interface Badge { count: number; warn?: boolean; label: string }
@@ -13,10 +14,10 @@ export function invoiceBadge(invoices: Invoice[], day = today()): Badge {
   const settled = new Set(all.filter(({ invoice, data }) => invoice.kind === 'final' && invoice.status !== 'cancelled' && !data.draftDeletedAt).flatMap(({ data }) => [...(data.advanceIds ?? []), ...(data.sourceAdvanceId ? [data.sourceAdvanceId] : [])]));
   let count = 0, warn = false;
   for (const { invoice, data } of all) {
-    if (data.draftDeletedAt || data.historical) continue;
+    if (data.draftDeletedAt || plannedDay(invoice, data, day)) continue;
     const cancelled = invoice.status === 'cancelled' || invoice.kind === 'cancellation';
     if (!invoice.number) count++;
-    else if (!cancelled && invoice.remaining > 0 && data.dueDate && data.dueDate < day) { count++; warn = true; }
+    else if (!cancelled && !data.historical && invoice.remaining > 0 && data.dueDate && data.dueDate < day) { count++; warn = true; }
     else if (invoice.kind === 'advance' && invoice.status === 'paid' && !settled.has(invoice.id)) count++;
   }
   return { count, warn, label: count + ' Rechnungen zu erledigen' };

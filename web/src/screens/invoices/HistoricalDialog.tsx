@@ -4,7 +4,7 @@ import { api, useAction, useApi, useRead } from '../../api/client';
 import type { Entry } from '../../api/types';
 import { date, euro, today } from '../../lib/format';
 import { navigate } from '../../lib/router';
-import { Button, Checkbox, DateField, Dialog, Loaded, MoneyField, Select, TextArea, TextField } from '../../ui';
+import { Button, Checkbox, DateField, Dialog, Loaded, MoneyField, Segment, Select, TextArea, TextField } from '../../ui';
 import { Problem } from './dialogs';
 import type { Row } from './logic';
 
@@ -12,7 +12,7 @@ const senderStart = { sender: '', address: '', taxId: '', iban: '', email: '' };
 interface Profiles { profiles: { id: string; name: string }[]; sender: Partial<typeof senderStart> }
 const start = {
   ...senderStart, profileId: '', number: '', date: '', serviceDate: '', customer: '', customerAddress: '', description: '', paymentDate: '', reference: '', evidence: '', entryId: '',
-  amount: null as number | null, notBooked: false, exempt: false
+  kind: 'standard' as 'standard' | 'advance', order: null as number | null, amount: null as number | null, notBooked: false, exempt: false
 };
 type Values = typeof start;
 type TextName = { [K in keyof Values]: Values[K] extends string ? K : never }[keyof Values];
@@ -39,15 +39,19 @@ function Form({ rows, onClose, profiles }: { rows: Row[]; onClose: () => void; p
 
   const body = (step: { preview: boolean; confirmed: boolean }) => {
     const trimmed = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value])) as Values;
-    const { number, paymentDate, reference, evidence, entryId, description, amount, notBooked, exempt, ...rest } = trimmed;
-    return { data: { ...rest, dueDate: rest.date, note: '', intro: '', items: [{ description, quantity: 1, unit: 'Pauschale', price: amount }] }, number, paymentDate, reference, evidence, entryId, newIncomeConfirmed: notBooked, kleinunternehmer: exempt, idempotencyKey: key, ...step };
+    const { number, paymentDate, reference, evidence, entryId, description, amount, kind, order, notBooked, exempt, ...rest } = trimmed;
+    const item = (description: string, price: number | null) => ({ description, quantity: 1, unit: 'Pauschale', price });
+    // Mit dem ganzen Auftrag füllt Klarbuch später die Schlussrechnung und zieht die Anzahlung ab.
+    const content = kind === 'advance' ? { items: [item(('Anzahlung: ' + description).slice(0, 300), amount)], advanceBasis: { items: [item(description, order)], mode: 'euro', value: amount } } : { items: [item(description, amount)] };
+    return { kind, data: { ...rest, dueDate: rest.date, note: '', intro: '', ...content }, number, paymentDate, reference, evidence, entryId, newIncomeConfirmed: notBooked, kleinunternehmer: exempt, idempotencyKey: key, ...step };
   };
   const check = useAction(() => api<{ html: string }>('local/historical-invoices', { body: body({ preview: true, confirmed: false }) }), { onDone: result => { setHtml(result.html); setTimeout(() => preview.current?.scrollIntoView({ block: 'nearest' }), 50); }, onError: () => true });
   const save = useAction(() => api<Row>('local/historical-invoices', { body: body({ preview: false, confirmed: true }) }), { success: 'Rekonstruktion archiviert und erhaltene Zahlung zugeordnet.', onDone: row => { onClose(); void navigate('invoices/' + encodeURIComponent(row.id)); }, onError: () => true });
-  const busy = check.busy || save.busy, submit = () => {
+  const advance = values.kind === 'advance', busy = check.busy || save.busy, submit = () => {
     if (html) { void save.run(); return; }
     const missing = !values.sender.trim() || !values.address.trim() || !values.taxId.trim() ? 'Bitte Name, Anschrift und Steuernummer unter „Damals verwendete Unternehmensdaten“ ausfüllen.'
       : !values.amount || values.amount < 0 ? 'Bitte den bezahlten Betrag eintragen.'
+        : values.kind === 'advance' && (!values.order || values.order < values.amount) ? 'Bitte den Preis des ganzen Auftrags eintragen, mindestens so hoch wie die Anzahlung.'
         : !values.exempt ? 'Bitte bestätigen, dass die Leistung nach § 19 UStG umsatzsteuerfrei war.'
           : !values.entryId && !values.notBooked ? 'Bitte bestätigen, dass diese Zahlung noch nicht als Einnahme erfasst ist, oder die vorhandene Einnahme wählen.' : '';
     setHint(missing); if (missing) return;
@@ -60,17 +64,19 @@ function Form({ rows, onClose, profiles }: { rows: Row[]; onClose: () => void; p
         <p>Bitte prüfe die Rekonstruktion. Erst danach wird sie gespeichert.</p>
         <iframe ref={preview} className="inv-preview" title="Rekonstruktions-PDF Vorschau" sandbox="" srcDoc={html} />
       </> : <>
-        <p>Die Originaldatei fehlt? Erfasse die bekannten ursprünglichen Angaben. Die PDF wird als Rekonstruktion gekennzeichnet und nicht versendet.</p>
+        <Segment label="Art der Rechnung" value={values.kind} onValue={kind => set({ kind })} options={[['standard', 'Rechnung'], ['advance', 'Anzahlung']]} />
+        <p>Die Rechnung kam nicht aus Klarbuch oder die Datei fehlt? Erfasse die ursprünglichen Angaben. Die PDF wird als Rekonstruktion gekennzeichnet und nicht versendet.</p>
         <div className="form-grid">
           <TextField label="Ursprüngliche Rechnungsnummer" required {...text('number')} maxLength={100} />
           <Select label="Marke" {...text('profileId')} options={[['', 'Ohne Markenprofil'], ...profiles.profiles.map(profile => [profile.id, profile.name] as const)]} />
           <DateField label="Ursprüngliches Rechnungsdatum" required max={today()} {...text('date')} />
-          <DateField label="Tatsächliches Leistungsdatum" required max={today()} {...text('serviceDate')} />
+          <DateField label={advance ? 'Termin des Auftrags' : 'Tatsächliches Leistungsdatum'} hint={advance ? 'Zum Beispiel die Hochzeit. An diesem Tag schlägt Klarbuch die Schlussrechnung vor.' : undefined} required max={advance ? undefined : today()} {...text('serviceDate')} />
           <TextField label="Kunde / Unternehmen" required {...text('customer')} />
           <TextArea label="Empfängeranschrift" required rows={2} {...text('customerAddress')} />
-          <TextArea label="Ursprüngliche Leistung" required rows={2} fieldClass="full" {...text('description')} maxLength={300} />
+          <TextArea label={advance ? 'Leistung des ganzen Auftrags' : 'Ursprüngliche Leistung'} required rows={2} fieldClass="full" {...text('description')} maxLength={300} />
           <Select label="Zahlung in Klarbuch" fieldClass="full" value={values.entryId} onValue={choose} hint={entries.error ? 'Buchungen konnten nicht geladen werden: ' + entries.error.message : 'Ist die Einnahme schon gebucht, wähle sie hier. Datum und Betrag werden übernommen.'} options={[['', 'Noch nicht gebucht, Einnahme erfassen'], ...free.map(entry => [entry.id, date(entry.date) + ' · ' + euro(entry.amount) + ' · ' + entry.description] as const)]} />
-          <MoneyField label="Vollständig bezahlter Rechnungsbetrag" value={values.amount} onValue={amount => set({ amount })} />
+          {advance && <MoneyField label="Preis des ganzen Auftrags" value={values.order} onValue={order => set({ order })} />}
+          <MoneyField label={advance ? 'Bezahlte Anzahlung' : 'Vollständig bezahlter Rechnungsbetrag'} value={values.amount} onValue={amount => set({ amount })} />
           <DateField label="Tatsächliches Zahlungsdatum" required max={today()} {...text('paymentDate')} />
           <TextArea label="Verwendungszweck der Überweisung" required rows={2} fieldClass="full" {...text('reference')} />
           <TextArea label="Grundlage / Zahlungsnachweis" required rows={3} fieldClass="full" placeholder="Zum Beispiel: Kontoauszug Mai 2026, Zahlung vom …; Originaldatei verloren. Angaben aus Auftrag und Bankübersicht übernommen." hint="Bankbeleg aufbewahren und unter „Belege“ als Kontoauszug hinterlegen. Die Rekonstruktion ersetzt das verlorene Original nicht." {...text('evidence')} maxLength={1500} />

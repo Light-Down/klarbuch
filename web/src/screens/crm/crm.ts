@@ -11,7 +11,7 @@ export interface Project {
 }
 export interface CrmInvoice {
   id: string; projectId: string; number: string | null; kind: 'standard' | 'advance' | 'final' | 'cancellation'; status: 'draft' | 'open' | 'partial' | 'paid' | 'cancelled';
-  amount: number; remaining: number; paidAmount: number; directPaid: number; dueDate?: string; date?: string; historical: boolean;
+  amount: number; remaining: number; paidAmount: number; directPaid: number; dueDate?: string; date?: string; serviceDate?: string; historical: boolean;
 }
 export interface Contract {
   id: string; projectId: string; reference: string; date: string; withdrawn: boolean; withdrawal: string; invoiceId: string; source: string; profileId: string; email: string;

@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import { date, dateShort, dateTime, daysBetween, today } from '../../lib/format';
+import { plannedDay } from '../../lib/planned';
 import { setQuery } from '../../lib/router';
 import { Button, Callout, ScreenTabs, SearchField, Segment, Status, type Tone } from '../../ui';
 import { initials, isDue, overdueDays, replies, sourceNames, stageNames, type CrmInvoice, type Project, type Source, type Stage, type Sync } from './crm';
@@ -44,7 +45,7 @@ export function ago(iso: string) {
 
 export function InvoiceStatus({ invoice, prefix = '' }: { invoice: CrmInvoice; prefix?: string }) {
   const late = overdueDays(invoice, today());
-  const [tone, text]: [Tone, string] = !invoice.number ? ['neutral', 'Entwurf'] : invoice.status === 'cancelled' ? ['neutral', 'storniert'] : invoice.kind === 'cancellation' ? ['neutral', 'Storno']
+  const [tone, text]: [Tone, string] = !invoice.number ? ['neutral', plannedDay(invoice, invoice, today()) ? 'geplant' : 'Entwurf'] : invoice.status === 'cancelled' ? ['neutral', 'storniert'] : invoice.kind === 'cancellation' ? ['neutral', 'Storno']
     : late ? ['bad', 'überfällig seit ' + late + (late === 1 ? ' Tag' : ' Tagen')] : invoice.remaining > 0 ? ['warn', invoice.paidAmount > 0 ? 'teilbezahlt' : 'offen'] : ['ok', 'bezahlt'];
   return <Status tone={tone}>{prefix ? prefix + ' ' + text : text[0]!.toUpperCase() + text.slice(1)}</Status>;
 }

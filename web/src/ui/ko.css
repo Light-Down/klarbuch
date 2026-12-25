@@ -121,7 +121,7 @@
 .ko-badge--cancelled::before { display: none; }
 .ko-badge--backfilled { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .ko-badge--booked-lead { background: var(--primary-soft); color: var(--primary); }
-.ko-badge--waiting { background: var(--planned-soft); color: var(--planned); }
+.ko-badge--waiting, .ko-badge--planned { background: var(--planned-soft); color: var(--planned); }
 .ko-badge--processing { background: var(--primary-soft); color: var(--primary); }
 .ko-badge--processing::before { animation: ko-pulse 1.2s ease-in-out infinite; }
 .ko-badge--ai { background: transparent; color: var(--ai); box-shadow: inset 0 0 0 1px var(--ai); }

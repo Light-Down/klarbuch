@@ -2,7 +2,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { api, useAction } from '../../api/client';
 import type { Invoice } from '../../api/types';
-import { date, euro } from '../../lib/format';
+import { date, euro, today } from '../../lib/format';
 import { openFile } from '../../lib/files';
 import { navigate } from '../../lib/router';
 import { confirm, toast } from '../../ui';
@@ -34,7 +34,9 @@ export function useInvoiceActions() {
     if (busy) { toast('Der vorige Schritt läuft noch.'); return; }
     setTarget(row.id);
     if (what === 'issue') {
-      const text = <><p><strong>{kindName[row.kind]}</strong> für <strong>{data.customer}</strong> über <strong>{euro(row.total)}</strong>, Rechnungsdatum {date(data.date)}.</p>
+      const late = data.plan && data.date < today();
+      const text = <><p><strong>{kindName[row.kind]}</strong> für <strong>{data.customer}</strong> über <strong>{euro(row.total)}</strong>, Rechnungsdatum {date(late ? today() : data.date)}.</p>
+        {late && <p>Geplant war der {date(data.date)}. Die Zahlungsfrist beginnt heute.</p>}
         {data.sourceContractId && <p>Aus dem Vertrag {data.sourceContractNumber}. Stimmt der Shootingtag, der {date(data.serviceDate)}?</p>}
         <p className="ko-muted">Beim Ausstellen werden Rechnungsnummer und PDF unveränderlich gesichert. Es wird noch keine Einnahme gebucht und nichts verschickt.</p></>;
       if (await confirm({ title: 'Rechnung ausstellen?', text, action: 'Ausstellen' })) await issue.run(item);
@@ -47,7 +49,7 @@ export function useInvoiceActions() {
   function menu(item: Item, except: Step | null) {
     const { row } = item, allowed = can(item), entry = (what: Parameters<typeof run>[0], name: string, danger = false) => what !== except && { name, danger, onSelect: () => void run(what, item) };
     return [
-      allowed.draft && entry('issue', 'Ausstellen'),
+      allowed.issue && entry('issue', 'Ausstellen'),
       allowed.draft && { name: 'Bearbeiten', onSelect: () => void navigate(invoicePath(item.row.id, 'edit')) },
       allowed.send && entry('send', 'Senden: PDF, Link oder E-Mail'),
       allowed.send && allowed.confirmation && { name: 'Zahlungsbestätigung senden', onSelect: () => setShown({ type: 'send', item, document: 'receipt' }) },

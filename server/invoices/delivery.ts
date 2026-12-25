@@ -60,7 +60,7 @@ export function createDelivery({
   async function prepareRequest(request: Request) {
     const { pathname } = new URL(request.url), issue = pathname.match(/^\/api\/invoices\/([^/]+)\/issue$/);
     if (request.method !== 'POST') return request;
-    if (pathname === '/api/invoices') {
+    if (pathname === '/api/invoices' || pathname === '/api/invoices/plan') {
       const body: Row = await request.json(), { url, method, headers } = request;
       return new Request(url, { method, headers, body: JSON.stringify({ ...body, data: senders.applyBrand(body.data || {}) }) });
     }
@@ -387,10 +387,14 @@ export function createDelivery({
       return row.kind === 'final' && !draftDeletedAt && row.status !== 'cancelled' && (sourceAdvanceId === id || (row.number && advanceIds?.includes(id)));
     });
     if (draft) return { draft };
-    const { advanceBasis, advances, ...old } = dataOf(advance), due = new Date(today() + 'T12:00:00Z');
+    const { advanceBasis, advances, historical, ...stored } = dataOf(advance);
+    // Eine nachgetragene Anzahlung nennt die damaligen Absenderdaten, die Schlussrechnung braucht die heutigen.
+    const old = historical ? { ...stored, ...settings.get('sender') as Partial<typeof stored> | undefined } : stored;
+    // Vor dem Termin vorbereitet: Die Schlussrechnung ist für den Termin geplant und meldet sich erst dann.
+    const date = old.serviceDate > today() ? old.serviceDate : today(), due = new Date(date + 'T12:00:00Z');
     due.setUTCDate(due.getUTCDate() + 14);
     const data = {
-      ...old, date: today(), dueDate: due.toISOString().slice(0, 10), advanceIds: [id], sourceAdvanceId: id,
+      ...old, date, dueDate: due.toISOString().slice(0, 10), advanceIds: [id], sourceAdvanceId: id,
       intro: finalIntro(old.brandSnapshot?.invoiceDesign), note: (old.profileId && senders.get(old.profileId)?.invoiceClosing) || old.note || '',
     };
     if (!advanceBasis?.items)
