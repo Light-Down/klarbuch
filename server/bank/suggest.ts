@@ -137,11 +137,14 @@ function rateInvoice(tx: Tx, invoice: OpenInvoice) {
   if (name) hit(name, name === 2 ? 'Name passt' : 'Name ähnlich');
   return { invoice, score, reason: reasons.join(', ') + '.' };
 }
+/** Geld von Stripe auf dem Konto. Der Name muss es sagen, im Verwendungszweck eines Kunden kann Stripe auch so stehen. */
+export const isStripePayout = (tx: Tx) => tx.amount > 0 && /stripe/.test(norm(tx.party));
+
 /** Regeln vor der KI: eindeutige Fälle ohne KI klären. */
 export function ruleSuggestion(tx: Tx, { invoices, entries }: { invoices: OpenInvoice[]; entries: Entry[] }): Suggestion | null {
   const income = tx.amount > 0,
     amount = Math.abs(tx.amount);
-  if (/stripe/.test(norm(tx.party + ' ' + tx.text)))
+  if (income ? isStripePayout(tx) : /stripe/.test(flatText(tx)))
     return {
       kind: 'skip',
       reason: 'Stripe-Auszahlung. Die einzelnen Zahlungen sind schon über Stripe gebucht.',

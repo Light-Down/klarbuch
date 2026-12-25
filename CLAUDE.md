@@ -57,6 +57,7 @@ Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 
 - Beträge sind ganze Cent. Das Datum ist der Tag in Berlin (`today()`, `berlinDate()`), nicht UTC.
 - Das Bankkonto ist die Quelle der Wahrheit. Belege aus E-Mails werden vorgemerkt und erst mit der Abbuchung gebucht. Zwei Abbuchungen sind zwei Zahlungen, auch bei gleichem Betrag am selben Tag.
+- Über Stripe zahlen nur Kunden. Gebucht wird jede Kundenzahlung mit ihrer Gebühr, nie die Auszahlung aufs Konto. `settlePayout` in `server/crm/stripe.ts` klärt mit Stripe, was in einer Auszahlung steckt, bucht Fehlendes nach und hakt den Eingang ab.
 - Von allein wird nur gebucht, was eindeutig ist. Sonst schlägt Klarbuch etwas vor oder stellt eine Frage.
 - Bei anteiligen Buchungen steht „X €, davon N % geschäftlich“ im Vermerk; `grossOf` in `server/bank/match.ts` liest das. Wortlaut nicht ändern.
 - Änderungen an Buchungen, Rechnungen und Zahlungen kommen ins Protokoll (`audit`). Buchungen werden mit Grund storniert, nicht aus der Datenbank gelöscht.
