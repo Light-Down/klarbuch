@@ -23,15 +23,16 @@ export const txMover =
 type NoteKind = 'gebucht' | 'frage' | 'plan';
 /** Notizen von Claude an Mark: gebucht (was automatisch passiert ist), frage (braucht Mark), plan (Zusammenfassung eines Abrufs). */
 export const bankNotes = (db: BankDb, stamp: () => string) => ({
-  add(kind: NoteKind, title: string, text: string, txId: string | null = null) {
+  add(kind: NoteKind, title: string, text: string, txId: string | null = null, receiptId: string | null = null) {
     const at = stamp();
-    db.prepare('INSERT INTO ai_notes (id,created,kind,title,text,tx_id,status,updated) VALUES (?,?,?,?,?,?,?,?)').run(
+    db.prepare('INSERT INTO ai_notes (id,created,kind,title,text,tx_id,receipt_id,status,updated) VALUES (?,?,?,?,?,?,?,?,?)').run(
       randomBytes(12).toString('hex'),
       at,
       kind,
       title.slice(0, 160),
       text.slice(0, 1500),
       txId,
+      receiptId,
       kind === 'frage' ? 'open' : 'done',
       at,
     );

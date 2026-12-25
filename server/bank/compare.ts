@@ -19,6 +19,7 @@ export const GENERIC = new Set([
   'bild',
   'buchhaltungs',
   'europe',
+  'payment',
   'payments',
   'online',
   'shop',
@@ -26,6 +27,11 @@ export const GENERIC = new Set([
   'kontofuhrung',
   'entgelte',
   'bahn',
+  'zahlung',
+  'rechnung',
+  'quittung',
+  'bestellung',
+  'einkauf',
 ]);
 
 /**
@@ -51,7 +57,7 @@ export function refsOf(...texts: unknown[]) {
       .replace(/(Mandatsref\w*|Gl[äa]ubiger-ID|Kundenreferenz)\.?\s*:?\s*\S+/gi, ' ')
       .replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{12,30}\b/g, ' '),
   );
-  for (const raw of cleaned.join(' ').split(/[\s,;:·#()„“"'/]+/)) {
+  for (const raw of cleaned.join(' ').split(/[\s,;:·#()„“"'/]+|_{2,}/)) {
     const token = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '').replace(/\.(pdf|png|jpe?g|xml)$/i, '');
     const dateOrAmount = /^\d{1,2}\.\d{1,2}\.\d{2,4}$|^\d{4}-\d{2}-\d{2}|^\d+[.,]\d{2}$/;
     if (token.replace(/\D/g, '').length < 5 || dateOrAmount.test(token)) continue;
@@ -97,7 +103,7 @@ export function findEntryForDraft(d: Draft, entries: Entry[], meta: { fileName?:
       (grossOf(e).gross === d.gross || e.amount === d.gross),
   );
   const same = nearest(
-    list.filter(e => sharedRef(refs, refsOf(e.note, e.description, e.file_name))),
+    list.filter(e => sharedRef(refs, refsOf(e.note, e.description, e.file_name, e.receiptNumber))),
     d.date,
   );
   if (same) return { entry: same, same: true };
@@ -111,6 +117,27 @@ export function findEntryForDraft(d: Draft, entries: Entry[], meta: { fileName?:
   // zweiter gleicher Kauf. Das entscheidet der Abgleich nicht selbst.
   const taken = nearest(named, d.date);
   return taken ? { entry: taken, same: false, taken: true } : null;
+}
+
+/**
+ * Rechnung des Verkäufers und Mail des Zahlungsdienstes zum selben Kauf tragen oft verschiedene Nummern. Zu einer
+ * Buchung gehört höchstens eines von jedem: Hat sie erst das andere Stück (und ist sie noch nicht „vollständig“,
+ * complete), ist es derselbe Kauf. Zwei gleiche Stücke bleiben zwei Käufe, z. B. zwei Domains zum selben Preis.
+ */
+export function findCounterpart(d: Draft, notice: boolean, entries: Entry[], complete: (entryId: string) => boolean): Entry | null {
+  if (d.type !== 'expense' || !(d.gross > 0) || !d.date) return null;
+  const list = entries.filter(
+    e =>
+      e.type === 'expense' &&
+      !e.archived &&
+      e.file_key &&
+      (notice ? !e.receiptNotice : e.receiptNotice) &&
+      near(e.date, d.date, 4, 7) &&
+      grossOf(e).gross === d.gross &&
+      vendorIn(d.vendor, entryText(e)) &&
+      !complete(e.id),
+  );
+  return nearest(list, d.date) ?? null;
 }
 
 /**

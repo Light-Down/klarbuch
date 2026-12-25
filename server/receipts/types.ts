@@ -42,6 +42,8 @@ export interface Extraction {
   shareReason: string;
   confidence: 'hoch' | 'mittel' | 'niedrig';
   paidFromBalance: boolean;
+  /** Nur die Mail eines Zahlungsdienstes (z. B. PayPal) zum Kauf, nicht die Rechnung des Verkäufers. */
+  paymentNotice?: boolean;
   hints: string;
   shareFromComment?: true;
   paidCash?: true;

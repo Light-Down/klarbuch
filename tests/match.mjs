@@ -40,9 +40,9 @@ const entryOf = async tx => (await entries()).find(e => e.id === tx.res?.entryId
 const asked = tx => openQuestions().filter(n => n.tx_id === tx.id), titled = pattern => openQuestions().filter(n => pattern.test(n.title));
 const match = () => services.matcher.run(), wait = ms => new Promise(done => setTimeout(done, ms));
 /** Beleg kommt per E-Mail, wird gelesen und abgeglichen. */
-async function ingest(label, name, result) {
+async function ingest(label, name, result, from = 'billing@example.com') {
   answer = result;
-  const origin = { kind: 'mail', subject: 'Your receipt #' + label, from: 'billing@example.com' };
+  const origin = { kind: 'mail', subject: 'Your receipt #' + label, from };
   const id = services.receiptAi.ingest({ bytes: pdf(label), name, type: 'application/pdf', origin });
   assert.ok(id, 'Beleg angenommen');
   await services.receiptAi.settled();
@@ -61,6 +61,7 @@ try {
   assert.ok(refsOf(bankText).has('1050000000005')); assert.ok(!refsOf(bankText).has('mandat0000tst'), 'Mandat gehört zum Händler, nicht zum Kauf'); assert.ok(![...refsOf(bankText)].some(r => r.startsWith('lu96')));
   assert.equal(sharedRef(refsOf('9BF0758D-20415932'), refsOf('Invoice-9BF0758D-20415932.pdf')), '9bf0758d20415932');
   assert.equal(sharedRef(refsOf('Your receipt from Anthropic #1111-2222-3333'), refsOf('Receipt-1111-2222-3333.pdf')), '111122223333');
+  assert.equal(sharedRef(refsOf('hb_42716675__H_56378527__beispiel.de'), refsOf('H_56378527')), '56378527', 'mehrere Nummern in einem Feld');
   assert.equal(refsOf('am 11.12.2026 über 87,56 € Dez. 2026').size, 0, 'Datum und Betrag sind keine Nummern');
   assert.deepEqual(merchantWords({ party: 'PayPal Europe S.a.r.l. et Cie S.C.A', text: bankText }), ['claude', 'anthropic']);
   const d = { type: 'expense', gross: 8756, date: '2026-12-09', vendor: 'Anthropic Ireland, Limited', invoiceNumber: '9BF0758D-20415932' };
@@ -253,6 +254,58 @@ try {
   await match();
   assert.equal(titled(/Mit Guthaben bezahlt: Novo Beispiel/).length, 1);
   assert.equal((await call('/api/local/receipt-ai')).drafts.find(x => x.id === bal).waiting, false, 'von Hand buchbar');
+
+  // ---- K: Rechnung des Verkäufers und PayPal-Mail mit verschiedenen Nummern sind ein Kauf ----
+  const fromPaypal = 'service@paypal.de';
+  const shopBill = (no, o = {}) => receipt({ vendor: 'Domainbeispiel Ltd', invoice_number: no, invoice_date: day(4), gross_total: 8.43, description: 'Domainbeispiel Domain', business_share: 100, ...o });
+  const bookedAs = async name => (await entries()).filter(e => e.description.includes(name)).length, status = id => draft(id).status;
+  // K1: Abbuchung mit Rechnung gebucht, danach die PayPal-Mail (ältere Auslesung ohne eigenes Feld: der Absender zählt).
+  const k1 = await ingest('dom-1', 'Rechnung-DB-1.pdf', shopBill('DB-1000001'));
+  await fetchBank([paypal('1066100000001', '8.43', 'Domainbeispiel', day(2))]); await match();
+  assert.equal(status(k1), 'accepted');
+  const p1 = await ingest('dom-pp-1', 'Zahlung an Domainbeispiel.pdf', shopBill('9XX11111AA222222B', { description: 'Zahlung per PayPal' }), fromPaypal);
+  assert.equal(status(p1), 'discarded', 'PayPal-Mail zum gebuchten Kauf'); assert.equal(await bookedAs('Domainbeispiel'), 1);
+  // K2: zweite PayPal-Mail zum selben Preis ist ein zweiter Kauf und wartet, bis dessen Rechnung und Abbuchung da sind.
+  const p2 = await ingest('dom-pp-2', 'Zahlung an Domainbeispiel 2.pdf', shopBill('8YY33333CC444444D', { payment_notice: true }));
+  assert.equal(status(p2), 'ready', 'nicht derselben Buchung zugeschlagen');
+  const k2 = await ingest('dom-2', 'Rechnung-DB-2.pdf', shopBill('DB-1000002', { payment_notice: false }));
+  assert.equal(status(k2), 'ready', 'zwei Rechnungen sind zwei Käufe');
+  await fetchBank([paypal('1066100000002', '8.43', 'Domainbeispiel', day(1))]); await match();
+  assert.deepEqual([status(k2), status(p2), await bookedAs('Domainbeispiel')], ['accepted', 'discarded', 2]);
+  // K3: Zuerst hängt die PayPal-Mail an der Buchung, dann kommt die Rechnung und tritt an ihre Stelle.
+  const musik = o => shopBill('', { vendor: 'Musikbeispiel', description: 'Musikbeispiel Lizenz', gross_total: 12.5, ...o });
+  const p3 = await ingest('mus-pp', 'PayPal-Musik.pdf', musik({ invoice_number: '7ZZ55555EE666666F', payment_notice: true }));
+  await fetchBank([paypal('1066100000003', '12.50', 'Musikbeispiel', day(2))]); await match(); assert.equal(status(p3), 'accepted');
+  const k3 = await ingest('mus-re', 'Musik-Rechnung.pdf', musik({ invoice_number: 'MB-2000001', payment_notice: false }));
+  assert.equal(status(k3), 'accepted'); assert.deepEqual((await entries()).filter(e => /Musikbeispiel/.test(e.description)).map(e => [e.amount, e.file_name]), [[1250, 'Musik-Rechnung.pdf']]);
+  // K4: Abbuchung ist als privat erledigt, auch ohne Namen bei PayPal: der Beleg wird abgelegt.
+  await fetchBank([paypal('1066100000004', '19.19', 'Privatbeispiel', day(1)), bankTx({ ref: 'pp-ohne', amount: '345.00', date: day(1), party: 'PayPal Europe S.a.r.l. et Cie S.C.A', text: '1066100000005 PP . PP' })]);
+  await book(debit(-1919), { kind: 'private', reason: 'privat' }); await book(debit(-34500), { kind: 'private', reason: 'privat' });
+  const v1 = await ingest('priv-1', 'Privat-1.pdf', shopBill('PB-1', { vendor: 'Privatbeispiel', gross_total: 19.19 }));
+  const v2 = await ingest('priv-2', 'Zahlung.pdf', shopBill('6QQ', { vendor: 'Zahlung an Pat Beispielmensch', gross_total: 345, payment_notice: true }));
+  assert.deepEqual([status(v1), status(v2)], ['private', 'private']);
+  // K5: Fremdwährung ohne Euro-Betrag: nach Ablauf der Frist trotzdem genau eine Frage.
+  const fx = await ingest('fx-alt', 'Fx.pdf', shopBill('FX-1', { vendor: 'Dollarbeispiel', currency: 'USD', gross_total: 3.21, invoice_date: day(30) }));
+  assert.ok(!titled(/Dollarbeispiel/).length);
+  db.prepare('UPDATE receipt_drafts SET created=? WHERE id=?').run(new Date(Date.now() - 23 * 864e5).toISOString(), fx);
+  await match(); await match();
+  assert.equal(titled(/Beleg ohne Abbuchung: Dollarbeispiel/).length, 1); assert.match(titled(/Dollarbeispiel/)[0].text, /3,21 USD/);
+
+  // ---- L: Anbieter mit privatem und geschäftlichem Tarif: Der Betrag entscheidet, auch wenn die KI es anders sieht. Keine Frage. ----
+  const bot = (name, amount, o) => ingest('bot-' + name, name + '.pdf', receipt({ vendor: 'Textbot', invoice_number: 'TB-' + name, invoice_date: day(3), gross_total: amount, description: 'Textbot Abo', ...o }), fromPaypal);
+  const b1 = await bot('gesch', 14, { business_share: 0 }); assert.deepEqual([status(b1), JSON.parse(db.prepare("SELECT draft FROM receipt_drafts WHERE id=?").get(b1).draft).share], ['ready', 100]);
+  await fetchBank([paypal('1066100000006', '14.00', 'Textbot', day(2))]); await match(); assert.equal(status(b1), 'accepted');
+  const b2 = await bot('privat', 11, { business_share: 0, payment_notice: true }), b3 = await bot('privat-2', 11, { business_share: 100 });
+  assert.deepEqual([status(b2), status(b3)], ['private', 'private']); assert.ok(!titled(/Textbot/).some(n => n.kind === 'frage'));
+
+  // ---- M: Frage zum Beleg: „Germany“ im Namen macht aus zwei Anbietern keinen. Mit dem Beleg ist auch die Frage erledigt. ----
+  const maybe = (name, vendor) => ingest(name, name + '.pdf', receipt({ vendor, invoice_number: 'GM-' + name, invoice_date: day(3), gross_total: 45.67, description: vendor, business_share: 0 }));
+  await fetchBank([paypal('1066100000007', '4.44', 'Funkbeispiel Germany GmbH', day(2))]);
+  await book(debit(-444), { kind: 'expense', description: 'Funkbeispiel Germany', category: 'Büro & Telefon', share: 20 });
+  assert.equal(status(await maybe('strom', 'Strombeispiel Germany GmbH')), 'private');
+  const m2 = await maybe('funk', 'Funkbeispiel GmbH');
+  assert.equal(status(m2), 'ready'); assert.match(titled(/Privat oder geschäftlich: Funkbeispiel/)[0].text, /zuletzt aber 20 %/);
+  await call('/api/local/receipt-ai/' + m2 + '/discard', {}); assert.ok(!titled(/Funkbeispiel/).length, 'Frage schließt mit dem Beleg');
 
   // ---- Fragen an Klarbuch: voller Betrag, Anteil und Stand der Abbuchung stehen in den Daten ----
   const lines = async (name, text) => (await services.ask.call(name, { text })).zeilen.join('\n');

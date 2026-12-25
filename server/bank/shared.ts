@@ -56,6 +56,9 @@ export interface Entry {
   file_key?: string | null;
   file_name?: string | null;
   archived?: number;
+  /** Nummer auf dem Beleg, der schon an der Buchung hängt, und ob er nur die Mail eines Zahlungsdienstes ist. */
+  receiptNumber?: string;
+  receiptNotice?: boolean;
 }
 
 export const EXPENSE_CATEGORIES = [
