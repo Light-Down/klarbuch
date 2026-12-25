@@ -120,6 +120,8 @@ export interface BatchItem {
   state: 'working' | 'error' | 'open' | 'done';
   version: number;
   fileName: string;
+  /** Die hochgeladene Datei liegt noch beim Entwurf. Nach dem Anhängen, Ablegen oder Verwerfen nicht mehr. */
+  hasFile: boolean;
   /** Neuer Name für Buchung und Datei. */
   title: string;
   newName: string;

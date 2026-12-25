@@ -75,12 +75,14 @@ export function createBatch({ db, settings, today, select, working, update, chec
   const own = "((json_extract(origin,'$.kind')='ask' AND json_extract(origin,'$.later') IS NULL AND status IN ('pending','ready','error')) OR (origin IS NULL AND status='ready'))";
   const inOrder = (rows: Stored[]) => rows.sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
 
-  /** Derselbe Beleg ist schon da: gleiche Datei oder gleiche Nummer mit gleichem Betrag. Stornierte Buchungen zählen nicht. */
+  /** Rechnungsnummern sind nur je Anbieter eindeutig. */
+  const sameVendor = (a: string, b: string) => squash(a) === squash(b) || vendorIn(a, b) || vendorIn(b, a);
+  /** Derselbe Beleg ist schon da: gleiche Datei oder gleiche Nummer mit gleichem Betrag vom selben Anbieter. Stornierte Buchungen zählen nicht. */
   function seen(r: Stored) {
     const number = squash(r.draft!.invoiceNumber), before = (o: Stored) => o.created < r.created || (o.created === r.created && o.id < r.id);
     const others = select("id<>? AND status IN ('pending','ready','error','accepted','filed') AND (file_hash=? OR json_extract(draft,'$.gross')=?)", r.id, r.file_hash, r.draft!.gross as unknown as string);
     return others.some(o => {
-      if (o.file_hash !== r.file_hash && (number.length < 4 || squash(o.draft?.invoiceNumber ?? '') !== number || !r.draft!.gross)) return false;
+      if (o.file_hash !== r.file_hash && (number.length < 4 || squash(o.draft?.invoiceNumber ?? '') !== number || !r.draft!.gross || !sameVendor(o.draft!.vendor, r.draft!.vendor))) return false;
       if (o.status === 'accepted') return !!db.prepare('SELECT 1 FROM entries WHERE id=? AND archived=0').get(o.entry_id);
       // Von zweien, die beide noch offen sind, gilt der erste. Eine wartende Mail mit derselben Nummer räumt der Abgleich weg.
       return o.status === 'filed' || (before(o) && (o.file_hash === r.file_hash || o.origin?.kind === 'ask'));
@@ -132,13 +134,15 @@ export function createBatch({ db, settings, today, select, working, update, chec
     const items = rows.map((r): BatchItem => {
       const d = r.draft, x = r.extraction, finishedAs = done(r);
       const base = {
-        id: r.id, version: r.version, fileName: r.file_name, title: d ? titleOf(d) : '', newName: d ? fileNameFor(d, r.file_name) : r.file_name, date: d?.date ?? '',
+        id: r.id, version: r.version, fileName: r.file_name, hasFile: !['accepted', 'filed', 'discarded'].includes(r.status), title: d ? titleOf(d) : '', newName: d ? fileNameFor(d, r.file_name) : r.file_name, date: d?.date ?? '',
         gross: d?.gross ?? 0, currency: x?.currency ?? 'EUR', original: x?.gross ?? 0, choice: '', hint: '', entries: [],
       };
       if (working(r)) return { ...base, state: 'working' };
       if (finishedAs !== null) return { ...base, state: 'done', hint: finishedAs };
       if (r.status !== 'ready') return { ...base, state: 'error', hint: r.error ?? 'Das Auslesen ist fehlgeschlagen.' };
-      return { ...base, ...suggest(r), state: 'open', entries: lists.get(r.id)!.slice(0, 8).map(({ entry: { id, date, description, amount } }) => ({ id, date, description, amount })) };
+      // Der Vorschlag muss immer in der Auswahl stehen, auch wenn viele Buchungen gleich gut passen.
+      const list = lists.get(r.id)!, hit = found.get(r.id)?.entry.id, shown = list.filter((c, index) => index < 8 || c.entry.id === hit);
+      return { ...base, ...suggest(r), state: 'open', entries: shown.map(({ entry: { id, date, description, amount } }) => ({ id, date, description, amount })) };
     });
     // Ohne ids: von den neuen Belegen nur die, zu denen es schon eine Buchung gibt.
     const fresh = new Set(ids ? [] : rows.filter(r => !r.origin).map(r => r.id));

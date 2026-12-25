@@ -98,8 +98,8 @@ function Upload() {
 export function Inbox() {
   const query = useDrafts(), { data, refetch } = useBatch(), toAssign = data?.items.filter(item => item.state !== 'done') ?? [], ids = new Set(toAssign.map(item => item.id));
   // Ist ein neuer Beleg fertig gelesen, kann es dazu schon eine Buchung geben.
-  const reading = query.data?.drafts.filter(item => item.status === 'pending').length;
-  useEffect(() => { if (reading !== undefined) void refetch(); }, [reading, refetch]);
+  const read = query.data?.drafts.map(item => item.id + item.status).join();
+  useEffect(() => { if (read !== undefined) void refetch(); }, [read, refetch]);
   return (
     <>
       <Loaded query={query}>{state => {

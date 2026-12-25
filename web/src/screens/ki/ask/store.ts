@@ -54,9 +54,15 @@ export async function addFiles(all: File[]) {
     try { mark(index, { id: await uploadToAssign(file) }); } catch (error) { mark(index, { error: error instanceof Error ? error.message : 'Konnte nicht hochgeladen werden.' }); }
   }
 }
-/** Belege, die von einem früheren Mal noch auf die Bestätigung warten. */
-export const resumeFiles = (files: { id: string; fileName: string }[]) =>
-  set({ turns: [...state.turns, { id: next++, question: files.length === 1 ? files[0]!.fileName : files.length + ' Belege', files: files.map(({ id, fileName }) => ({ id, name: fileName })) }] });
+/** Belege, die von einem früheren Mal noch auf die Bestätigung warten, höchstens 50 je Nachricht wie beim Hochladen. */
+export function resumeFiles(files: { id: string; fileName: string }[]) {
+  const turns: Turn[] = [];
+  for (let from = 0; from < files.length; from += 50) {
+    const part = files.slice(from, from + 50);
+    turns.push({ id: next++, question: part.length === 1 ? part[0]!.fileName : part.length + ' Belege', files: part.map(({ id, fileName }) => ({ id, name: fileName })) });
+  }
+  set({ turns: [...state.turns, ...turns] });
+}
 
 /** Stellt eine gescheiterte Frage noch einmal. */
 export function askAgain(turn: Turn) {

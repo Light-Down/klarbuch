@@ -70,7 +70,7 @@ try {
   assert.deepEqual((await api('/api/documents')).map(item => item.name), ['2026-08-06 Beispielfunk Mobilfunk Juli 2026.pdf']);
   const library = await api('/api/local/receipts/library?year=2026');
   assert.deepEqual([library.receipts.length, library.receipts.every(item => item.clear && item.title === 'Beispielfunk'), library.documents[0].party], [5, true, 'Beispielfunk Mobilfunk Juli 2026']);
-  assert.ok((await view(ids)).every(item => item.state === 'done'));
+  assert.ok((await view(ids)).every(item => item.state === 'done' && !item.hasFile));
   assert.deepEqual(await view(), []);
   assert.equal((await confirm(items)).settled, 0, 'ein zweites Bestätigen ändert nichts');
 
@@ -84,6 +84,20 @@ try {
   assert.deepEqual(items.map(item => item.choice), ['entry:' + paper, 'discard']);
   await confirm(items, false);
   assert.deepEqual([(await entry(paper)).description, (await entry(paper)).file_name], ['Papierladen Einkauf', '2026-03-02 Papierladen Papier.pdf']);
+
+  // Gleiche Nummer und gleicher Betrag von einem anderen Anbieter ist ein anderer Kauf.
+  const [one, foreign] = await view([await upload('e.pdf', bill({ vendor: 'Papierladen', description: 'Hefte', invoice_number: '2026-001', gross_total: 18, invoice_date: '2026-03-20', business_share: 100 })), await upload('f.pdf', bill({ vendor: 'Kabelhaus', description: 'Stecker', invoice_number: '2026-001', gross_total: 18, invoice_date: '2026-03-20', business_share: 100 }))]);
+  assert.ok(one.choice !== 'discard' && foreign.choice !== 'discard');
+
+  // Neun gleiche Käufe: Jeder Vorschlag steht auch in der Auswahl.
+  const same = [];
+  for (let index = 0; index < 9; index++) {
+    await book('2026-04-10', 'Heftladen', { amount: '5.00', note: '' });
+    same.push(await upload(`heft${index}.pdf`, bill({ vendor: 'Heftladen', description: 'Hefte', gross_total: 5, invoice_date: '2026-04-09', business_share: 100 })));
+  }
+  items = await view(same);
+  assert.equal(new Set(items.map(item => item.choice)).size, 9);
+  assert.ok(items.every(item => item.entries.some(one => 'entry:' + one.id === item.choice)));
 
   // Nur der Betrag passt: zur Auswahl, aber nicht vorgeschlagen. Kein Beleg: nichts vorschlagen.
   const other = await book('2026-02-10', 'Fremder Laden', { amount: '33.00', note: '' });
