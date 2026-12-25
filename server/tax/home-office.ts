@@ -59,9 +59,10 @@ export function createHomeOffice({ store, origin, crm, incomeTax }: Options) {
     for (const event of events) {
       if (event.auto || event.type === 'inquiry' || (event.type === 'mail' && event.state !== 'sent')) continue;
       // Am Tag des Rechnungsversands wurden meistens auch die Fotos fertig, und zwar am Rechner.
-      // Auf der Website zählt die Antwort, wo man war. Ohne Antwort bleibt der Tag einer Freigabe eine offene Frage.
+      // Galerien, Export und Hochladen gehen nur am Rechner zu Hause. Beim Freigeben zählt die Antwort, wo man war;
+      // ohne Antwort bleibt der Tag eine offene Frage.
       const mail = event.type === 'mail', { device, place = null } = event;
-      const hint = mail || place === 'home' ? 'suggest' : place === 'away' ? 'none' : event.type === 'approved' || device === 'phone' ? 'ask' : 'suggest';
+      const hint = mail || place === 'home' || /^(?:gallery|photos)_/.test(event.type) ? 'suggest' : place === 'away' ? 'none' : event.type === 'approved' || device === 'phone' ? 'ask' : 'suggest';
       add(berlin(event.date), withName(mail ? 'Verschickt: ' + event.text : event.text, event.projectId), hint, device, place);
     }
     for (const [day, log] of worklogs(store)) for (const device of ['pc', 'phone'] as const)

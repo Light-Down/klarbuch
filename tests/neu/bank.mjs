@@ -22,7 +22,15 @@ const pdf = { name: 'beleg.png', mimeType: 'image/png', buffer: Buffer.from('iVB
 
 await neuTest('Bankkonto: prüfen, buchen, zurückholen, suchen', async ({ api, open, phone }) => {
   await api('/api/local/bank/suggest', {});
-  const state = () => api('/api/local/bank'), byId = async id => (await api('/api/local/bank/umsatz/' + id)).transaction, first = await state();
+  const state = () => api('/api/local/bank'), byId = async id => (await api('/api/local/bank/umsatz/' + id)).transaction;
+  // Wie viele Beispiele offen sind, hängt vom Datum ab. Der Ablauf braucht acht Karten: mit Aussortiertem auffüllen.
+  let first = await state();
+  const toCheck = () => first.transactions.filter(tx => tx.status === 'open' && !isSure(tx)).length;
+  for (const tx of (await api('/api/local/bank/erledigt?art=privat&limit=20')).transactions) {
+    if (toCheck() >= 8) break;
+    await api('/api/local/bank/' + tx.id + '/reopen', {}); first = await state();
+  }
+  assert.ok(toCheck() >= 8, 'genug Karten zum Prüfen');
   const waiting = first.transactions.filter(tx => tx.status === 'open'), cards = waiting.filter(tx => !isSure(tx));
   const page = await phone('bank'), card = tx => page.locator(`.bank-card[data-id="${tx.id}"]`), dialog = page.locator('dialog[open]');
   await card(cards[0]).waitFor(); await checkLayout(page);

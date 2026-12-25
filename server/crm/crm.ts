@@ -57,6 +57,7 @@ const activityNames = {
   link_copied: 'Link zum Angebot kopiert',
   gallery_created: 'Galerie erstellt',
   photos_exported: 'Fotos exportiert',
+  photos_uploaded: 'Fotos in die Galerie hochgeladen',
 };
 type ActivityType = keyof typeof activityNames;
 /** Wo man beim Freigeben war, auf der Website beantwortet. null: nicht beantwortet. */
@@ -313,7 +314,9 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
       const days = (kinds: string[]) => [...new Set(billed.filter(i => kinds.includes(i.kind)).map(i => i.serviceDate))];
       const done = days(['final', 'standard']);
       if (done.length) return done;
-      return date && contractList.some(c => c.projectId === id && !c.withdrawn) ? [date] : days(['advance']);
+      // Ist die Rechnung zum Vertrag storniert und keine neue da, findet das Shooting nicht statt.
+      const active = contractList.some(c => c.projectId === id && !c.withdrawn && byId.get(c.invoiceId)?.status !== 'cancelled');
+      return date && active ? [date] : days(['advance']);
     }
     return { projects: visible, contracts: contractList, invoices, notes, events, shootings, sync: contracts.status() };
   }

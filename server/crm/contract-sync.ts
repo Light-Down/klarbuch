@@ -17,6 +17,8 @@ interface Config {
   sourceId: string;
   leadsEnabled?: boolean;
   activitiesEnabled?: boolean;
+  /** Vertragsnummern eigener Probeläufe ohne Testkennzeichen: Aus ihrem Ablauf entsteht nichts. */
+  testReferences?: string[];
   autoWithdraw?: boolean;
   autoSendAdvance?: boolean;
   autoSendSince?: string;
@@ -237,7 +239,8 @@ export function createContractSync({
   /** Was wann mit Angeboten und Galerien passiert ist. */
   async function syncActivities() {
     const c = config();
-    if (c?.activitiesEnabled) await syncFeed('activities', 'crm/activity-cursor/' + c.sourceId, 'Angebote und Galerien', importActivity);
+    if (c?.activitiesEnabled) await syncFeed('activities', 'crm/activity-cursor/' + c.sourceId, 'Angebote und Galerien',
+      row => importActivity(c.testReferences?.includes(row.reference) ? { ...row, test: true } : row));
   }
 
   /** Storniert die Rechnung eines widerrufenen Vertrags oder verschiebt den Entwurf in den Papierkorb. */

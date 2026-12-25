@@ -13,7 +13,7 @@ assert.deepEqual(parsed.days, [
 ]);
 assert.deepEqual(parsed.skipped, ['| Datum | Tätigkeit |', '2026-02-30; gibt es nicht', '2099-01-01; Zukunft', '2025-12-01; zu früh']);
 
-const site = website({ config: { leadsEnabled: true, activitiesEnabled: true } }), post = outbox(), email = 'client@example.invalid', hash = sha(email);
+const site = website({ config: { leadsEnabled: true, activitiesEnabled: true, testReferences: ['MM-20260905-CCCCCCCC-V1'] } }), post = outbox(), email = 'client@example.invalid', hash = sha(email);
 const { api, close, db, origin, services, settings } = klarbuch({
   name: 'home-office', origin: 'http://127.0.0.1:8787', contractSyncOptions: { ...site.options, allowTestFixture: true }, deliveryOptions: post.options,
 });
@@ -31,6 +31,7 @@ try {
     activity(1, 'offer', 'a', offer, { emailHash: hash, reference: 'MM-20260901-AAAAAAAA-V1', shootingDate: '2026-09-20' }),
     activity(2, 'offer', 'b', [event('sent', '2026-09-03T10:00:00Z', 'phone')], { emailHash: sha('andere@example.invalid'), reference: 'MM-20260903-BBBBBBBB-V1', name: 'Darf nicht', email: 'andere@example.invalid' }),
     activity(3, 'offer', 'c', [event('sent', '2026-09-04T10:00:00Z')], { test: true }),
+    activity(4, 'offer', '9', [event('sent', '2026-09-05T10:00:00Z')], { reference: 'MM-20260905-CCCCCCCC-V1' }),
   );
   let crm = await sync();
   const lead = crm.projects.find(p => p.source === 'website'), other = crm.projects.find(p => p.source === 'offer');
@@ -47,7 +48,7 @@ try {
   // Name und E-Mail auf der Website gelöscht: Der Ablauf bleibt am selben Vorgang.
   await api('/api/local/crm/notes', { projectId: other.id, text: 'Angerufen' });
   await api('/api/local/crm/project', { projectId: other.id, stage: 'contacted' });
-  site.activities.push(activity(4, 'offer', 'a', offer, { shootingDate: '2026-09-20' }), activity(5, 'offer', 'b', [event('sent', '2026-09-03T10:00:00Z', 'phone')]));
+  site.activities.push(activity(5, 'offer', 'a', offer, { shootingDate: '2026-09-20' }), activity(6, 'offer', 'b', [event('sent', '2026-09-03T10:00:00Z', 'phone')]));
   crm = await sync();
   assert.equal(crm.events.filter(e => e.projectId === lead.id).length, 2);
   assert.equal(crm.projects.find(p => p.id === other.id).contactId, 'record-' + other.id);
@@ -57,26 +58,33 @@ try {
   const signed = contract('d', { acceptedAt: Date.parse('2026-09-05T10:00:00Z') / 1000, package: { appointment_date: '2026-09-10' } });
   site.contracts.push(signed);
   site.activities.push(
-    activity(6, 'offer', 'b', [event('sent', '2026-09-03T10:00:00Z', 'phone')], { contractId: signed.id, reference: signed.reference }),
-    activity(7, 'gallery', 'e', [event('gallery_created', '2026-09-12T10:00:00Z'), event('photos_exported', '2026-09-13T10:00:00Z'), event('neue_art', '2026-09-14T10:00:00Z')], { contractId: signed.id }),
+    activity(7, 'offer', 'b', [event('sent', '2026-09-03T10:00:00Z', 'phone')], { contractId: signed.id, reference: signed.reference }),
+    activity(8, 'gallery', 'e', [event('gallery_created', '2026-09-12T10:00:00Z'), event('photos_exported', '2026-09-13T10:00:00Z'), event('photos_uploaded', '2026-09-14T10:00:00Z', null), event('neue_art', '2026-09-15T10:00:00Z')], { contractId: signed.id }),
   );
   crm = await sync();
   const booked = crm.projects.find(p => p.id === other.id);
   assert.equal(crm.projects.length, 2);
   assert.deepEqual([booked.name, booked.stage, crm.contracts[0].projectId, crm.notes[0].projectId], [signed.customer.name, 'booked', other.id, other.id]);
   assert.deepEqual(crm.shootings, [{ projectId: other.id, day: '2026-09-10', contract: true }]);
-  assert.deepEqual(crm.events.filter(e => e.projectId === other.id).map(e => e.type).sort(), ['gallery_created', 'photos_exported', 'sent']);
+  assert.deepEqual(crm.events.filter(e => e.projectId === other.id).map(e => e.type).sort(), ['gallery_created', 'photos_exported', 'photos_uploaded', 'sent']);
   days = await home();
-  assert.deepEqual(Object.keys(days), ['2026-09-02', '2026-09-03', '2026-09-10', '2026-09-12', '2026-09-13']);
+  assert.deepEqual(Object.keys(days), ['2026-09-02', '2026-09-03', '2026-09-10', '2026-09-12', '2026-09-13', '2026-09-14']);
+  assert.equal(days['2026-09-14'].hint, 'suggest');
   assert.equal(days['2026-09-10'].reasons[0].text, 'Shooting mit Backup danach: ' + signed.customer.name);
 
   // Freigabe am Handy: zu Hause schlägt den Tag vor, unterwegs nicht. Die Antwort gilt auch für den Versand danach.
   const approval = (seq, letter, day, place) => activity(seq, 'offer', letter, [{ ...event('approved', day + 'T10:00:00Z', 'phone'), place }, event('sent', day + 'T10:01:00Z', 'phone')]);
-  site.activities.push(approval(8, 'f', '2026-09-21', 'home'), approval(9, '1', '2026-09-22', 'away'));
+  site.activities.push(approval(9, 'f', '2026-09-21', 'home'), approval(10, '1', '2026-09-22', 'away'));
   await sync();
   days = await home();
   assert.deepEqual([days['2026-09-21'].hint, days['2026-09-22'].hint], ['suggest', 'none']);
   assert.deepEqual(days['2026-09-22'].reasons.map(r => r.place), ['away', 'away']);
+
+  // Rechnung zum Vertrag storniert, keine neue da: kein Shooting-Tag mehr.
+  const { invoiceId } = crm.contracts[0], status = value => db.prepare('UPDATE invoices SET status=? WHERE id=?').run(value, invoiceId);
+  status('cancelled');
+  assert.deepEqual((await api('/api/local/crm')).shootings, []);
+  status('draft');
 
   // Ohne gespeicherte Steuerplanung wartet der bestätigte Tag und wird beim ersten Speichern übernommen.
   await decide('2026-09-10', 'yes');

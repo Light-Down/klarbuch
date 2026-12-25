@@ -8,6 +8,9 @@ import { createServices } from '../../server/app/services.ts';
 import { settingsStore } from '../../server/store/secrets.ts';
 import { berlinDate, createStore } from '../../server/store/storage.ts';
 
+// Die Gerätekennung des eigenen Rechners gehört nicht in die Rechnungsnummern der Tests.
+delete process.env.KLARBUCH_NODE;
+
 export const root = path.resolve(import.meta.dirname, '../..');
 /** Ordner, der am Ende des Tests von selbst verschwindet. */
 export function tempDir(name = 'test') {

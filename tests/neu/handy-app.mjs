@@ -56,6 +56,7 @@ await neuTest('Handy als App: Leiste, Breite, Dateien mit „Zurück“', async 
   await page.locator('.entry-row', { hasText: 'Beleg als PDF' }).first().tap(); await page.getByRole('link', { name: 'Beleg ansehen' }).tap(); await viewer.locator('canvas').waitFor();
   await page.waitForTimeout(80); await page.evaluate(() => history.back()); await viewer.waitFor({ state: 'detached' }); await page.getByRole('link', { name: 'Beleg ansehen' }).tap();
   await viewer.getByRole('button', { name: 'Zurück' }).tap(); await viewer.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => (history.state?.layer ?? 0) < 2); // die Buchung bleibt offen (Ebene 1); den Sprung zurück abwarten, sonst bricht er das Laden ab
   const draft = (await api('/api/invoices')).find(invoice => !invoice.number); await page.goto(server.origin + '/neu/invoices/' + draft.id);
   await page.getByRole('link', { name: 'Vorschau ansehen' }).tap(); const preview = page.getByRole('dialog', { name: 'Rechnung' }); await preview.frameLocator('iframe').getByText('Portrait-Shooting').waitFor(); await preview.getByRole('button', { name: 'Zurück' }).tap();
   assert.equal(page.context().pages().length, 1);
