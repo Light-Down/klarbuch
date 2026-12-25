@@ -45,6 +45,19 @@ const WORK_ITEMS =
   /kamera|camera|objektiv|stativ|tripod|gimbal|smallrig|topgriff|tophandle|blitzgerat|aufsteckblitz|softbox|studioleuchte|videoleuchte|mikrofon|microphone|speicherkarte|sdkarte|sdxc|cfexpress|externessd|ssdfestplatte|nvme|festplatte|usbstick|ladegerat|netzteil|charger|powerbank|usbhub|dockingstation|monitor|bildschirm|tastatur|computermaus|laptop|notebook|macbook|schreibtisch|burostuhl|burobedarf|drucker|toner|druckerpatrone|fotopapier|fachbuch|versandtasche|briefumschl/;
 export const mixedShop = (flat: string) => firstMatch(MIXED_SHOPS, flat);
 
+/**
+ * Anbieter mit zwei Tarifen, von denen einer privat und einer geschäftlich ist: bis splitAt privat, darüber
+ * geschäftlich. amount ist der gezahlte Betrag in Cent. Beträge außerhalb (z. B. beide zusammen) bleiben zum Nachfragen.
+ */
+export function splitPlan(flat: string, amount: number) {
+  for (const plan of owner.splitPlans) {
+    if (!new RegExp(plan.match).test(flat)) continue;
+    if (amount >= plan.privateFrom && amount < plan.splitAt) return { plan, business: false };
+    if (amount >= plan.splitAt && amount <= plan.businessTo) return { plan, business: true };
+  }
+  return null;
+}
+
 export type OwnerRule =
   | { kind: 'private'; reason: string }
   | { kind: 'business'; description: string; category: string; share: number }
@@ -63,6 +76,11 @@ export function ownerRule(text: unknown, cents: unknown): OwnerRule | null {
   const hidden = privateReason(flat);
   if (hidden) return { kind: 'private', reason: hidden };
   const amount = Math.abs(Math.round(Number(cents) || 0));
+  const split = splitPlan(flat, amount);
+  if (split)
+    return split.business
+      ? { kind: 'business', description: split.plan.description, category: split.plan.category, share: 100 }
+      : { kind: 'private', reason: String(split.plan.privateReason).split('. ')[0].replace(/\.$/, '') };
   for (const [pattern, { description, category, share, amounts }] of BUSINESS_RULES)
     if (pattern.test(flat) && (!amounts?.length || amounts.includes(amount))) return { kind: 'business', description, category, share };
   const reason = firstMatch(ASK_RULES, flat);

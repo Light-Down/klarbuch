@@ -35,6 +35,7 @@ export function normalizeExtraction(x: any): Extraction {
     shareReason: clip(x.share_reason, 200),
     confidence: ['hoch', 'mittel', 'niedrig'].includes(x.confidence) ? x.confidence : 'niedrig',
     paidFromBalance: x.paid_from_balance === true,
+    ...(typeof x.payment_notice === 'boolean' && { paymentNotice: x.payment_notice }),
     hints: clip(x.hints, 400),
     ...(x.share_from_comment === true && { shareFromComment: true }),
     ...(x.paid_cash === true && { paidCash: true }),

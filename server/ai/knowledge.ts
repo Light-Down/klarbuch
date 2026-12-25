@@ -15,6 +15,7 @@ export const knowledge = () => (cached ??= [
   'Grundwissen für jede Aufgabe:',
   '- Klarbuch macht nur Vorschläge. Gebucht wird erst, wenn die Abbuchung auf dem Bankkonto da ist; das Bankkonto ist die Quelle der Wahrheit.',
   '- Belege aus E-Mails und PayPal werden vorgemerkt und warten bis zu 21 Tage auf die passende Abbuchung.',
+  '- Zu einem Kauf gibt es oft zwei Belege: die Rechnung des Verkäufers und die Zahlungsmail von PayPal, manchmal mit verschiedenen Nummern. Gleicher Verkäufer, gleicher Betrag und wenige Tage Abstand sprechen für denselben Kauf, der nur einmal gebucht wird. Zwei Abbuchungen sind zwei Käufe.',
   '- Alles vor dem Beginn der Selbstständigkeit ist privat und wird nicht gebucht.',
   '- Buchungskategorien für Ausgaben: ' + CATEGORIES.join(', ') + '.',
   '- Geschäftlicher Anteil: 100 % für typische Geschäftsausgaben, 20 % für privat mitgenutzte Handy-, Mobilfunk-, Internet- und Cloud-Verträge, 0 % für klar Privates.',

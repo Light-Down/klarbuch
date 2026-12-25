@@ -4,7 +4,7 @@ import { owner } from '../app/owner.ts';
 import { merchantOf } from '../finance/finance.ts';
 import type { DraftFields as Draft } from '../receipts/types.ts';
 import { GENERIC, grossOf } from './compare.ts';
-import { mixedShop, ownerRule, privateReason, type OwnerRule } from './rules.ts';
+import { mixedShop, ownerRule, privateReason, splitPlan, type OwnerRule } from './rules.ts';
 import {
   euro,
   flatText,
@@ -49,27 +49,13 @@ function nameScore(customer: string, text: string) {
   return !found.length ? 0 : found.length === want.length ? 2 : found.some(word => word.length > 3) ? 1 : 0;
 }
 
-/**
- * Anbieter mit zwei Tarifen, von denen einer privat und einer geschäftlich ist: bis splitAt privat, darüber
- * geschäftlich. Beträge außerhalb (z. B. beide zusammen, Fremdwährung) bleiben zum Nachfragen.
- */
+/** Vorschlag bei Anbietern mit privatem und geschäftlichem Tarif (splitPlan in rules.ts). */
 export function planSuggestion(tx: Tx): Suggestion | null {
-  const amount = -tx.amount,
-    flat = flatText(tx);
-  for (const plan of owner.splitPlans) {
-    if (amount <= 0 || !new RegExp(plan.match).test(flat)) continue;
-    if (amount >= plan.privateFrom && amount < plan.splitAt) return { kind: 'private', reason: plan.privateReason, ...sorted };
-    if (amount >= plan.splitAt && amount <= plan.businessTo)
-      return {
-        kind: 'expense',
-        description: plan.description,
-        category: plan.category,
-        share: 100,
-        reason: plan.businessReason,
-        ...sorted,
-      };
-  }
-  return null;
+  const hit = splitPlan(flatText(tx), -tx.amount);
+  if (!hit) return null;
+  const { plan } = hit;
+  if (!hit.business) return { kind: 'private', reason: plan.privateReason, ...sorted };
+  return { kind: 'expense', description: plan.description, category: plan.category, share: 100, reason: plan.businessReason, ...sorted };
 }
 export function obviousSuggestion(tx: Tx): Suggestion | null {
   const flat = flatText(tx),

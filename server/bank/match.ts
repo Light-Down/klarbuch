@@ -4,6 +4,7 @@
 // führt die drei zusammen, damit nichts doppelt gebucht und nichts doppelt gefragt wird:
 //   1. Beleg wartet, Buchung gibt es schon      → Beleg anhängen (oder als Zweitbeleg aussortieren).
 //   2. Beleg wartet, Abbuchung ist offen        → einmal buchen, Beleg dran, Abbuchung erledigt.
+//      Rechnung und PayPal-Mail zum selben Kauf: Die Rechnung bleibt an der Buchung, die PayPal-Mail wird aussortiert.
 //   3. Abbuchung ist offen, Buchung gibt es schon → Abbuchung als „schon gebucht“ erledigen.
 // Das Konto ist die Quelle der Wahrheit (Marks Vorgabe vom 11.12.2026): Belege aus E-Mails werden nur abgelegt und
 // warten im Hintergrund, bis die Abbuchung da ist. Erst dann wird gebucht. Bei Belegen in Fremdwährung kommt der
@@ -18,10 +19,12 @@ import { settingsStore } from '../store/secrets.ts';
 import { berlinDate, currentDb, type Row, type Store } from '../store/storage.ts';
 import {
   findBankForDraft,
+  findCounterpart,
   findEntryForDraft,
   findEntryForTx,
   grossOf,
   MATCH_DAYS,
+  merchantWords,
   vendorIn,
   type EntryHit,
 } from './compare.ts';
@@ -35,6 +38,7 @@ import {
   dayMs,
   euro,
   germanDate,
+  near,
   parseJson,
   type BankTx,
   type Entry,
@@ -61,7 +65,7 @@ interface Waiting {
   from: Partial<NonNullable<Origin>>;
 }
 interface ReceiptInbox {
-  attachTo(id: string, entryId: string, reason: string): Promise<Row>;
+  attachTo(id: string, entryId: string, reason: string, options?: { replace?: boolean }): Promise<Row>;
   accept(id: string): Promise<string>;
   discard(id: string): boolean;
   filePrivate(id: string, reason: string): boolean;
@@ -93,6 +97,24 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
       WHERE archived=0 AND type='expense' AND date BETWEEN ? AND ? AND id NOT LIKE 'invpay:%' AND id NOT LIKE 'payment:%'`,
       )
       .all(addDays(date, -before), addDays(date, after)) as unknown as Entry[];
+  /** Nur die Mail eines Zahlungsdienstes? Ältere Auslesungen kennen das Feld nicht, dann entscheidet der Absender. */
+  const isNotice = (x: Partial<Reading> | null, from: Partial<NonNullable<Origin>> | null) =>
+    x?.paymentNotice ?? /@([\w-]+\.)*(paypal|klarna)\.[a-z.]+/i.test(from?.from || '');
+  /** Dazu, was der Beleg an der Buchung ist (nur bei Belegen, die Klarbuch selbst ausgelesen hat). */
+  function withReceipt(e: Entry): Entry {
+    if (!e.file_key) return e;
+    const row = db
+      .prepare("SELECT extraction,draft,origin FROM receipt_drafts WHERE status='accepted' AND entry_id=? ORDER BY updated DESC LIMIT 1")
+      .get(e.id);
+    if (!row) return e;
+    const x = parseJson(row.extraction as string),
+      d = parseJson(row.draft as string);
+    return { ...e, receiptNumber: d?.invoiceNumber || x?.invoiceNumber, receiptNotice: isNotice(x, parseJson(row.origin as string)) };
+  }
+  /** Was schon seinen Partner hat, bekommt keinen zweiten: Buchung mit Rechnung und Zahlungsmail, privater Umsatz mit Beleg. */
+  const partner = (id: string) => 'abgleich/partner/' + id,
+    complete = (id: string) => !!settings.get(partner(id)),
+    markComplete = (id: string, r: Waiting) => settings.set(partner(id), { draftId: r.id, at: stamp() });
   function saveDraft(r: Waiting, draft: Draft) {
     const saved =
       db
@@ -105,16 +127,18 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
     return saved;
   }
   /** Dieselbe Frage kommt nur einmal, auch wenn sie unbeantwortet bleibt. */
-  function askOnce(topic: string, title: string, text: string, txId: string | null = null) {
+  function askOnce(topic: string, title: string, text: string, about: { tx?: string; receipt?: string } = {}) {
     const key = 'abgleich/gefragt/' + topic;
     if (settings.get(key)) return false;
     settings.set(key, { at: stamp() });
-    notes.add('frage', title, text, txId);
+    notes.add('frage', title, text, about.tx, about.receipt);
     summary.questions++;
     return true;
   }
   const nameOf = (r: Waiting) => r.d.vendor || r.file_name;
   const purchase = (d: Draft) => euro(d.gross) + ' vom ' + germanDate(d.date);
+  /** Wie purchase, bei Fremdwährung ohne Euro-Betrag mit dem Betrag auf dem Beleg. */
+  const onReceipt = ({ d, x }: Waiting) => (d.gross > 0 ? purchase(d) : `${amountText(x.gross)} ${x.currency} vom ${germanDate(d.date)}`);
   const joined = (...parts: unknown[]) => parts.filter(Boolean).join(' · ').slice(0, 300);
 
   /** Geschäftlicher Anteil der jüngsten Buchung bei diesem Anbieter, egal ob sie aus der Bank, aus einem Beleg oder von Hand kam. */
@@ -155,6 +179,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
         'privat-oder-nicht/' + r.id,
         'Privat oder geschäftlich: ' + nameOf(r),
         `Die KI hält „${r.d.description || r.file_name}“ (${euro(r.d.gross)}) für privat, bei diesem Anbieter hast du zuletzt aber ${share} % geschäftlich gebucht. Der Beleg liegt unter Belege → Einlesen.`,
+        { receipt: r.id },
       );
       return false;
     }
@@ -191,6 +216,35 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
       `${r.d.vendor || 'Beleg'} ${purchase(r.d)} gehört zur Buchung vom ${germanDate(e.date)}${part}. Die Buchung hat jetzt ihren Beleg.`,
     );
     summary.attached++;
+  }
+  /** Rechnung kommt nach der Zahlungsmail, die schon an der Buchung hängt: Die Rechnung ist der bessere Beleg. */
+  async function replaceNotice(r: Waiting, e: Entry) {
+    await receiptAi.attachTo(r.id, e.id, 'Rechnung ersetzt die Zahlungsmail: gleicher Anbieter und Betrag', { replace: true });
+    markComplete(e.id, r);
+    notes.add(
+      'gebucht',
+      'Rechnung angehängt: ' + e.description,
+      `${nameOf(r)} ${purchase(r.d)} gehört zur Buchung vom ${germanDate(e.date)}. Dort hing bisher nur die Zahlungsmail, jetzt die Rechnung. Nichts doppelt gebucht.`,
+    );
+    summary.attached++;
+  }
+  /**
+   * Die Abbuchung ist schon als privat erledigt: dann ist es auch der Beleg. PayPal nennt bei Zahlungen an Personen
+   * keinen Namen, dort reicht der Betrag, wenn es im Zeitraum nur einen solchen Umsatz gibt.
+   */
+  function privateDebit(r: Waiting) {
+    if (r.from.restored || r.x.shareFromComment || !['mail', 'scan'].includes(r.from.kind!)) return false;
+    // Sonst geschäftlicher Anbieter: Das kann ein zweiter Kauf sein, dessen Abbuchung noch kommt.
+    if (lastShare(r.d.vendor)) return false;
+    const list = bankRows("status='ignored' AND amount<0 AND json_extract(decision,'$.kind')='private'").filter(tx => !complete(tx.id));
+    const nameless = isNotice(r.x, r.from)
+      ? list.filter(tx => tx.amount === -r.d.gross && near(tx.date, r.d.date, 1, 7) && /paypal/i.test(tx.party) && !merchantWords(tx).length)
+      : [];
+    const tx = findBankForDraft(r.d, list) ?? (nameless.length === 1 ? nameless[0]! : null);
+    if (!tx) return false;
+    markComplete(tx.id, r);
+    putAway(r.id, `Die Abbuchung vom ${germanDate(tx.date)} ist als privat erledigt. Nicht gebucht.`);
+    return true;
   }
   function discardSecond(r: Waiting, e: Entry) {
     receiptAi.discard(r.id);
@@ -242,7 +296,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
         rule.reason + ': ' + (r.d.description || r.file_name),
         purchase(r.d) +
           '. Die Abbuchung hatte ich als privat aussortiert. Ich habe sie wieder geöffnet, weil der Kauf nach Arbeitsmaterial aussieht. Geschäftlich oder privat?',
-        old.id,
+        { tx: old.id },
       )
     )
       moveTx(old.id, 'ignored', 'open', { decision: null, suggestion: mixedSuggestion(r.d, rule) });
@@ -269,7 +323,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
         'rueckfrage/' + r.id,
         rule.reason + ': geschäftlich? ' + nameOf(r),
         `${purchase(r.d)} („${r.d.description || r.file_name}“). Die Abbuchung ist da. ${BY_HAND}`,
-        tx.id,
+        { tx: tx.id },
       );
       return;
     }
@@ -307,7 +361,8 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
       askOnce(
         'guthaben/' + r.id,
         'Mit Guthaben bezahlt: ' + nameOf(r),
-        `${purchase(r.d)} („${r.d.description || r.file_name}“). Dazu kommt keine Abbuchung aufs Konto. ${BY_HAND}`,
+        `${onReceipt(r)} („${r.d.description || r.file_name}“). Dazu kommt keine Abbuchung aufs Konto. ${BY_HAND} Hast du das Guthaben beim Anbieter aufgeladen und die Aufladung schon gebucht, dann den Beleg verwerfen.`,
+        { receipt: r.id },
       );
       return;
     }
@@ -318,15 +373,26 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
       askOnce(
         'beleg/' + r.id,
         'Beleg ohne Abbuchung: ' + nameOf(r),
-        `${purchase(r.d)}. Auch nach ${MATCH_DAYS} Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du bar oder mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.`,
+        `${onReceipt(r)}. Auch nach ${MATCH_DAYS} Tagen finde ich keine passende Abbuchung auf dem Konto. Hast du bar oder mit Guthaben (z. B. PayPal) bezahlt, dann unter Belege → Einlesen von Hand buchen. Wurde der Kauf storniert, dort verwerfen.`,
+        { receipt: r.id },
       );
   }
 
   async function settleDraft(r: Waiting) {
-    if (!(r.d.gross > 0) && !fillEuro(r)) return;
-    const hit = findEntryForDraft(r.d, entriesNear(r.d.date, 5, MATCH_DAYS + 2), { fileName: r.file_name, subject: r.from.subject });
+    if (!(r.d.gross > 0) && !fillEuro(r)) return askAboutDebit(r);
+    const entries = entriesNear(r.d.date, 5, MATCH_DAYS + 2).map(withReceipt),
+      notice = isNotice(r.x, r.from);
+    const hit = findEntryForDraft(r.d, entries, { fileName: r.file_name, subject: r.from.subject });
     if (hit && !hit.entry.file_key) return attach(r, hit);
-    if (hit?.same) return discardSecond(r, hit.entry);
+    const other = findCounterpart(r.d, notice, entries, complete);
+    if (hit?.same && !(hit.entry.receiptNotice && !notice)) {
+      if (notice && !hit.entry.receiptNotice) markComplete(hit.entry.id, r);
+      return discardSecond(r, hit.entry);
+    }
+    if (notice && other) {
+      markComplete(other.id, r);
+      return discardSecond(r, other);
+    }
     if (isPrivate(r) && filePrivate(r)) return;
     if (r.x.paidCash) return hit ? undefined : bookCash(r);
     // Buchung mit anderem Beleg (hit.taken): Das kann ein zweiter gleicher Kauf sein. Dann gibt es dazu eine eigene Abbuchung.
@@ -334,6 +400,9 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
       tx = findBankForDraft(r.d, bankRows("status='open' AND amount<0"));
     if (!tx && rule?.kind === 'ask' && rule.mixed && reopenMixed(r, rule)) return;
     const debit = tx ?? reopenForComment(r);
+    // Ohne offene Abbuchung kann die Rechnung nur zu der Buchung gehören, an der bisher die Zahlungsmail hängt.
+    if (!debit && other) return replaceNotice(r, other);
+    if (!debit && privateDebit(r)) return;
     return debit ? bookWithDebit(r, debit) : askAboutDebit(r);
   }
   async function drafts() {
@@ -353,8 +422,8 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
     const bookable = ({ d, x }: Waiting) => d && x?.isReceipt && d.type === 'expense' && d.date && (d.gross > 0 || foreign(x));
     // Kein Beleg, kein Betrag oder kein Datum: lässt sich ohnehin nicht buchen. Bei 0 % gleich ablegen.
     for (const r of all) if (!bookable(r) && isPrivate(r)) filePrivate(r);
-    // Die Rechnung zuerst, die Quittung zum selben Kauf wird danach als Zweitbeleg erkannt.
-    const isSlip = (r: Waiting) => Number(/quittung/i.test(r.x.documentType || ''));
+    // Die Rechnung zuerst, dann die Quittung, zuletzt die Zahlungsmail: Die späteren werden als Zweitbeleg erkannt.
+    const isSlip = (r: Waiting) => (isNotice(r.x, r.from) ? 2 : Number(/quittung/i.test(r.x.documentType || '')));
     for (const r of all.filter(bookable).sort((a, b) => isSlip(a) - isSlip(b) || a.created.localeCompare(b.created)))
       try {
         await settleDraft(r);
@@ -387,7 +456,7 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
           .join('+'),
       `Vielleicht doppelt gebucht: ${merchantOf(tx).name} ${euro(-tx.amount)}`,
       `Auf dem Konto sehe ich ${debits === 1 ? 'eine Abbuchung' : debits + ' Abbuchungen'} über ${euro(-tx.amount)} um den ${germanDate(tx.date)}, in den Buchungen stehen dazu aber ${entries.length}: ${names}. Bitte ${extra === 1 ? 'eine' : extra} davon unter Buchungen löschen${withReceipt && withReceipt < entries.length ? ', am besten die ohne Beleg' : ''}.`,
-      tx.id,
+      { tx: tx.id },
     );
   }
   function transactions() {

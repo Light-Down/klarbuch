@@ -23,7 +23,7 @@ const TABLES = `CREATE TABLE IF NOT EXISTS bank_transactions (
   CREATE INDEX IF NOT EXISTS bank_transactions_status ON bank_transactions (status, date);
   CREATE TABLE IF NOT EXISTS ai_notes (
     id TEXT PRIMARY KEY, created TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
-    tx_id TEXT, status TEXT NOT NULL DEFAULT 'open', updated TEXT NOT NULL);
+    tx_id TEXT, receipt_id TEXT, status TEXT NOT NULL DEFAULT 'open', updated TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS ai_notes_created ON ai_notes (created)`;
 
 export interface Worker {
