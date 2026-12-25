@@ -12,6 +12,7 @@ import { owner } from '../app/owner.ts';
 import { runtimeState, splitSettings } from '../app/runtime.ts';
 import { esc } from '../store/html.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
+import type { PayoutResult } from '../crm/stripe.ts';
 import { berlinDate, type Row, type Store } from '../store/storage.ts';
 import { anthropicClassifier, dropDateRemark, normalizeAi, type ClassifierFactory } from './classify.ts';
 import { findBankForDraft } from './compare.ts';
@@ -19,7 +20,7 @@ import { bankRequest, checkPrivateKey, isDay, packKey, parseTransaction, REDIREC
 import { createLedger, isBooked, maskIban, type Worker } from './ledger.ts';
 import { mixedShop } from './rules.ts';
 import { currentSlot, nextSlot, SCHEDULE } from './schedule.ts';
-import { fallbackSuggestion, historySuggestion, mixedSuggestion, obviousSuggestion, ruleSuggestion } from './suggest.ts';
+import { fallbackSuggestion, historySuggestion, isStripePayout, mixedSuggestion, obviousSuggestion, ruleSuggestion } from './suggest.ts';
 import {
   addDays,
   DAY,
@@ -94,6 +95,8 @@ interface Options {
   now?: () => number;
   learnedRule?: (tx: TxRow) => Suggestion | null;
   beforeSuggest?: (ids: string[]) => Promise<unknown>;
+  /** Klärt mit Stripe, welche Kundenzahlungen in einem Eingang stecken, und bucht fehlende. */
+  settlePayout?: (tx: TxRow, taken: Set<string>) => Promise<PayoutResult>;
   changed?: () => void;
 }
 
@@ -137,6 +140,7 @@ export function createBank({
   now = Date.now,
   learnedRule = () => null,
   beforeSuggest = async () => {},
+  settlePayout = async () => null,
   changed = () => {},
 }: Options) {
   const stamp = () => new Date(now()).toISOString(),
@@ -314,6 +318,51 @@ export function createBank({
     });
   }
 
+  /** Die Testumgebung hat nur die Stripe-Sandbox und kann echte Auszahlungen nicht prüfen. */
+  const checksStripe = () => !mirrorUrl && config().autoBook !== false;
+  /**
+   * Auszahlungen von Stripe: Was darin steckt, sind Kundenzahlungen und damit Einnahmen. Geht alles auf, ist der Eingang ohne
+   * Rückfrage erledigt. Läuft beim Stripe-Abgleich in der Warteschlange (nicht beim Bankabruf, der daneben läuft), weil dabei
+   * auch gebucht werden kann.
+   */
+  async function stripePayouts() {
+    if (!checksStripe()) return;
+    for (const tx of ledger.rows("status='open' AND amount>0 ORDER BY date").filter(isStripePayout)) {
+      const taken = ledger.all("SELECT json_extract(decision,'$.payoutId') id FROM bank_transactions WHERE decision IS NOT NULL");
+      let result: PayoutResult;
+      try {
+        result = await settlePayout(tx, new Set(taken.map(({ id }) => id).filter(Boolean)));
+      } catch (e) {
+        console.error('Stripe-Auszahlung:', errorInfo(e).message || e);
+        continue;
+      }
+      if (!result) continue;
+      const about = `Stripe: ${euro(tx.amount)} vom ${germanDate(tx.date)}`;
+      if ('question' in result) {
+        const note =
+          result.question +
+          ' Bitte die fehlenden Zahlungen unter Einstellungen → Stripe übernehmen, dann erledigt sich der Eingang von allein.';
+        if ((parseJson(tx.suggestion) as Suggestion | null)?.note === note) continue;
+        ledger.setSuggestion(tx.id, { kind: 'skip', reason: 'Stripe-Auszahlung', confidence: 'niedrig', source: 'regel', note });
+        notes.close(tx.id);
+        notes.add('frage', about, note, tx.id);
+        continue;
+      }
+      const { reason, payoutId, booked } = result,
+        done = { kind: 'skip', reason } as const;
+      if (
+        !ledger.move(tx.id, 'open', 'ignored', {
+          decision: { ...done, payoutId, auto: true },
+          suggestion: { ...done, confidence: 'hoch', source: 'regel' },
+        })
+      )
+        continue;
+      notes.close(tx.id);
+      const added = booked ? ` ${booked === 1 ? 'Eine Zahlung habe' : booked + ' Zahlungen habe'} ich dabei nachgebucht.` : '';
+      notes.add('gebucht', about + ' ist als Einnahme gebucht', reason + added + ' Nichts zu tun.', tx.id);
+    }
+  }
+
   /** Eindeutige Rechnungszahlungen bucht Klarbuch selbst; zu allem anderen hinterlässt Claude eine Notiz. */
   async function afterFetch(ids: string[], automatic: boolean) {
     const rows = ledger.openRows(ids),
@@ -378,7 +427,8 @@ export function createBank({
       ask(`${tx.party || 'Unbekannt'}: ${euro(tx.amount)} vom ${when}`, why + ' Bitte unter Bankkonto prüfen und bestätigen.');
     }
     if (autoBooked) await settle();
-    const waiting = rows.length - autoBooked - autoPrivate,
+    const payouts = checksStripe() ? rows.filter(isStripePayout).length : 0,
+      waiting = rows.length - autoBooked - autoPrivate - payouts,
       plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     notes.add(
       'plan',
@@ -389,6 +439,7 @@ export function createBank({
           : 'Keine Zahlung passte eindeutig zu einer offenen Rechnung.',
         autoPrivate &&
           plural(autoPrivate, 'klar private Umsatz habe ich', 'klar private Umsätze habe ich') + ' ohne Rückfrage aussortiert.',
+        payouts && 'Geld von Stripe gleiche ich in den nächsten Minuten mit den Kundenzahlungen ab.',
         waiting
           ? `${plural(waiting, 'Umsatz wartet', 'Umsätze warten')} unter Bankkonto auf deine Bestätigung${questions ? `, zu ${questions} habe ich dir eine Frage notiert` : ''}.`
           : 'Es wartet nichts auf dich.',
@@ -790,6 +841,7 @@ export function createBank({
     route,
     fetchTransactions,
     suggest,
+    stripePayouts,
     tick,
     refresh,
     openInvoices: ledger.openInvoices,

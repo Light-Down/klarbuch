@@ -132,6 +132,28 @@ export class StripeClient {
     if (!/^acct_[A-Za-z0-9]+$/.test(account.id || '')) fail('Das Stripe-Konto konnte nicht geprüft werden.');
     return account.id;
   }
+  /** Auszahlungen aufs Bankkonto rund um den Tag, an dem das Geld ankam. */
+  async payouts(day: string): Promise<{ id: string; amount: number }[]> {
+    const arrived = Math.floor(Date.parse(day + 'T00:00:00Z') / 1000);
+    const { data } = await this.get('/v1/balance_transactions', {
+      type: 'payout', limit: 100, 'created[gte]': arrived - 14 * 86400, 'created[lt]': arrived + 2 * 86400,
+    });
+    if (!Array.isArray(data)) fail('Stripe hat ein unerwartetes Datenformat geliefert.');
+    return (data as Row[])
+      .map(({ source, amount, currency }) => ({ id: String(source?.id || source || ''), amount: -amount, currency }))
+      .filter(payout => /^po_[A-Za-z0-9]+$/.test(payout.id) && payout.currency === 'eur');
+  }
+  /** Alles, was in einer Auszahlung steckt. Das schlüsselt Stripe nur bei automatischen Auszahlungen auf. */
+  async payoutContents(payout: string) {
+    const load = (page: Record<string, unknown>) =>
+      this.get('/v1/balance_transactions', { payout, 'expand[]': 'data.source', ...page });
+    const rows = await allPages(load, {
+      format: 'Stripe hat ein unerwartetes Datenformat geliefert.',
+      incomplete: 'Die Auszahlung konnte nicht vollständig gelesen werden.',
+      tooMany: 'Mehr als 2.000 Vorgänge in einer Auszahlung.',
+    });
+    return rows.filter(row => row.type !== 'payout');
+  }
   /** Mit einem Tag Abstand auf beiden Seiten, weil Stripe in UTC filtert. */
   list(from: string, to: string) {
     const seconds = (day: string) => Math.floor(Date.parse(day + 'T00:00:00Z') / 1000);
@@ -202,6 +224,8 @@ export function normalizeTransaction(tx: Row, testing = true) {
   };
 }
 
+/** Ergebnis zu einem Eingang von Stripe auf dem Bankkonto: geklärt, Rückfrage nötig oder gerade nicht prüfbar (null). */
+export type PayoutResult = { payoutId: string; reason: string; booked: number } | { question: string } | null;
 type PreviewRow = Transaction & { alreadyImported: boolean; invoiceId: string | null };
 interface Options {
   environment: Environment;
@@ -493,7 +517,55 @@ export function createStripeSandbox({
     }
     return items.size ? confirm({ token, items: [...items.values()] }) : { transactions: 0, payments: 0 };
   }
-  return { route, retryEvidence, autoImport };
+
+  /**
+   * Auszahlung von Stripe auf dem Bankkonto: Über Stripe zahlen nur Kunden, das Geld ist also immer Einnahme. Gebucht wird
+   * je Kundenzahlung (mit Gebühr), nicht die Auszahlung, sonst zählte alles doppelt. Fehlt eine Zahlung noch, wird sie hier
+   * nachgebucht. taken: Auszahlungen, die schon zu einem anderen Eingang gehören.
+   */
+  async function settlePayout({ date, amount }: { date: string; amount: number }, taken: Set<string>): Promise<PayoutResult> {
+    if (!await credentials.get()) return null;
+    let found: Awaited<ReturnType<StripeClient['payouts']>>, link: Awaited<ReturnType<typeof connection>>;
+    try {
+      link = await connection();
+      found = await link.client.payouts(date);
+    } catch { return null; }
+    const payout = found.find(item => item.amount === amount && !taken.has(item.id));
+    if (!payout) return { question: 'Bei Stripe finde ich keine Auszahlung über diesen Betrag.' };
+    let contents: Transaction[];
+    try {
+      contents = (await link.client.payoutContents(payout.id)).map(normalize);
+    } catch { return { question: 'Stripe konnte nicht aufschlüsseln, welche Zahlungen in dieser Auszahlung stecken.' }; }
+    if (!contents.length || contents.reduce((sum, row) => sum + row.net, 0) !== amount)
+      return { question: 'Die Zahlungen in dieser Auszahlung ergeben bei Stripe nicht den überwiesenen Betrag.' };
+
+    const days = contents.map(row => row.date).sort();
+    const { token, rows, invoices } = await prepare({ from: days[0], to: days.at(-1) });
+    const parts = contents.map(({ id }) => rows.find(row => row.id === id));
+    const missing = parts.filter(row => !row?.alreadyImported);
+    const open = (invoice: (typeof invoices)[number]) => invoice.status !== 'cancelled' && invoice.remaining > 0;
+    for (const row of missing) {
+      if (!row?.importable || row.kind !== 'receipt')
+        return { question: `Darin steckt ein Vorgang, den ich nicht von allein buche: „${row?.description ?? 'unbekannt'}“ (${eur(row?.amount ?? 0)}).` };
+      const invoice = invoices.find(({ id }) => id === row.invoiceId);
+      // Gehört die Zahlung zu einer Rechnung, muss sie dort hineinpassen. Sonst bliebe die Rechnung offen, und es käme zu viel Einnahme zusammen.
+      const fits = invoice ? open(invoice) && row.amount <= invoice.remaining
+        : !row.invoiceHint && !invoices.some(candidate => open(candidate) && candidate.remaining === row.amount);
+      if (!fits) return { question: `Zur Zahlung „${row.description}“ (${eur(row.amount)}) ist nicht klar, zu welcher Rechnung sie gehört.` };
+    }
+    if (missing.length > 50) return { question: 'Darin stecken mehr als 50 noch nicht gebuchte Zahlungen.' };
+    if (missing.length) await confirm({ token, items: missing.map(row => ({ id: row!.id, invoiceId: row!.invoiceId })) });
+    const names = parts.map(row => {
+      const journal = settings.get(importPrefix(link.account) + row!.id), invoice = invoices.find(({ id }) => id === journal?.invoiceId);
+      return invoice ? invoice.number + (invoice.status === 'cancelled' ? ' (storniert)' : '') : row!.description;
+    });
+    return {
+      payoutId: payout.id,
+      reason: 'Stripe-Auszahlung, als Einnahme gebucht. Darin: ' + [...new Set(names)].join(', ') + '.',
+      booked: missing.length,
+    };
+  }
+  return { route, retryEvidence, autoImport, settlePayout };
 }
 
 function evidenceHtml(tx: Transaction, entry: Row, account: string, testing: boolean) {

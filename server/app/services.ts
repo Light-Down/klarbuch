@@ -170,7 +170,8 @@ export function createServices({
   receiptAi.setHooks({ unmatched: () => matcher.run(), changed: () => matcher.schedule() });
   const bank = createBank({
     store, worker, origin, environment, reconcile, backup, meter, source: bankSource,
-    learnedRule: assist.learnedRule, beforeSuggest: () => matcher.run(), changed: () => matcher.schedule(), ...options.bankOptions,
+    learnedRule: assist.learnedRule, beforeSuggest: () => matcher.run(), changed: () => matcher.schedule(),
+    settlePayout: (tx, taken) => stripe.settlePayout(tx, taken), ...options.bankOptions,
   });
   // Finanzen (dritter Arbeitsbereich): liest die Kontoumsätze nur. Jede abgerufene Mail wird nebenbei auf Abo-Hinweise geprüft.
   const finance = createFinance({
@@ -361,6 +362,7 @@ export function createServices({
     periodic: async () => {
       await stripe.retryEvidence();
       await paymentLinks.syncSafe();
+      await bank.stripePayouts();
       await aiBatch.tick().catch((e: unknown) => console.error('KI-Sammelauftrag:', errorInfo(e).status || '', errorInfo(e).message || e));
       if (reconciledKey !== dbKey() || status.archiveError || !archive.checkedToday()) {
         await reconcile();
@@ -376,6 +378,7 @@ export function createServices({
       await reconcile();
       await paymentLinks.start();
       await paymentLinks.syncSafe();
+      await bank.stripePayouts();
     },
     stop: () => {
       bank.stop();
