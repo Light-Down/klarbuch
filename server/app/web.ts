@@ -25,6 +25,9 @@ const types: Record<string, string> = {
     png: 'image/png',
     woff2: 'font/woff2',
     bin: 'application/octet-stream',
+    pfb: 'application/octet-stream',
+    ttf: 'font/ttf',
+    wasm: 'application/wasm',
     webmanifest: 'application/manifest+json; charset=utf-8',
   },
   packed = new Set(['js', 'css', 'svg', 'webmanifest']);

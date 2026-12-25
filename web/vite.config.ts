@@ -7,14 +7,19 @@ import { defineConfig, type Plugin } from 'vite';
 
 const root = import.meta.dirname;
 
+// pdf.js holt diese Dateien bei Bedarf unter festem Namen: Schriften, die ein PDF nicht mitbringt, und Bildformate mancher Scans.
+const pdfRoot = path.join(root, 'node_modules', 'pdfjs-dist');
+const pdfFiles = ['standard_fonts', 'wasm'].flatMap(folder => fs.readdirSync(path.join(pdfRoot, folder)).filter(name => /\.(?:pfb|ttf)$|^(?:jbig2|openjpeg|qcms_bg)\.wasm$/.test(name)).map(name => path.join(pdfRoot, folder, name)));
+
 // Alles, was am Handy beim Laden Zeit spart: Startskript mit Prüfsumme im Namen, Schrift vorab, Dateien je Bildschirm, fertig gepackt.
 function delivery(): Plugin {
   const start = path.join(root, 'src', 'start', 'start.js');
   return {
     name: 'klarbuch-auslieferung',
     // Entwicklung: Startskript unter derselben Adresse wie im index.html.
-    configureServer: server => { server.middlewares.use('/neu/start.js', (_, response) => { response.setHeader('Content-Type', 'text/javascript'); response.end(fs.readFileSync(start)); }); },
+    configureServer: server => { server.middlewares.use('/neu/start.js', (_, response) => { response.setHeader('Content-Type', 'text/javascript'); response.end(fs.readFileSync(start)); }); for (const file of pdfFiles) server.middlewares.use('/neu/' + path.basename(file), (_, response) => { response.end(fs.readFileSync(file)); }); },
     generateBundle() {
+      for (const file of pdfFiles) this.emitFile({ type: 'asset', fileName: path.basename(file), source: fs.readFileSync(file) });
       const source = fs.readFileSync(start, 'utf8');
       this.emitFile({ type: 'asset', fileName: 'assets/start-' + createHash('sha256').update(source).digest('base64url').slice(0, 8) + '.js', source });
     },
@@ -53,6 +58,7 @@ export default defineConfig({
   root,
   base: '/neu/',
   plugins: [react(), delivery()],
+  worker: { format: 'es' },
   build: {
     outDir: process.env.KLARBUCH_WEB_OUT || path.join(root, '..', 'dist', 'web'),
     emptyOutDir: true,

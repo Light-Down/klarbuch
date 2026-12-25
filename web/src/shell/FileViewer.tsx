@@ -1,7 +1,7 @@
 // Zeigt am Handy Belege, Rechnungen und Verträge über der Seite, mit „Zurück“. Welche Links hierher führen: lib/files.ts.
 import { useEffect, useState } from 'react';
 import { catchFileLinks, setFileViewer, type OpenFile } from '../lib/files';
-import { Button, Dialog, Skeleton } from '../ui';
+import { Button, Dialog, PdfPages, Skeleton } from '../ui';
 
 type Loaded = { kind: 'image' | 'pdf' | 'other'; url: string; file: File } | { kind: 'page'; html: string } | { kind: 'error'; text: string } | null;
 
@@ -45,7 +45,7 @@ function FileViewer({ url, title, onClose }: OpenFile & { onClose: () => void })
         {!loaded ? <Skeleton lines={5} />
           : loaded.kind === 'error' ? <p role="alert">{loaded.text}</p>
           : loaded.kind === 'page' ? <iframe title={title} sandbox="" srcDoc={loaded.html} />
-          : loaded.kind === 'pdf' ? <iframe title={title} src={loaded.url + '#view=FitH'} />
+          : loaded.kind === 'pdf' ? <PdfPages title={title} file={loaded.file} />
           : loaded.kind === 'image' && !broken ? <button type="button" className={large ? 'viewer-image viewer-large' : 'viewer-image'} aria-label={large ? 'Verkleinern' : 'Vergrößern'} onClick={() => setLarge(!large)}><img src={loaded.url} alt={title} onError={() => setBroken(true)} /></button>
           : <p>Für diese Datei gibt es keine Vorschau.</p>}
       </div>
