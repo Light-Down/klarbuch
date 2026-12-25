@@ -122,7 +122,7 @@ export function findEntryForDraft(d: Draft, entries: Entry[], meta: { fileName?:
 /**
  * Rechnung des Verkäufers und Mail des Zahlungsdienstes zum selben Kauf tragen oft verschiedene Nummern. Zu einer
  * Buchung gehört höchstens eines von jedem: Hat sie erst das andere Stück (und ist sie noch nicht „vollständig“,
- * complete), ist es derselbe Kauf. Zwei gleiche Stücke bleiben zwei Käufe, z. B. zwei Domains zum selben Preis.
+ * complete), ist es derselbe Kauf. Hängt dort ein Beleg eines anderen Anbieters (receiptText), ist es kein Gegenstück. Zwei gleiche Stücke bleiben zwei Käufe, z. B. zwei Domains zum selben Preis.
  */
 export function findCounterpart(d: Draft, notice: boolean, entries: Entry[], complete: (entryId: string) => boolean): Entry | null {
   if (d.type !== 'expense' || !(d.gross > 0) || !d.date) return null;
@@ -135,6 +135,7 @@ export function findCounterpart(d: Draft, notice: boolean, entries: Entry[], com
       near(e.date, d.date, 4, 7) &&
       grossOf(e).gross === d.gross &&
       vendorIn(d.vendor, entryText(e)) &&
+      (!e.receiptText || vendorIn(d.vendor, e.receiptText)) &&
       !complete(e.id),
   );
   return nearest(list, d.date) ?? null;

@@ -59,6 +59,8 @@ export interface Entry {
   /** Nummer auf dem Beleg, der schon an der Buchung hängt, und ob er nur die Mail eines Zahlungsdienstes ist. */
   receiptNumber?: string;
   receiptNotice?: boolean;
+  /** Anbieter, Beschreibung und Dateiname dieses Belegs. */
+  receiptText?: string;
 }
 
 export const EXPENSE_CATEGORIES = [

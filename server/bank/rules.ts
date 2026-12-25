@@ -80,7 +80,7 @@ export function ownerRule(text: unknown, cents: unknown): OwnerRule | null {
   if (split)
     return split.business
       ? { kind: 'business', description: split.plan.description, category: split.plan.category, share: 100 }
-      : { kind: 'private', reason: String(split.plan.privateReason).split('. ')[0].replace(/\.$/, '') };
+      : { kind: 'private', reason: String(split.plan.privateReason).replace(/(\. Automatisch als privat aussortiert)?\.$/, '') };
   for (const [pattern, { description, category, share, amounts }] of BUSINESS_RULES)
     if (pattern.test(flat) && (!amounts?.length || amounts.includes(amount))) return { kind: 'business', description, category, share };
   const reason = firstMatch(ASK_RULES, flat);
