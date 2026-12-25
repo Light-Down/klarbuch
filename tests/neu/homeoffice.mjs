@@ -10,7 +10,7 @@ await neuTest('Homeoffice-Tage', async ({ api, open, phone }) => {
   // Notiz am Handy: nur ein Handy-Tag. Danach am Rechner: ein Vorschlag.
   const mobile = await phone('crm/customers?id=' + lead.id, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
   await mobile.getByLabel('Neue Notiz').fill('Am Handy notiert'); await mobile.getByRole('button', { name: 'Notiz speichern' }).click(); await mobile.getByText('Notiz gespeichert.').waitFor();
-  await mobile.goto(mobile.url().replace(/crm.*/, 'homeoffice?zeige=phone')); await mobile.getByText('Kunden im CRM bearbeitet (am Handy)').waitFor(); await checkLayout(mobile);
+  await mobile.goto(mobile.url().replace(/crm.*/, 'homeoffice?zeige=none')); await mobile.getByText('Kunden im CRM bearbeitet (am Handy)').waitFor(); await checkLayout(mobile);
   const page = await open('crm/customers?id=' + lead.id);
   await page.getByLabel('Neue Notiz').fill('Am Rechner notiert'); await page.getByRole('button', { name: 'Notiz speichern' }).click(); await page.getByText('Notiz gespeichert.').waitFor();
 

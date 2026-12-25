@@ -2,7 +2,7 @@
 // Je Tag, Gerät und Art nur der erste Zeitpunkt, denn jede Änderung an der Datenbank löst eine Sicherung aus.
 import { settingsStore } from '../store/secrets.ts';
 import type { Store } from '../store/storage.ts';
-import { now, today } from './common.ts';
+import { errorInfo, now, today } from './common.ts';
 
 export type Device = 'pc' | 'phone';
 export type WorkKind = 'send' | 'invoices' | 'entries' | 'receipts' | 'bank' | 'crm';
@@ -25,8 +25,13 @@ export function createWorklog(store: Store) {
     const device = request.headers.get('X-Klarbuch-Geraet'), { pathname } = new URL(request.url);
     const kind = paths.find(([pattern]) => pattern.test(pathname))?.[1];
     if (!kind || (device !== 'pc' && device !== 'phone')) return;
-    const at = now(), key = 'worklog/' + today(new Date(at)), day: Worklog = settings.get(key) ?? {};
-    if (!day[device]?.[kind]) settings.set(key, { ...day, [device]: { ...day[device], [kind]: at } });
+    // Die Änderung selbst ist schon gespeichert oder verschickt. Ein Fehler hier darf sie nicht als gescheitert erscheinen lassen.
+    try {
+      const at = now(), key = 'worklog/' + today(new Date(at)), day: Worklog = settings.get(key) ?? {};
+      if (!day[device]?.[kind]) settings.set(key, { ...day, [device]: { ...day[device], [kind]: at } });
+    } catch (e) {
+      console.error('Arbeitstag nicht vermerkt:', errorInfo(e).message);
+    }
   }
   return { record };
 }

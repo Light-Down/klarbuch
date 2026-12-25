@@ -147,6 +147,6 @@ export function toggleHomeDay(input: TaxInput, day: string): TaxInput {
 
 export type HomeDayState = 'open' | 'yes' | 'no';
 /** device null: Gerät unbekannt oder ohne Bedeutung. */
-export type HomeDayReason = { text: string; device: 'pc' | 'phone' | null };
-/** Vorgeschlagener oder entschiedener Homeoffice-Tag. phoneOnly: nur am Handy gearbeitet, zählt von sich aus nicht. */
-export type HomeDay = { day: string; state: HomeDayState; reasons: HomeDayReason[]; phoneOnly: boolean };
+export type HomeDayReason = { text: string; device: 'pc' | 'phone' | null; place?: 'home' | 'away' | null };
+/** Vorgeschlagener oder entschiedener Homeoffice-Tag. hint: suggest schlägt ihn vor, ask fragt nach dem Ort, none zählt von sich aus nicht. */
+export type HomeDay = { day: string; state: HomeDayState; reasons: HomeDayReason[]; hint: 'suggest' | 'ask' | 'none' };

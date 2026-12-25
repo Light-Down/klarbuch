@@ -2,7 +2,7 @@
 // Eingetragen wird ein Tag erst, wenn er bestätigt ist. Gezählt wird dann in der Steuerplanung (homeOfficeDates).
 import { fail, json, now, today, validDate } from '../app/common.ts';
 import { worklogs, type Device, type WorkKind } from '../app/worklog.ts';
-import type { CrmEvent } from '../crm/crm.ts';
+import type { CrmEvent, Place } from '../crm/crm.ts';
 import { settingsStore } from '../store/secrets.ts';
 import type { Store } from '../store/storage.ts';
 import { checkTaxYear } from './income-tax.ts';
@@ -38,42 +38,43 @@ export function parseDayList(text: string, until: string) {
 interface Options {
   store: Store;
   origin: string;
-  crm: { snapshot(): Promise<{ projects: { id: string; name: string }[]; events: CrmEvent[]; shootings: { projectId: string; day: string }[] }> };
-  incomeTax: { homeDays(year: number): string[]; setHomeDay(day: string, on: boolean): Promise<void> };
+  crm: { snapshot(): Promise<{ projects: { id: string; name: string }[]; events: CrmEvent[]; shootings: { projectId: string; day: string; contract: boolean }[] }> };
+  incomeTax: { homeDays(year: number): { dates: string[]; count: number }; setHomeDay(day: string, on: boolean): Promise<void> };
 }
 export function createHomeOffice({ store, origin, crm, incomeTax }: Options) {
   const settings = settingsStore(store);
 
   async function overview(year: number): Promise<HomeDay[]> {
     const { projects, events, shootings } = await crm.snapshot(), names = new Map(projects.map(p => [p.id, p.name]));
-    // counts: zählt auch dann als Vorschlag, wenn es am Handy war.
-    const days = new Map<string, (HomeDayReason & { counts?: boolean })[]>(), until = today();
-    const add = (day: string, text: string, device: Device | null, counts = false) => {
+    const days = new Map<string, (HomeDayReason & { hint: HomeDay['hint'] })[]>(), until = today();
+    const add = (day: string, text: string, hint: HomeDay['hint'], device: Device | null = null, place: Place | null = null) => {
       if (day > until || !day.startsWith(year + '-')) return;
       const list = days.get(day) ?? [];
       days.set(day, list);
-      if (!list.some(r => r.text === text && r.device === device)) list.push({ text, device, counts });
+      if (!list.some(r => r.text === text && r.device === device && r.place === place)) list.push({ text, device, place, hint });
     };
     const berlin = (at: string) => today(new Date(at)), withName = (text: string, id?: string | null) => [text, names.get(id ?? '')].filter(Boolean).join(': ');
     // Nach jedem Shooting folgt zu Hause das Backup.
-    for (const { projectId, day } of shootings) add(day, withName('Shooting mit Backup danach', projectId), null, true);
+    for (const { projectId, day, contract } of shootings) add(day, withName(contract ? 'Shooting mit Backup danach' : 'Leistungstag laut Rechnung', projectId), 'suggest');
     for (const event of events) {
       if (event.auto || event.type === 'inquiry' || (event.type === 'mail' && event.state !== 'sent')) continue;
       // Am Tag des Rechnungsversands wurden meistens auch die Fotos fertig, und zwar am Rechner.
-      const mail = event.type === 'mail';
-      add(berlin(event.date), withName(mail ? 'Verschickt: ' + event.text : event.text, event.projectId), event.device, mail);
+      // Auf der Website zählt die Antwort, wo man war. Ohne Antwort bleibt der Tag einer Freigabe eine offene Frage.
+      const mail = event.type === 'mail', { device, place = null } = event;
+      const hint = mail || place === 'home' ? 'suggest' : place === 'away' ? 'none' : event.type === 'approved' || device === 'phone' ? 'ask' : 'suggest';
+      add(berlin(event.date), withName(mail ? 'Verschickt: ' + event.text : event.text, event.projectId), hint, device, place);
     }
     for (const [day, log] of worklogs(store)) for (const device of ['pc', 'phone'] as const)
-      for (const kind of Object.keys(log[device] ?? {}) as WorkKind[]) if (kind !== 'send') add(day, workNames[kind], device);
-    for (const { key, texts } of settings.list(listKey + year)) for (const text of texts) add(key.slice(listKey.length), text, null, true);
+      for (const kind of Object.keys(log[device] ?? {}) as WorkKind[]) if (kind !== 'send') add(day, workNames[kind], device === 'pc' ? 'suggest' : 'none', device);
+    for (const { key, texts } of settings.list(listKey + year)) for (const text of texts) add(key.slice(listKey.length), text, 'suggest');
 
-    const chosen = new Map(settings.list(dayKey + year).map(({ key, ...record }) => [key.slice(dayKey.length), record])), entered = new Set(incomeTax.homeDays(year));
+    const chosen = new Map(settings.list(dayKey + year).map(({ key, ...record }) => [key.slice(dayKey.length), record])), entered = new Set(incomeTax.homeDays(year).dates);
     return [...new Set([...days.keys(), ...entered, ...chosen.keys()])].sort().map((day): HomeDay => {
       const found = days.get(day) ?? [], record = chosen.get(day);
-      const reasons: HomeDayReason[] = found.length ? found.map(({ text, device }) => ({ text, device })) : record?.reasons ?? [];
+      const reasons: HomeDayReason[] = found.length ? found.map(({ hint: _, ...reason }) => reason) : record?.reasons ?? [];
       return {
         day, reasons, state: entered.has(day) ? 'yes' : record?.state === 'no' ? 'no' : 'open',
-        phoneOnly: found.length > 0 && found.every(r => r.device === 'phone' && !r.counts),
+        hint: (['suggest', 'ask'] as const).find(hint => found.some(r => r.hint === hint)) ?? (found.length ? 'none' : 'suggest'),
       };
     }).filter(({ state, reasons }) => state !== 'open' || reasons.length);
   }
@@ -106,7 +107,7 @@ export function createHomeOffice({ store, origin, crm, incomeTax }: Options) {
     if (request.method === 'GET' && !sub) {
       const year = Number(url.searchParams.get('year') || today().slice(0, 4));
       checkTaxYear(year);
-      return json({ year, max: HOME_OFFICE_MAX_DAYS, days: await overview(year) });
+      return json({ year, max: HOME_OFFICE_MAX_DAYS, counted: incomeTax.homeDays(year).count, days: await overview(year) });
     }
     if (request.method !== 'POST' || !sub) fail('Methode nicht erlaubt.', 405);
     if (request.headers.get('Origin') !== origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);

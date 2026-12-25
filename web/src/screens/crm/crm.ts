@@ -20,11 +20,11 @@ export interface Contract {
 }
 export interface Note { id: string; projectId: string; text: string; date: string }
 /** Was zu einem Vorgang passiert ist: Schritt auf der Website oder E-Mail. state nur bei E-Mails; auto: von Klarbuch selbst verschickt. */
-export interface CrmEvent { projectId?: string; type: string; date: string; text: string; device: 'pc' | 'phone' | null; state?: 'sent' | 'failed' | 'unknown'; auto?: boolean }
+export interface CrmEvent { projectId?: string; type: string; date: string; text: string; device: 'pc' | 'phone' | null; place?: 'home' | 'away' | null; state?: 'sent' | 'failed' | 'unknown'; auto?: boolean }
 export interface Sync { enabled: boolean; leadsEnabled: boolean; running: boolean; error: string | null; lastSync: string | null }
 export interface Crm { projects: Project[]; invoices: CrmInvoice[]; contracts: Contract[]; notes: Note[]; events: CrmEvent[];
-  /** Gebuchte Shooting-Tage, auch künftige. */
-  shootings: { projectId: string; day: string }[]; sync: Sync }
+  /** Gebuchte Shooting-Tage, auch künftige. Ohne Vertrag ist es der Leistungstag der Rechnung. */
+  shootings: { projectId: string; day: string; contract: boolean }[]; sync: Sync }
 
 export const stageNames: Record<Stage, string> = { new: 'Neu', contacted: 'In Kontakt', booked: 'Gebucht', completed: 'Abgeschlossen', archived: 'Archiviert' };
 export const stages = Object.keys(stageNames) as Stage[];

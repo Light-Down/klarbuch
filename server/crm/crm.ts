@@ -46,7 +46,7 @@ interface Activity {
   reference: string | null;
   emailHash: string | null;
   shootingDate: string;
-  events: { type: ActivityType; at: string; device: Device | null }[];
+  events: { type: ActivityType; at: string; device: Device | null; place: Place | null }[];
   /** Gespeicherter Vorgang dazu. Bleibt, auch wenn die Prüfsumme gelöscht ist. */
   projectId?: string;
 }
@@ -59,6 +59,8 @@ const activityNames = {
   photos_exported: 'Fotos exportiert',
 };
 type ActivityType = keyof typeof activityNames;
+/** Wo man beim Freigeben war, auf der Website beantwortet. null: nicht beantwortet. */
+export type Place = 'home' | 'away';
 /** Eintrag im Verlauf. type ist die Art von der Website oder 'mail'; auto: von Klarbuch selbst verschickt. */
 export interface CrmEvent {
   projectId?: string | null;
@@ -66,6 +68,7 @@ export interface CrmEvent {
   date: string;
   text: string;
   device: Device | null;
+  place?: Place | null;
   state?: string;
   auto?: boolean;
 }
@@ -134,7 +137,7 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
     const matches = (value: unknown, pattern: RegExp) => value == null || (typeof value === 'string' && pattern.test(value));
     if (!v || !['offer', 'gallery'].includes(v.kind) || typeof v.id !== 'string' || !/^[a-f0-9]{32}$/.test(v.id)
       || !matches(v.contractId, /^[a-f0-9]{32}$/) || !matches(v.reference, /^[\w-]{1,60}$/) || !matches(v.emailHash, /^[a-f0-9]{64}$/)
-      || (v.shootingDate != null && !validDate(v.shootingDate)) || !Array.isArray(v.events) || v.events.length > 100
+      || !matches(v.shootingDate, /^\d{4}-\d{2}-\d{2}$/) || !Array.isArray(v.events) || v.events.length > 100
       || !v.events.every((e: Row) => e && Number.isFinite(Date.parse(e.at)))) fail('Ungültiger Eintrag zu einem Angebot oder einer Galerie.');
     if (v.test) return;
     const key = activityKey + v.kind + '-' + v.id, old: Activity | null = settings.get(key), hash: string | null = v.emailHash ?? null;
@@ -148,6 +151,7 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
       // Arten, die Klarbuch noch nicht kennt, übergehen statt den Abgleich anzuhalten.
       events: v.events.filter((e: Row) => Object.hasOwn(activityNames, e.type)).map((e: Row) => ({
         type: e.type, at: new Date(e.at).toISOString(), device: e.device === 'pc' || e.device === 'phone' ? e.device : null,
+        place: e.place === 'home' || e.place === 'away' ? e.place : null,
       })),
     };
     const saved: Project[] = settings.list('crm/project/').map(({ key: _, ...project }) => project as Project);
@@ -270,32 +274,39 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
       return { projectId, type: 'mail', date, text: r.subject, state: r.state, auto, device: auto ? null : sentFrom(date) };
     });
     for (const activity of activities) {
-      const project = activityProject(activity);
-      for (const { type, at, device } of activity.events)
+      const project = activityProject(activity), day = (at: string) => today(new Date(at));
+      // Die Antwort nach der Freigabe gilt auch für den Versand am selben Tag.
+      const placeOn = (at: string) => activity.events.findLast(e => e.place && day(e.at) === day(at))?.place ?? null;
+      for (const { type, at, device, place } of activity.events)
         // Eine Anfrage über das Formular steht schon als Anfang im Verlauf.
         if (type !== 'inquiry' || project?.source !== 'website')
-          events.push({ projectId: project?.id, type, date: at, text: activityNames[type], device });
+          events.push({ projectId: project?.id, type, date: at, text: activityNames[type], device, place: place ?? placeOn(at) });
     }
     /** Vorgang eines Angebots oder einer Galerie: über den Vertrag, wie gespeichert, über die Person, sonst nur beim Angebot ein eigener. */
     function activityProject(a: Activity) {
       const contract = contractList.find(c => c.id === a.contractId || (a.reference && c.reference === a.reference)), id = 'offer-' + a.id;
       const found = projects.get(contract?.projectId ?? '') ?? projects.get(id) ?? projects.get(a.projectId ?? '') ?? matching([...projects.values()], a);
       if (found || a.kind === 'gallery') return found;
-      const contact = a.emailHash ? 'email-' + a.emailHash : 'record-' + id, known = [...projects.values()].find(p => p.contactId === contact && p.source !== 'offer');
+      const contact = a.emailHash ? 'email-' + a.emailHash : 'record-' + id;
+      const times = a.events.map(event => event.at).sort(), fresh = Date.parse(times.at(-1) ?? '') > Date.now() - 44 * 864e5;
+      const known = [...projects.values()].find(p => p.contactId === contact && p.source !== 'offer');
       return ensure(id, {
         name: known?.name || ['Angebot', a.reference].filter(Boolean).join(' '),
         email: known?.email || '',
         date: a.shootingDate,
         source: 'offer',
-        stage: a.emailHash ? 'contacted' : 'archived',
-        createdAt: a.events.map(event => event.at).sort()[0] ?? now(),
+        // Nach 44 Tagen ohne Unterschrift löscht die Website die Kundendaten, das Angebot ist dann erledigt.
+        stage: a.emailHash || fresh ? 'contacted' : 'archived',
+        createdAt: times[0] ?? now(),
         contactId: contact,
       });
     }
     const notes: Row[] = settings.list('crm/note/').map(({ key, ...note }) => note);
     const occupied = new Set([...contractList, ...invoices, ...notes].map(item => item.projectId));
     const visible = [...projects.values()].filter(p => !['contract', 'accounting'].includes(p.source) || occupied.has(p.id));
-    const shootings = visible.flatMap(project => shootingDays(project).map(day => ({ projectId: project.id, day })));
+    const shootings = visible.flatMap(project => shootingDays(project).map(day => ({
+      projectId: project.id, day, contract: contractList.some(c => c.projectId === project.id && !c.withdrawn),
+    })));
     /** Gebuchte Shooting-Tage: laut Schluss- oder Einzelrechnung, sonst laut Vertrag, sonst laut Anzahlung. Nie aus offenen Angeboten. */
     function shootingDays({ id, date }: Project) {
       const billed = invoices.filter(i => i.projectId === id && i.number && i.status !== 'cancelled' && i.serviceDate);

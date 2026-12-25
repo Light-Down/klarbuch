@@ -17,7 +17,7 @@
 .sidebar-bottom { margin-top: auto; display: grid; gap: var(--space-2); }
 
 .topbar { display: flex; align-items: center; gap: var(--space-4); min-height: 73px; margin: 0 var(--space-8); border-bottom: 1px solid var(--border); }
-.topbar-name { margin-right: auto; color: var(--text-muted); }
+.topbar-name { margin-right: auto; white-space: nowrap; color: var(--text-muted); }
 .save-state { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-subtle); font-size: 12px; line-height: 16px; text-decoration: none; }
 a.save-state:hover { text-decoration: underline; }
 .save-state-bad { color: var(--negative); font-weight: 600; }

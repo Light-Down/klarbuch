@@ -5,19 +5,21 @@ import { api, useAction, useApi } from '../../api/client';
 import { euro, month, plural, today } from '../../lib/format';
 import { setQuery } from '../../lib/router';
 import { Button, Callout, Card, Empty, FormDialog, Kpi, KpiRow, Loaded, PageHead, Segment, TextArea, toast } from '../../ui';
-import { FIRST_TAX_YEAR, HOME_OFFICE_DAY, type HomeDay, type HomeDayState } from '../../../../server/tax/model.ts';
+import { FIRST_TAX_YEAR, HOME_OFFICE_DAY, type HomeDay, type HomeDayReason, type HomeDayState } from '../../../../server/tax/model.ts';
 import './homeoffice.css';
 
-interface HomeDays { year: number; max: number; days: HomeDay[] }
-type View = HomeDayState | 'phone';
-const viewOf = (day: HomeDay): View => day.state === 'open' && day.phoneOnly ? 'phone' : day.state;
+/** counted: Tage, mit denen die Steuerplanung rechnet. Kann größer sein als die Zahl der Tage mit Datum. */
+interface HomeDays { year: number; max: number; counted: number; days: HomeDay[] }
+type View = HomeDayState | 'none';
+const viewOf = (day: HomeDay): View => day.state === 'open' && day.hint === 'none' ? 'none' : day.state;
 const views: Record<View, { name: string; empty: string }> = {
   open: { name: 'Offen', empty: 'Alles durchgegangen' },
   yes: { name: 'Eingetragen', empty: 'Noch kein Tag eingetragen' },
   no: { name: 'Abgelehnt', empty: 'Kein Tag abgelehnt' },
-  phone: { name: 'Nur Handy', empty: 'Kein Tag nur am Handy' },
+  none: { name: 'Zählt nicht', empty: 'Kein Tag nur am Handy oder unterwegs' },
 };
-const devices = { pc: ' (am Rechner)', phone: ' (am Handy)' };
+const devices = { pc: 'am Rechner', phone: 'am Handy' }, places = { home: 'zu Hause', away: 'unterwegs' };
+const circumstances = ({ device, place }: HomeDayReason) => { const parts = [device && devices[device], place && places[place]].filter(Boolean); return parts.length ? ` (${parts.join(', ')})` : ''; };
 const longDay = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export default function HomeOfficeDays({ query }: ScreenProps) {
@@ -31,17 +33,17 @@ export default function HomeOfficeDays({ query }: ScreenProps) {
         {Array.from({ length: current - FIRST_TAX_YEAR + 1 }, (_, index) => current - index).map(item => <option key={item}>{item}</option>)}
       </select>
     </PageHead>
-    <Loaded query={data} lines={8}>{({ days, max }) => {
+    <Loaded query={data} lines={8}>{({ days, max, counted }) => {
       const count = (name: View) => days.filter(day => viewOf(day) === name).length, entered = count('yes'), shown = days.filter(day => viewOf(day) === view).reverse(), months = [...new Set(shown.map(item => item.day.slice(0, 7)))];
       return <div className="stack">
         <KpiRow>
-          <Kpi label="Eingetragen" value={plural(entered, 'Tag', 'Tage')} foot={`höchstens ${max} im Jahr`} />
-          <Kpi label="Pauschale" value={euro(Math.min(entered, max) * HOME_OFFICE_DAY)} foot="6 € je Tag" />
+          <Kpi label="Eingetragen" value={plural(counted, 'Tag', 'Tage')} foot={entered < counted ? `davon ${entered} mit Datum` : `höchstens ${max} im Jahr`} />
+          <Kpi label="Pauschale" value={euro(counted * HOME_OFFICE_DAY)} foot="6 € je Tag" />
           <Kpi label="Noch offen" value={plural(count('open'), 'Tag', 'Tage')} />
         </KpiRow>
         <Callout>Hast du fürs Geschäft dauerhaft keinen anderen Arbeitsplatz, zählt ein Tag auch dann, wenn du außerdem beim Kunden warst. Sonst zählt er nur, wenn du überwiegend zu Hause gearbeitet hast.</Callout>
         <Segment label="Welche Tage" value={view} onValue={next => setQuery({ zeige: next === 'open' ? null : next })} options={(Object.keys(views) as View[]).map(name => [name, `${views[name].name} ${count(name)}`] as const)} />
-        {view === 'phone' && <p className="ko-muted">An diesen Tagen gab es nur Arbeit am Handy. Sie zählen nicht, du kannst sie aber trotzdem eintragen, wenn du auch am Rechner warst.</p>}
+        {view === 'none' && <p className="ko-muted">An diesen Tagen hast du nur am Handy oder unterwegs gearbeitet. Du kannst sie trotzdem eintragen, wenn du auch zu Hause gearbeitet hast.</p>}
         {!shown.length ? <Card><Empty title={views[view].empty} /></Card>
           : months.map(name => <Card key={name} flush title={month(name)}><ul className="home-days">{shown.filter(item => item.day.startsWith(name)).map(item => <Day key={item.day} item={item} />)}</ul></Card>)}
       </div>;
@@ -50,16 +52,17 @@ export default function HomeOfficeDays({ query }: ScreenProps) {
   </>;
 }
 
-function Day({ item: { day, state, reasons } }: { item: HomeDay }) {
+function Day({ item: { day, state, reasons, hint } }: { item: HomeDay }) {
   const decide = useAction((next: HomeDayState) => api('local/home-office/day', { body: { day, state: next } }), { success: 'Gespeichert.' }), name = longDay(day);
   const button = (next: HomeDayState, text: string, primary = false) => <Button kind={primary ? 'primary' : 'secondary'} busy={decide.busy} aria-label={name + ': ' + text} onClick={() => void decide.run(next)}>{text}</Button>;
   return (
     <li>
       <div className="row-main">
         <span className="row-title">{name}</span>
-        <ul className="row-meta">{reasons.length ? reasons.map((reason, index) => <li key={index}>{reason.text}{reason.device && devices[reason.device]}</li>) : <li>Im Kalender eingetragen</li>}</ul>
+        <ul className="row-meta">{reasons.length ? reasons.map((reason, index) => <li key={index}>{reason.text}{circumstances(reason)}</li>) : <li>Im Kalender eingetragen</li>}</ul>
+        {state === 'open' && hint === 'ask' && <strong>Wo warst du?</strong>}
       </div>
-      <div className="actions">{state === 'open' ? <>{button('yes', 'Zu Hause gearbeitet', true)}{button('no', 'Nicht')}</> : button('open', state === 'yes' ? 'Wieder austragen' : 'Wieder öffnen')}</div>
+      <div className="actions">{state === 'open' ? <>{button('yes', 'Zu Hause gearbeitet', true)}{button('no', hint === 'ask' ? 'Unterwegs' : 'Nicht')}</> : button('open', state === 'yes' ? 'Wieder austragen' : 'Wieder öffnen')}</div>
     </li>
   );
 }

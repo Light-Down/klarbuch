@@ -63,7 +63,11 @@ export function createIncomeTax({ store, worker, tempRoot, render = renderPdf }:
     const homeOfficeDates: string[] = records.filter(r => r.state === 'yes').map(r => r.key.slice(-10));
     return { ...carried, input: { ...carried.input, homeOfficeDates, homeOfficeDays: Math.min(HOME_OFFICE_MAX_DAYS, homeOfficeDates.length) } };
   };
-  const homeDays = (year: number): string[] => load(year).input.homeOfficeDates ?? [];
+  /** count kann größer sein als die Liste: Die Anzahl lässt sich auch ohne einzelne Tage eintragen. */
+  const homeDays = (year: number): { dates: string[]; count: number } => {
+    const { homeOfficeDates = [], homeOfficeDays = 0 } = load(year).input;
+    return { dates: homeOfficeDates, count: homeOfficeDays };
+  };
   /** Trägt einen Homeoffice-Tag in die gespeicherte Planung ein oder nimmt ihn heraus. */
   async function setHomeDay(day: string, on: boolean) {
     const input = stored(Number(day.slice(0, 4)));

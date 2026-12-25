@@ -14,7 +14,7 @@ assert.deepEqual(parsed.days, [
 assert.deepEqual(parsed.skipped, ['| Datum | Tätigkeit |', '2026-02-30; gibt es nicht', '2099-01-01; Zukunft', '2025-12-01; zu früh']);
 
 const site = website({ config: { leadsEnabled: true, activitiesEnabled: true } }), post = outbox(), email = 'client@example.invalid', hash = sha(email);
-const { api, close, origin, services, settings } = klarbuch({
+const { api, close, db, origin, services, settings } = klarbuch({
   name: 'home-office', origin: 'http://127.0.0.1:8787', contractSyncOptions: { ...site.options, allowTestFixture: true }, deliveryOptions: post.options,
 });
 settings.set('delivery/profile/fixture', { id: 'fixture', name: 'Matchmaker Frankfurt', from: 'fixture@matchmaker-frankfurt.de', color: '#216352', logo: '', text: 'Anbei die Rechnung.', invoiceDesign: 'matchmaker-v1' });
@@ -39,10 +39,10 @@ try {
   assert.equal(other.name, 'Angebot MM-20260903-BBBBBBBB-V1');
   assert.equal(JSON.stringify(settings.list('crm/')).includes('andere@example.invalid'), false);
   assert.deepEqual(crm.shootings, []);
-  // Berliner Tag statt UTC; nur am Handy zählt nicht; der Wunschtermin eines offenen Angebots ist kein Arbeitstag.
+  // Berliner Tag statt UTC; eine Freigabe ohne Antwort ist eine offene Frage; der Wunschtermin eines offenen Angebots ist kein Arbeitstag.
   let days = await home();
   assert.deepEqual(Object.keys(days), ['2026-09-02', '2026-09-03']);
-  assert.deepEqual([days['2026-09-02'].phoneOnly, days['2026-09-03'].phoneOnly], [false, true]);
+  assert.deepEqual([days['2026-09-02'].hint, days['2026-09-03'].hint], ['ask', 'ask']);
 
   // Name und E-Mail auf der Website gelöscht: Der Ablauf bleibt am selben Vorgang.
   await api('/api/local/crm/notes', { projectId: other.id, text: 'Angerufen' });
@@ -64,11 +64,19 @@ try {
   const booked = crm.projects.find(p => p.id === other.id);
   assert.equal(crm.projects.length, 2);
   assert.deepEqual([booked.name, booked.stage, crm.contracts[0].projectId, crm.notes[0].projectId], [signed.customer.name, 'booked', other.id, other.id]);
-  assert.deepEqual(crm.shootings, [{ projectId: other.id, day: '2026-09-10' }]);
+  assert.deepEqual(crm.shootings, [{ projectId: other.id, day: '2026-09-10', contract: true }]);
   assert.deepEqual(crm.events.filter(e => e.projectId === other.id).map(e => e.type).sort(), ['gallery_created', 'photos_exported', 'sent']);
   days = await home();
   assert.deepEqual(Object.keys(days), ['2026-09-02', '2026-09-03', '2026-09-10', '2026-09-12', '2026-09-13']);
   assert.equal(days['2026-09-10'].reasons[0].text, 'Shooting mit Backup danach: ' + signed.customer.name);
+
+  // Freigabe am Handy: zu Hause schlägt den Tag vor, unterwegs nicht. Die Antwort gilt auch für den Versand danach.
+  const approval = (seq, letter, day, place) => activity(seq, 'offer', letter, [{ ...event('approved', day + 'T10:00:00Z', 'phone'), place }, event('sent', day + 'T10:01:00Z', 'phone')]);
+  site.activities.push(approval(8, 'f', '2026-09-21', 'home'), approval(9, '1', '2026-09-22', 'away'));
+  await sync();
+  days = await home();
+  assert.deepEqual([days['2026-09-21'].hint, days['2026-09-22'].hint], ['suggest', 'none']);
+  assert.deepEqual(days['2026-09-22'].reasons.map(r => r.place), ['away', 'away']);
 
   // Ohne gespeicherte Steuerplanung wartet der bestätigte Tag und wird beim ersten Speichern übernommen.
   await decide('2026-09-10', 'yes');
@@ -86,11 +94,15 @@ try {
   days = await home();
   assert.deepEqual(['2026-09-10', '2026-09-12', '2026-09-13'].map(day => days[day].state), ['open', 'yes', 'no']);
   await assert.rejects(decide('2027-12-31', 'yes'));
+  // Anzahl ohne einzelne Tage: Gezählt wird wie in der Steuerplanung, ein bestätigter Tag bekommt nur sein Datum.
+  await api('/api/local/income-tax?year=2026', { ...(await plan()).input, homeOfficeDays: 5 });
+  await decide('2026-09-10', 'yes');
+  assert.equal((await api('/api/local/home-office?year=2026')).counted, 5);
 
   // Eingelesene Liste: nur Vorschlag, zweimal einlesen verdoppelt nichts.
   for (let i = 0; i < 2; i++) assert.equal((await api('/api/local/home-office/list', { text: '2026-09-03; Fotos bearbeitet' })).days, 1);
   days = await home();
-  assert.deepEqual([days['2026-09-03'].state, days['2026-09-03'].phoneOnly, days['2026-09-03'].reasons.length], ['open', false, 2]);
+  assert.deepEqual([days['2026-09-03'].state, days['2026-09-03'].hint, days['2026-09-03'].reasons.length], ['open', 'suggest', 2]);
 
   // Gerät: Nur bewusste Änderungen zählen, ohne Angabe nichts, je Tag und Art nur der erste Zeitpunkt.
   const work = (path, device) => services.recordWork(request(origin + path, {}, { headers: device ? { 'X-Klarbuch-Geraet': device } : {} })), key = 'worklog/' + berlinDate();
@@ -101,7 +113,11 @@ try {
   work('/api/local/crm/notes', 'phone');
   assert.deepEqual(settings.get(key), first);
   const { days: now } = await api('/api/local/home-office?year=' + berlinDate().slice(0, 4)), current = () => now.find(item => item.day === berlinDate());
-  assert.deepEqual([current().phoneOnly, current().reasons], [true, [{ text: 'Kunden im CRM bearbeitet', device: 'phone' }]]);
+  assert.deepEqual([current().hint, current().reasons], ['none', [{ text: 'Kunden im CRM bearbeitet', device: 'phone', place: null }]]);
+  // Ein Fehler beim Vermerken lässt die Änderung selbst nicht scheitern.
+  db.exec("CREATE TRIGGER gesperrt BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'gesperrt'); END");
+  work('/api/local/bank/book', 'pc');
+  db.exec('DROP TRIGGER gesperrt');
   work('/api/entries/1', 'pc');
   assert.deepEqual(Object.keys(settings.get(key)), ['phone', 'pc']);
   console.log('PASS: Ablauf im CRM und Homeoffice-Tage');
