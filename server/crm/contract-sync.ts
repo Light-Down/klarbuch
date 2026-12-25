@@ -16,6 +16,7 @@ interface Config {
   url: string;
   sourceId: string;
   leadsEnabled?: boolean;
+  activitiesEnabled?: boolean;
   autoWithdraw?: boolean;
   autoSendAdvance?: boolean;
   autoSendSince?: string;
@@ -37,6 +38,7 @@ interface Options {
   paymentTokenOverride?: string;
   allowTestFixture?: boolean;
   importLead?: (lead: Row) => void;
+  importActivity?: (activity: Row) => void;
   reconcileCrm?: () => unknown;
   autoDeliver?: (invoiceId: string, options: { profileId: string; to: string; mode: string }) => Promise<Prepared>;
   localRoute?: (request: Request) => Promise<Response | null>;
@@ -110,11 +112,11 @@ function invoiceData(v: Row, profile: Row, sender: Row, amount: number) {
 
 export function createContractSync({
   store, worker, environment, origin, backup, fetchImpl = fetch, configOverride, tokenOverride, paymentTokenOverride, allowTestFixture = false,
-  importLead = () => {}, reconcileCrm = () => {}, autoDeliver, localRoute, notifyOwner,
+  importLead = () => {}, importActivity = () => {}, reconcileCrm = () => {}, autoDeliver, localRoute, notifyOwner,
 }: Options) {
   const settings = settingsStore(store), vault = secretVault(store.dataRoot, 'contract-sync');
   const file = path.join(store.dataRoot, 'contract-sync.json');
-  let running = false, error: string | null = null, leadError: string | null = null, autoError: string | null = null;
+  let running = false, error: string | null = null, leadError: string | null = null, activityError: string | null = null, autoError: string | null = null;
   let lastCheck: Check | null = settings.get(statusKey);
   const config = (): Config | null => configOverride || (fs.existsSync(file) ? readJson(file) : null);
   const fixture = allowTestFixture && !!configOverride && !!tokenOverride && fetchImpl !== fetch;
@@ -139,7 +141,7 @@ export function createContractSync({
     return JSON.parse(raw);
   }
   /** Eine Seite mit höchstens 50 Einträgen aus dem richtigen Bestand der Website. */
-  async function page(name: 'leads' | 'contracts', query: Record<string, string>, wrong: string, empty: string) {
+  async function page(name: 'leads' | 'activities' | 'contracts', query: Record<string, string>, wrong: string, empty: string) {
     const batch = await remote(query), rows: Row[] = batch[name];
     if (batch.version !== 1 || batch.environment !== 'production' || batch.sourceId !== config()?.sourceId
       || !Array.isArray(rows) || rows.length > 50) fail(wrong);
@@ -214,22 +216,28 @@ export function createContractSync({
     });
     return true;
   }
-  async function syncLeads() {
-    const c = config();
-    if (!c?.leadsEnabled) return;
-    const key = 'crm/website-cursor/' + c.sourceId;
+  /** Holt alles Neue seit dem letzten Mal. Der Merker rückt mit jedem übernommenen Eintrag weiter. */
+  async function syncFeed(name: 'leads' | 'activities', key: string, label: string, take: (row: Row) => void) {
     let cursor: number = settings.get(key) || 0;
     for (let count = 0; count < 20; count++) {
-      const query = { leads: '1', afterSeq: String(cursor) };
-      const { rows, more } = await page('leads', query, 'Ungültiger Website-Anfragebestand.', 'Ungültige Seite mit Website-Anfragen.');
-      for (const lead of rows) {
-        if (!Number.isSafeInteger(lead.seq) || lead.seq <= cursor) fail('Ungültige Reihenfolge der Website-Anfragen.');
-        importLead(lead);
-        cursor = lead.seq;
+      const { rows, more } = await page(name, { [name]: '1', afterSeq: String(cursor) }, `Ungültiger Bestand: ${label}.`, `Ungültige Seite: ${label}.`);
+      for (const row of rows) {
+        if (!Number.isSafeInteger(row.seq) || row.seq <= cursor) fail(`Ungültige Reihenfolge: ${label}.`);
+        take(row);
+        cursor = row.seq;
         settings.set(key, cursor);
       }
       if (!more) return;
     }
+  }
+  async function syncLeads() {
+    const c = config();
+    if (c?.leadsEnabled) await syncFeed('leads', 'crm/website-cursor/' + c.sourceId, 'Website-Anfragen', importLead);
+  }
+  /** Was wann mit Angeboten und Galerien passiert ist. */
+  async function syncActivities() {
+    const c = config();
+    if (c?.activitiesEnabled) await syncFeed('activities', 'crm/activity-cursor/' + c.sourceId, 'Angebote und Galerien', importActivity);
   }
 
   /** Storniert die Rechnung eines widerrufenen Vertrags oder verschiebt den Entwurf in den Papierkorb. */
@@ -379,7 +387,10 @@ export function createContractSync({
     running = true;
     try {
       // Website-Anfragen im schnellen Check alle 2 Minuten; geschrieben wird nur bei neuen Anfragen.
-      if (!from || quickRuns++ % 6 === 0) leadError = await attempt(syncLeads);
+      if (!from || quickRuns++ % 6 === 0) {
+        leadError = await attempt(syncLeads);
+        activityError = await attempt(syncActivities);
+      }
       await readContracts(seen, from ? Math.max(0, from.time - QUICK_MARGIN) : 0, from ? 20 : 100);
       error = null;
       const { imported, changed, newest } = seen;
@@ -396,7 +407,7 @@ export function createContractSync({
       }
       return from
         ? { ok: !autoError, quick: true, imported, changed, error: autoError }
-        : { ok: !leadError && !autoError, imported, error: leadError || autoError };
+        : { ok: !leadError && !activityError && !autoError, imported, error: leadError || activityError || autoError };
     } catch (e) {
       error = messageOf(e);
       return { ok: false, ...(from && { quick: true }), error };
@@ -448,7 +459,7 @@ export function createContractSync({
       enabled: enabled(),
       leadsEnabled: enabled() && !!config()?.leadsEnabled,
       running,
-      error: error || leadError || autoError,
+      error: error || leadError || activityError || autoError,
       lastSync: lastCheck?.at || null,
     }),
   };

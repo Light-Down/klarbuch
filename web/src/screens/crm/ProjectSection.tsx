@@ -1,10 +1,10 @@
 // Ein Vorgang in der Kundenakte.
 import { useEffect, useState } from 'react';
 import { api, useAction } from '../../api/client';
-import { addDays, dateShort, dateTime, euro, today } from '../../lib/format';
+import { addDays, date, dateShort, dateTime, euro, today } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import { Button, Card, DateField, FormDialog, Link, Menu, Select, TextArea, TextField, toast } from '../../ui';
-import { kindNames, sourceNames, stageNames, stages, type Crm, type CrmInvoice, type MailEvent, type Project, type Stage } from './crm';
+import { kindNames, sourceNames, stageNames, stages, type Crm, type CrmInvoice, type CrmEvent, type Project, type Stage } from './crm';
 import { ContractDialog } from './ContractDialog';
 import { ContractRow } from './ContractRow';
 import { useSaveProject } from './data';
@@ -13,7 +13,8 @@ import type { DocumentKind } from '../invoices/send/mail';
 
 export type OnSend = (invoice: string, document: DocumentKind) => void;
 type OnDirty = (key: string, dirty: boolean) => void;
-const mailStates: Record<MailEvent['state'], string> = { sent: 'Verschickt', failed: 'Fehlgeschlagen', unknown: 'Unklar, bitte im Postfach prüfen' };
+const deviceNames = { pc: 'am Rechner', phone: 'am Handy' };
+const mailStates: Record<NonNullable<CrmEvent['state']>, string> = { sent: 'Verschickt', failed: 'Fehlgeschlagen', unknown: 'Unklar, bitte im Postfach prüfen' };
 
 function useReportDirty(key: string, dirty: boolean, onDirty: OnDirty) {
   useEffect(() => { onDirty(key, dirty); }, [key, dirty, onDirty]);
@@ -98,10 +99,14 @@ function History({ crm, project, onDirty }: { crm: Crm; project: Project; onDirt
   const [text, setText] = useState(''), [all, setAll] = useState(false);
   const save = useAction(() => api('local/crm/notes', { body: { projectId: project.id, text } }), { success: 'Notiz gespeichert.', onDone: () => setText('') });
   useReportDirty(project.id + '/note', text.trim() !== '', onDirty);
-  const events: { key: string; date: string; text: string; note?: boolean; state?: MailEvent['state'] }[] = [
-    { key: 'start', date: project.createdAt, text: project.source === 'contract' ? 'Vertrag über die Website' : project.source === 'accounting' ? 'Aus der Buchhaltung übernommen' : 'Anfrage über ' + sourceNames[project.source] },
+  // Ohne Buchung zeigt der Verlauf den Wunschtermin aus dem Angebot, solange er noch kommt.
+  const booked = crm.shootings.filter(item => item.projectId === project.id).map(item => item.day), days = booked.length ? booked : project.source === 'offer' && project.date && project.date > today() ? [project.date] : [];
+  const events: { key: string; date: string; text: string; note?: boolean; state?: CrmEvent['state']; by?: string }[] = [
+    // Beim Angebot von der Website steht der Anfang schon in den Schritten.
+    ...project.source === 'offer' ? [] : [{ key: 'start', date: project.createdAt, text: project.source === 'contract' ? 'Vertrag über die Website' : project.source === 'accounting' ? 'Aus der Buchhaltung übernommen' : 'Anfrage über ' + sourceNames[project.source] }],
     ...crm.notes.filter(note => note.projectId === project.id).map(note => ({ key: note.id, date: note.date, text: note.text, note: true })),
-    ...crm.events.filter(event => event.projectId === project.id).map((event, index) => ({ key: 'mail-' + index, date: event.date, text: event.text, state: event.state }))
+    ...crm.events.filter(event => event.projectId === project.id).map((event, index) => ({ key: 'event-' + index, date: event.date, text: event.text, state: event.state, by: event.auto ? 'automatisch' : event.device ? deviceNames[event.device] : undefined })),
+    ...days.map(day => ({ key: 'shooting-' + day, date: day, text: day > today() ? 'Shooting geplant' : 'Shooting-Tag' }))
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const shown = all ? events : events.slice(0, 10);
   return (
@@ -111,7 +116,7 @@ function History({ crm, project, onDirty }: { crm: Crm; project: Project; onDirt
           <TextArea label="Neue Notiz" rows={2} maxLength={3000} value={text} onValue={setText} placeholder="Was ist passiert?" />
           <Button type="submit" busy={save.busy} disabled={!text.trim()}>Notiz speichern</Button>
         </form>
-        <ul className="ko-feed">{shown.map(event => <li key={event.key}><span className={event.note ? 'is-note crm-lines' : undefined}>{event.text}<small>{dateTime(event.date)}{event.note && ' · Notiz'}{event.state && <> · <span className={event.state === 'sent' ? undefined : 'crm-late'}>{mailStates[event.state]}</span></>}</small></span></li>)}</ul>
+        <ul className="ko-feed">{shown.map(event => <li key={event.key}><span className={event.note ? 'is-note crm-lines' : undefined}>{event.text}<small>{event.date.length === 10 ? date(event.date) : dateTime(event.date)}{event.note && ' · Notiz'}{event.by && ' · ' + event.by}{event.state && <> · <span className={event.state === 'sent' ? undefined : 'crm-late'}>{mailStates[event.state]}</span></>}</small></span></li>)}</ul>
         {shown.length < events.length && <Button onClick={() => setAll(true)}>Älteres anzeigen ({events.length - shown.length})</Button>}
       </div>
     </Card>

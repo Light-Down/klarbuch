@@ -70,6 +70,7 @@ Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 - **Migrationen:** Angewandte Dateien in `drizzle/` nie ändern, der Server startet sonst nicht (Prüfsumme). Immer eine neue Datei anlegen. Einige Module legen ihre eigenen Tabellen beim Start selbst an.
 - **Warteschlange:** Anfragen laufen nacheinander. Langsame Arbeit hält sonst das Speichern auf. Wann ein Leseweg daneben laufen darf, steht in `server/app/read-beside.ts`.
 - **Datenbank merken:** `currentDb(store)` benutzen, nicht `store.sqlite` festhalten. Nach dem Wiederherstellen einer Sicherung ist es eine andere Verbindung.
+- **Arbeitstage:** `server/app/worklog.ts` merkt sich bewusste Änderungen je Tag und Gerät. Neue Wege zum Bearbeiten dort eintragen, automatische Abrufe nie. Daraus macht `server/tax/home-office.ts` Vorschläge; gezählt wird nur, was bestätigt ist.
 - **Zeitstempel und Zähler** von Abrufen gehören in `server/app/runtime.ts`, nicht in die Datenbank. Jede Änderung dort löst eine Sicherung aus.
 - **Netz:** Der Server lauscht nur auf `127.0.0.1`. Prüfung von Host und Herkunft nicht lockern.
 - **KI:** Summen rechnet Klarbuch, nie das Modell. Nachdenken zählt zu `max_tokens`, deshalb genug Platz lassen und `stop_reason` prüfen. Verbrauch über `server/ai/usage.ts` melden.

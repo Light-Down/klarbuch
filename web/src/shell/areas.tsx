@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 
 export type ScreenId =
-  | 'overview' | 'invoices' | 'entries' | 'receipts' | 'report' | 'month' | 'taxes' | 'bank' | 'ki' | 'settings'
+  | 'overview' | 'invoices' | 'entries' | 'receipts' | 'report' | 'month' | 'taxes' | 'homeoffice' | 'bank' | 'ki' | 'settings'
   | 'crm/leads' | 'crm/customers' | 'crm/contracts'
   | 'history' | 'assets' | 'guide'
   | 'finance/overview' | 'finance/fixed' | 'finance/plan' | 'finance/tx';
@@ -18,6 +18,7 @@ const icons = {
   report: <path d="M4 3v18h17M9 16v-5m5 5V6m5 10v-8" />,
   month: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2" /></>,
   taxes: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6m-6 5h.01M15 13h.01M9 17h.01M15 17h.01" /></>,
+  home: <path d="M3 11 12 4l9 7M5 10v10h14V10M9 14l2 2 4-4" />,
   bank: <path d="m3 10 9-6 9 6M5 10v8m4.5-8v8m5-8v8m4.5-8v8M3 20h18" />,
   ki: <><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z" /></>,
   settings: <path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0z" />,
@@ -32,7 +33,7 @@ export const areas: Area[] = [
   {
     id: 'accounting', name: 'Buchhaltung', groups: [
       items(['overview', 'Übersicht', icons.overview], ['invoices', 'Rechnungen', icons.invoices], ['entries', 'Buchungen', icons.entries], ['receipts', 'Belege', icons.receipts]),
-      items(['report', 'Jahresübersicht', icons.report], ['month', 'Monatsbericht', icons.month], ['taxes', 'Steuern', icons.taxes], ['bank', 'Bankkonto', icons.bank], ['ki', 'KI', icons.ki])
+      items(['report', 'Jahresübersicht', icons.report], ['month', 'Monatsbericht', icons.month], ['taxes', 'Steuern', icons.taxes], ['homeoffice', 'Homeoffice-Tage', icons.home], ['bank', 'Bankkonto', icons.bank], ['ki', 'KI', icons.ki])
     ]
   },
   { id: 'crm', name: 'CRM', groups: [items(['crm/leads', 'Leads', icons.inbox], ['crm/customers', 'Kunden', icons.people], ['crm/contracts', 'Verträge', icons.invoices])] },

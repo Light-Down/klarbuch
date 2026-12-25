@@ -1,11 +1,12 @@
 // Kunden: Anfragen und Vorgänge, dazu die Verträge, Rechnungen und E-Mails, die zu ihnen gehören.
 import fs from 'node:fs';
-import { fail, json, now, uuid, validDate } from '../app/common.ts';
+import { fail, json, now, today, uuid, validDate } from '../app/common.ts';
+import { worklogs, type Device } from '../app/worklog.ts';
 import { decorateInvoice } from '../invoices/invoices.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { sha, type Row, type Store } from '../store/storage.ts';
 
-type Source = 'manual' | 'whatsapp' | 'phone' | 'email' | 'website' | 'contract' | 'accounting';
+type Source = 'manual' | 'whatsapp' | 'phone' | 'email' | 'website' | 'offer' | 'contract' | 'accounting';
 interface Project {
   id: string;
   contactId: string;
@@ -34,6 +35,41 @@ interface Contract {
   email: string;
   assignmentOptions: string[];
 }
+/**
+ * Angebot oder Galerie von der Website mit allem, was damit passiert ist. Ohne Namen und E-Mail-Adresse, nur mit deren
+ * Prüfsumme: Die Website löscht sie bei nicht unterschriebenen Angeboten, in den Sicherungen von Klarbuch blieben sie stehen.
+ */
+interface Activity {
+  id: string;
+  kind: 'offer' | 'gallery';
+  contractId: string | null;
+  reference: string | null;
+  emailHash: string | null;
+  shootingDate: string;
+  events: { type: ActivityType; at: string; device: Device | null }[];
+  /** Gespeicherter Vorgang dazu. Bleibt, auch wenn die Prüfsumme gelöscht ist. */
+  projectId?: string;
+}
+const activityNames = {
+  inquiry: 'Anfrage eingegangen',
+  approved: 'Angebot freigegeben',
+  sent: 'Angebot per E-Mail verschickt',
+  link_copied: 'Link zum Angebot kopiert',
+  gallery_created: 'Galerie erstellt',
+  photos_exported: 'Fotos exportiert',
+};
+type ActivityType = keyof typeof activityNames;
+/** Eintrag im Verlauf. type ist die Art von der Website oder 'mail'; auto: von Klarbuch selbst verschickt. */
+export interface CrmEvent {
+  projectId?: string | null;
+  type: ActivityType | 'mail';
+  date: string;
+  text: string;
+  device: Device | null;
+  state?: string;
+  auto?: boolean;
+}
+const activityKey = 'crm/activity/';
 const stages = ['new', 'contacted', 'booked', 'completed', 'archived'];
 const manualSources = ['manual', 'whatsapp', 'phone', 'email'];
 const normalize = (email: unknown) => String(email || '').trim().toLowerCase();
@@ -93,6 +129,42 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
     };
   }
 
+  /** Angebot oder Galerie von der Website. Es kommt immer der ganze Stand, er ersetzt den vorigen. */
+  function importActivity(v: Row) {
+    const matches = (value: unknown, pattern: RegExp) => value == null || (typeof value === 'string' && pattern.test(value));
+    if (!v || !['offer', 'gallery'].includes(v.kind) || typeof v.id !== 'string' || !/^[a-f0-9]{32}$/.test(v.id)
+      || !matches(v.contractId, /^[a-f0-9]{32}$/) || !matches(v.reference, /^[\w-]{1,60}$/) || !matches(v.emailHash, /^[a-f0-9]{64}$/)
+      || (v.shootingDate != null && !validDate(v.shootingDate)) || !Array.isArray(v.events) || v.events.length > 100
+      || !v.events.every((e: Row) => e && Number.isFinite(Date.parse(e.at)))) fail('Ungültiger Eintrag zu einem Angebot oder einer Galerie.');
+    if (v.test) return;
+    const key = activityKey + v.kind + '-' + v.id, old: Activity | null = settings.get(key), hash: string | null = v.emailHash ?? null;
+    const activity: Activity = {
+      id: v.id,
+      kind: v.kind,
+      contractId: v.contractId ?? null,
+      reference: v.reference ?? null,
+      emailHash: hash,
+      shootingDate: v.shootingDate ?? '',
+      // Arten, die Klarbuch noch nicht kennt, übergehen statt den Abgleich anzuhalten.
+      events: v.events.filter((e: Row) => Object.hasOwn(activityNames, e.type)).map((e: Row) => ({
+        type: e.type, at: new Date(e.at).toISOString(), device: e.device === 'pc' || e.device === 'phone' ? e.device : null,
+      })),
+    };
+    const saved: Project[] = settings.list('crm/project/').map(({ key: _, ...project }) => project as Project);
+    const projectId = old?.projectId ?? matching(saved, { ...activity, emailHash: hash ?? old?.emailHash ?? null })?.id;
+    settings.set(key, { ...activity, ...(projectId && { projectId }) });
+    const own = saved.find(p => p.id === 'offer-' + v.id);
+    if (own && !hash && !activity.contractId) saveProject({ ...own, contactId: 'record-' + own.id });
+  }
+  /** Der passende Vorgang derselben Person, der neueste zuerst: beim Angebot ein laufender, bei der Galerie am liebsten der vom selben Tag. */
+  function matching(projects: Project[], { kind, emailHash, shootingDate }: Activity) {
+    if (!emailHash) return undefined;
+    const own = projects.filter(p => p.contactId === 'email-' + emailHash && p.source !== 'offer')
+      .filter(p => kind === 'gallery' || (!['contract', 'accounting'].includes(p.source) && ['new', 'contacted', 'booked'].includes(p.stage)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return (kind === 'gallery' && own.find(p => shootingDate && p.date === shootingDate)) || own[0];
+  }
+
   /** Alles auf einmal. Verträge und Rechnungen ohne Vorgang bekommen hier einen eigenen, der nicht gespeichert wird. */
   async function snapshot() {
     const projects = new Map<string, Project>(settings.list('crm/project/').map(({ key, ...project }) => [project.id, project]));
@@ -101,27 +173,34 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
       .filter(row => !row.details.draftDeletedAt);
     const byId = new Map(all.map(row => [row.id, row]));
     const docs: Row[] = settings.list('contract-sync/contract/').filter(c => c.documentId && !c.skipped);
-    function ensure(id: string, values: Omit<Project, 'id' | 'contactId' | 'updatedAt'>) {
-      const project = projects.get(id) ?? { id, ...values, contactId: contactId(values.email, id), updatedAt: values.createdAt };
+    function ensure(id: string, values: Omit<Project, 'id' | 'contactId' | 'updatedAt'> & { contactId?: string }) {
+      const project = projects.get(id) ?? { id, contactId: contactId(values.email, id), updatedAt: values.createdAt, ...values };
       projects.set(id, project);
       return project;
     }
+    const activities: Activity[] = settings.list(activityKey).map(({ key, ...activity }) => activity as Activity);
     const contractList = docs.map((c): Contract => {
       const data = byId.get(c.invoiceId)?.details || {}, email: string = c.email || data.customerEmail || '';
       const possible = [...projects.values()].filter(p =>
         p.source !== 'accounting' && p.source !== 'contract' && isEmail(normalize(email)) && normalize(p.email) === normalize(email)
         && ['new', 'contacted', 'booked'].includes(p.stage));
       const assigned = settings.get('crm/contract/' + c.id)?.projectId, date = c.acceptedAt || c.importedAt;
-      const project = projects.get(assigned) || ensure('contract-' + c.id, {
+      const values = {
         name: c.customer || data.customer || c.reference,
         email,
         address: c.address || data.customerAddress || '',
         package: c.package || data.advanceBasis?.items?.[0]?.description || data.items?.[0]?.description || '',
         date: c.appointmentDate || data.serviceDate || '',
-        source: 'contract',
         stage: c.withdrawn ? 'archived' : 'booked',
-        createdAt: date,
-      });
+      };
+      // Wurde schon am Angebot etwas notiert, führt der unterschriebene Vertrag diesen Vorgang fort.
+      const offer = activities.find(a => a.kind === 'offer' && (a.contractId === c.id || (a.reference && a.reference === c.reference)));
+      const continued = assigned ? undefined : projects.get('offer-' + offer?.id);
+      if (continued) {
+        const open = ['new', 'contacted'].includes(continued.stage);
+        projects.set(continued.id, { ...continued, ...values, stage: open ? values.stage : continued.stage, contactId: contactId(email, continued.id) });
+      }
+      const project = projects.get(assigned) || projects.get(continued?.id ?? '') || ensure('contract-' + c.id, { ...values, source: 'contract', createdAt: date });
       return {
         id: c.id,
         projectId: project.id,
@@ -133,7 +212,7 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
         source: c.source || 'website',
         profileId: data.profileId || '',
         email: email || project.email,
-        assignmentOptions: assigned ? [] : possible.map(p => p.id),
+        assignmentOptions: assigned || continued ? [] : possible.map(p => p.id),
       };
     });
     const contractProjects = new Map(contractList.map(c => [c.id, c.projectId]));
@@ -174,20 +253,58 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
         directPaid: row.direct_paid,
         dueDate,
         date,
+        serviceDate: raw.details.serviceDate || '',
         historical: !!historical,
       };
     }));
     const invoiceProjects = new Map(invoices.map(i => [i.id, i.projectId]));
-    const events = settings.list('delivery/outbox/').filter(r => ['sent', 'failed', 'unknown'].includes(r.state)).map(r => ({
-      projectId: r.contractId ? contractProjects.get(r.contractId) : invoiceProjects.get(r.invoiceId),
-      date: r.sentAt || r.at,
-      text: r.subject,
-      state: r.state,
-    }));
+    // Gerät beim Versand laut Arbeitstag, wenn an dem Tag nur von einem Gerät verschickt wurde.
+    const logs = worklogs(store), sentFrom = (at: string) => {
+      const log = logs.get(today(new Date(at))), devices = (['pc', 'phone'] as const).filter(device => log?.[device]?.send);
+      return devices.length === 1 ? devices[0] : null;
+    };
+    const automatic = new Set(docs.map(c => c.autoDelivery?.token).filter(Boolean));
+    const events: CrmEvent[] = settings.list('delivery/outbox/').filter(r => ['sent', 'failed', 'unknown'].includes(r.state)).map(r => {
+      const date: string = r.sentAt || r.at, auto = r.mode === 'payment-confirmation' || automatic.has(r.id);
+      const projectId = r.contractId ? contractProjects.get(r.contractId) : invoiceProjects.get(r.invoiceId);
+      return { projectId, type: 'mail', date, text: r.subject, state: r.state, auto, device: auto ? null : sentFrom(date) };
+    });
+    for (const activity of activities) {
+      const project = activityProject(activity);
+      for (const { type, at, device } of activity.events)
+        // Eine Anfrage über das Formular steht schon als Anfang im Verlauf.
+        if (type !== 'inquiry' || project?.source !== 'website')
+          events.push({ projectId: project?.id, type, date: at, text: activityNames[type], device });
+    }
+    /** Vorgang eines Angebots oder einer Galerie: über den Vertrag, wie gespeichert, über die Person, sonst nur beim Angebot ein eigener. */
+    function activityProject(a: Activity) {
+      const contract = contractList.find(c => c.id === a.contractId || (a.reference && c.reference === a.reference)), id = 'offer-' + a.id;
+      const found = projects.get(contract?.projectId ?? '') ?? projects.get(id) ?? projects.get(a.projectId ?? '') ?? matching([...projects.values()], a);
+      if (found || a.kind === 'gallery') return found;
+      const contact = a.emailHash ? 'email-' + a.emailHash : 'record-' + id, known = [...projects.values()].find(p => p.contactId === contact && p.source !== 'offer');
+      return ensure(id, {
+        name: known?.name || ['Angebot', a.reference].filter(Boolean).join(' '),
+        email: known?.email || '',
+        date: a.shootingDate,
+        source: 'offer',
+        stage: a.emailHash ? 'contacted' : 'archived',
+        createdAt: a.events.map(event => event.at).sort()[0] ?? now(),
+        contactId: contact,
+      });
+    }
     const notes: Row[] = settings.list('crm/note/').map(({ key, ...note }) => note);
     const occupied = new Set([...contractList, ...invoices, ...notes].map(item => item.projectId));
     const visible = [...projects.values()].filter(p => !['contract', 'accounting'].includes(p.source) || occupied.has(p.id));
-    return { projects: visible, contracts: contractList, invoices, notes, events, sync: contracts.status() };
+    const shootings = visible.flatMap(project => shootingDays(project).map(day => ({ projectId: project.id, day })));
+    /** Gebuchte Shooting-Tage: laut Schluss- oder Einzelrechnung, sonst laut Vertrag, sonst laut Anzahlung. Nie aus offenen Angeboten. */
+    function shootingDays({ id, date }: Project) {
+      const billed = invoices.filter(i => i.projectId === id && i.number && i.status !== 'cancelled' && i.serviceDate);
+      const days = (kinds: string[]) => [...new Set(billed.filter(i => kinds.includes(i.kind)).map(i => i.serviceDate))];
+      const done = days(['final', 'standard']);
+      if (done.length) return done;
+      return date && contractList.some(c => c.projectId === id && !c.withdrawn) ? [date] : days(['advance']);
+    }
+    return { projects: visible, contracts: contractList, invoices, notes, events, shootings, sync: contracts.status() };
   }
 
   function attachContract(doc: Contract, project: Project, source: Project) {
@@ -279,5 +396,5 @@ export function createCrm({ store, origin, delivery, contracts }: Options) {
     }
     fail('CRM-Aktion nicht gefunden.', 404);
   }
-  return { route, importLead, reconcileContracts };
+  return { route, importLead, importActivity, reconcileContracts, snapshot };
 }

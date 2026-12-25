@@ -1,10 +1,10 @@
 // Homeoffice-Tage als Kalender: Antippen trägt einen Tag ein oder nimmt ihn wieder heraus.
 import { useState } from 'react';
 import { date, monthNames, today } from '../../lib/format';
-import { Button, Callout } from '../../ui';
-import { monthDays, toggleHomeDay } from './input';
+import { Button, Callout, Link } from '../../ui';
+import { monthDays } from './input';
 import { Count, type Change } from './Inputs';
-import { HOME_OFFICE_MAX_DAYS, type TaxInput } from '../../../../server/tax/model.ts';
+import { HOME_OFFICE_MAX_DAYS, toggleHomeDay, type TaxInput } from '../../../../server/tax/model.ts';
 
 export function HomeOffice({ input, change }: { input: TaxInput; change: Change }) {
   const now = today(), [month, setMonth] = useState(() => input.year === Number(now.slice(0, 4)) ? Number(now.slice(5, 7)) - 1 : 0);
@@ -13,7 +13,7 @@ export function HomeOffice({ input, change }: { input: TaxInput; change: Change 
   const turn = (label: string, arrow: string, to: number) => <Button className="ko-btn--icon" aria-label={label} disabled={!monthNames[to]} onClick={() => setMonth(to)}>{arrow}</Button>;
   return (
     <>
-      <p className="ko-muted">Tippe die Tage an, an denen du überwiegend zu Hause am Geschäft gearbeitet hast. Hast du fürs Geschäft keinen anderen Arbeitsplatz, zählt auch ein Tag, an dem du beim Hauptjob oder beim Kunden warst. Es zählen 6 € pro Tag, höchstens 210 Tage. Das Finanzamt kann die Daten verlangen.</p>
+      <p className="ko-muted">Tippe die Tage an, an denen du überwiegend zu Hause am Geschäft gearbeitet hast. Hast du fürs Geschäft keinen anderen Arbeitsplatz, zählt auch ein Tag, an dem du beim Hauptjob oder beim Kunden warst. Es zählen 6 € pro Tag, höchstens 210 Tage. Das Finanzamt kann die Daten verlangen. <Link to={'homeoffice?jahr=' + input.year}>Vorgeschlagene Tage durchgehen</Link></p>
       <div className="tax-home">
         <div className="tax-home-head">
           {turn('Vorheriger Monat', '‹', month - 1)}

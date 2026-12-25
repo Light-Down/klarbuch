@@ -18,6 +18,8 @@ async function takeEarly(path: string) {
   try { return Date.now() - early.at < 15_000 ? (await answer).ok ? await answer : null : null; } catch { return null; }
 }
 
+/** Womit gerade gearbeitet wird. Der Server merkt sich daraus Arbeitstage am Rechner. Ein iPad gibt sich als Mac aus. */
+const device = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'phone' : 'pc';
 const unreachable = 'Klarbuch ist gerade nicht erreichbar.';
 interface Options { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal }
 
@@ -30,7 +32,7 @@ export async function request(path: string, { method, body, headers = {}, signal
     response = (reading && await takeEarly(path)) || await fetch('/api/' + path, {
       method: method ?? (body === undefined ? 'GET' : 'POST'), signal: signal ?? null,
       // Die Kennung erlaubt dem Server, Daten zu packen und reines Lesen an der Warteschlange vorbeizulassen.
-      headers: { Accept: 'application/json', ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      headers: { Accept: 'application/json', ...(reading ? {} : { 'X-Klarbuch-Geraet': device }), ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
       ...(body === undefined ? {} : { body: raw ? body as BodyInit : JSON.stringify(body) })
     });
   } catch (error) {
