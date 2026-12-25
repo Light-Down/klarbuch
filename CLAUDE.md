@@ -29,6 +29,8 @@ npm run typecheck                 # Server und Oberfläche
 
 - Einzelne Tests mit `KLARBUCH_OWNER_CONFIG=owner.example.json` starten, sonst lesen sie die eigene `owner.local.json`. `test:all` macht das selbst.
 - Browser- und PDF-Tests brauchen Chrome, sonst `KLARBUCH_CHROME` setzen. Als root (Container) auf ein kleines Skript zeigen lassen, das Chrome mit `--no-sandbox` startet.
+- `tests/payment-statement.mjs` braucht Python mit `pypdf`, sonst `KLARBUCH_PYTHON` setzen.
+- Die Probe liest `owner.local.json` und `Anleitung.local.txt` mit, wenn es sie gibt.
 - Server-Tests starten Klarbuch mit `klarbuch(…)` aus `tests/fixtures/klarbuch.mjs`, Browser-Tests mit `neuTest(…)` aus `tests/fixtures/neu.mjs`. Dort gibt es auch Beispielbuchungen, Wegwerf-Ordner und Zugangsspeicher.
 - Neue Tests in `tests/` und `tests/neu/` laufen von selbst mit. Auswahl mit Muster: `node scripts/run-tests.mjs 'bank|match'`.
 
@@ -59,6 +61,7 @@ Viele Module erklären sich im Kommentar am Dateianfang. Den zuerst lesen.
 - Das Bankkonto ist die Quelle der Wahrheit. Belege aus E-Mails werden vorgemerkt und erst mit der Abbuchung gebucht. Zwei Abbuchungen sind zwei Zahlungen, auch bei gleichem Betrag am selben Tag.
 - Über Stripe zahlen nur Kunden. Gebucht wird jede Kundenzahlung mit ihrer Gebühr, nie die Auszahlung aufs Konto. `settlePayout` in `server/crm/stripe.ts` klärt mit Stripe, was in einer Auszahlung steckt, bucht Fehlendes nach und hakt den Eingang ab.
 - Von allein wird nur gebucht, was eindeutig ist. Sonst schlägt Klarbuch etwas vor oder stellt eine Frage.
+- Rechnungen melden sich erst, wenn sie dran sind: `plannedDay` in `web/src/lib/planned.ts` gilt für Navigation, Übersicht, Liste und Kundenakte. Ein Zahlungsplan (`server/invoices/plan.ts`) legt nur Entwürfe an, ausgestellt und gesendet wird von Hand.
 - Bei anteiligen Buchungen steht „X €, davon N % geschäftlich“ im Vermerk; `grossOf` in `server/bank/match.ts` liest das. Wortlaut nicht ändern.
 - Änderungen an Buchungen, Rechnungen und Zahlungen kommen ins Protokoll (`audit`). Buchungen werden mit Grund storniert, nicht aus der Datenbank gelöscht.
 - Gespeichert wird mit `version`. Ist sie veraltet, lehnt der Server ab; das nicht umgehen.

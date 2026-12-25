@@ -59,6 +59,8 @@ export interface InvoiceData {
   /** Anzahlung, aus der diese Schlussrechnung entstanden ist. */
   sourceAdvanceId?: string;
   historical?: boolean;
+  /** Teilrechnung eines Zahlungsplans. */
+  plan?: { id: string; index: number; count: number };
   draftDeletedAt?: string;
 }
 

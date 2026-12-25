@@ -1,5 +1,6 @@
 // Rechnen im Editor. Summen und Anzahlungen kommen vom Server, damit beide dasselbe ergeben. Ohne React, damit der Test die Datei direkt lädt.
 export { advanceAmount, isValidAdvance, itemsTotal, lineTotal, type AdvanceMode } from '../../../../../server/invoices/calc.ts';
+export { addMonths, planParts, splitTotal } from '../../../../../server/invoices/plan.ts';
 
 export interface Item { description: string; quantity: number; unit: string; price: number }
 

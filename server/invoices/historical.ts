@@ -31,11 +31,18 @@ export function createHistorical({ store, tempRoot, reconcile, render = renderPd
       fail('Diese Rechnungsnummer ist bereits vorhanden. Bitte die bestehende Rechnung verwenden.', 409);
     if (!text(input.reference, 500) || !text(input.evidence, 1500)) fail('Bitte ursprünglichen Verwendungszweck und Herkunft der Angaben eintragen.');
     if (!input.data || typeof input.data !== 'object' || Array.isArray(input.data)) fail('Rechnungsdaten fehlen.');
-    const { historical, brandSnapshot, advanceBasis, advances, advanceIds, sourceAdvanceId, ...given } = input.data, data = structuredClone(given);
+    const { historical, brandSnapshot, advanceBasis, advances, advanceIds, sourceAdvanceId, plan, ...given } = input.data, data = structuredClone(given);
+    // Eine Anzahlung kennt den ganzen Auftrag, damit die Schlussrechnung sie später abziehen kann. Ihr Termin darf noch kommen.
+    const kind = input.kind === 'advance' ? 'advance' : 'standard';
+    if (kind === 'advance') {
+      if (!Array.isArray(advanceBasis?.items)) fail('Bitte den Preis des ganzen Auftrags angeben.');
+      data.advanceBasis = structuredClone(advanceBasis);
+    }
     let total = 0;
     try { total = validateInvoice(data, true); }
     catch (e) { fail(errorInfo(e).message!); }
-    if (![data.date, data.serviceDate, paymentDate].every(past)) fail('Bitte tatsächliche Rechnungs-, Leistungs- und Zahlungsdaten bis heute angeben.');
+    if (kind === 'advance' ? !validDate(data.serviceDate) : !past(data.serviceDate)) fail('Bitte das Leistungsdatum prüfen. Nur bei einer Anzahlung darf es noch kommen.');
+    if (![data.date, paymentDate].every(past)) fail('Bitte tatsächliche Rechnungs- und Zahlungsdaten bis heute angeben.');
     const profile = data.profileId && settings.get('delivery/profile/' + data.profileId);
     if (data.profileId && !profile) fail('Das Markenprofil ist nicht vorhanden.');
     if (profile) data.brandSnapshot = {
@@ -56,7 +63,7 @@ export function createHistorical({ store, tempRoot, reconcile, render = renderPd
     const reference = input.reference.trim(), evidence = input.evidence.trim();
     data.historical = { reconstructedAt: created, originalMissing: true, reference, evidence, paymentDate, entryId };
     const row = {
-      id, number, data: JSON.stringify(data), total, status: 'paid', paid_date: paymentDate, created, kind: 'standard', parent_id: null, version: 1,
+      id, number, data: JSON.stringify(data), total, status: 'paid', paid_date: paymentDate, created, kind, parent_id: null, version: 1,
     };
     const payment = { id: pid, invoice_id: id, date: paymentDate, amount: total, kind: 'receipt', entry_id: entryId, created };
     const entry = existing ? null : {

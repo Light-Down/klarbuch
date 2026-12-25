@@ -7,7 +7,7 @@ import { Button, Callout, Card, Dialog, Empty, Kpi, KpiRow, Link, Loaded, Menu, 
 import { stepLabel, useInvoiceActions } from './actions';
 import './invoices.css';
 import { kindTitle } from './editor/brands';
-import { active, buildItems, can, days, deletedDrafts, groupName, inYear, invoicePath, kindName, nextStep, search, todos, totals, type Group, type Item, type Row, type Step } from './logic';
+import { active, buildItems, can, days, deletedDrafts, groupName, inYear, invoicePath, kindName, nextStep, partName, search, todos, totals, upcoming, type Group, type Item, type Row, type Step } from './logic';
 import { Icon, ItemIcon, StateBadge } from './parts';
 import { StripeNotice } from './stripe';
 
@@ -42,7 +42,7 @@ function Content({ rows, query, actions }: { rows: Row[]; query: URLSearchParams
   const day = today(), thisYear = day.slice(0, 4), wide = useWide();
   const all = useMemo(() => active(buildItems(rows, day)), [rows, day]);
   const year = query.get('jahr') || thisYear, wanted = query.get('zustand') as Group | null, group = wanted && groups.includes(wanted) ? wanted : 'all', text = query.get('q') ?? '';
-  const items = useMemo(() => inYear(all, year), [all, year]), sums = useMemo(() => totals(items), [items]), tasks = useMemo(() => todos(all), [all]);
+  const items = useMemo(() => inYear(all, year), [all, year]), sums = useMemo(() => totals(items), [items]), tasks = useMemo(() => todos(all), [all]), later = useMemo(() => upcoming(all), [all]);
   const shown = useMemo(() => search(items, group, text), [items, group, text]), [limit, setLimit] = useState(pageSize);
   useEffect(() => setLimit(pageSize), [group, text, year]);
   const years = [...new Set([thisYear, ...(year === 'alle' ? [] : [year]), ...all.map(item => item.data.date.slice(0, 4))])].sort().reverse();
@@ -60,6 +60,7 @@ function Content({ rows, query, actions }: { rows: Row[]; query: URLSearchParams
     </KpiRow></div>
     {elsewhere > 0 && <Callout><p>Aus anderen Jahren sind noch {euro(elsewhere)} offen.</p><Button small onClick={() => setQuery({ jahr: 'alle', zustand: 'open' })}>Alle offenen zeigen</Button></Callout>}
     {tasks.length > 0 && <Tasks tasks={tasks} actions={actions} />}
+    {later.length > 0 && <Planned items={later} />}
     <Card flush className="inv-list">
       <div className="inv-tools">
         <Segment label="Rechnungen filtern" value={group} onValue={value => setQuery({ zustand: value === 'all' ? null : value })} options={filters} />
@@ -119,6 +120,27 @@ function Tasks({ tasks, actions }: { tasks: ReturnType<typeof todos>; actions: A
   );
 }
 
+/** Ruhige Vorschau auf das, was noch kommt. Bis zum jeweiligen Tag ist nichts zu tun. */
+function Planned({ items }: { items: Item[] }) {
+  const [all, setAll] = useState(false), limit = 3;
+  return (
+    <Card flush title={<>Geplant <span className="ko-count">{items.length}</span></>}>
+      <p className="ko-muted inv-planned">Klarbuch meldet sich am jeweiligen Tag. Bis dahin ist nichts zu tun.</p>
+      <ul className="inv-rows">{(all ? items : items.slice(0, limit)).map(({ row, data, issued, planned }) => {
+        const rest = data.advanceBasis?.total ? data.advanceBasis.total - row.total : null;
+        return <li key={row.id}><Link to={invoicePath(row.id)} className="row">
+          <span className="row-main">
+            <span className="row-title">{data.customer}</span>
+            <span className="row-meta">{issued ? 'Schlussrechnung' : data.plan ? partName(data.plan) : kindTitle(row.kind)}{issued && <> · Anzahlung {euro(row.total)} bezahlt</>}</span>
+          </span>
+          <span className="row-right"><span className="num">{issued ? rest !== null && euro(rest) : euro(row.total)}</span><span className="ko-muted num">{date(planned)}</span></span>
+        </Link></li>;
+      })}</ul>
+      {items.length > limit && <div className="inv-more"><Button small kind="ghost" onClick={() => setAll(!all)}>{all ? 'Weniger anzeigen' : 'Alle ' + items.length + ' anzeigen'}</Button></div>}
+    </Card>
+  );
+}
+
 function Amount({ item: { row: { total }, state } }: { item: Item }) {
   const [tone, sign] = total < 0 ? ['num num--neg', '− '] : state === 'paid' ? ['num num--pos', '+ '] : ['num', ''];
   return <span className={tone}>{sign}{euro(Math.abs(total))}</span>;
@@ -131,7 +153,7 @@ const tagsOf = ({ row, data }: Item) => [
 
 function Rows({ items }: { items: Item[] }) {
   return <ul className="inv-rows">{items.map(item => {
-    const { row, data } = item, due = item.remaining > 0 && data.dueDate, note = data.historical ? '' : item.sub, tags = tagsOf(item);
+    const { row, data } = item, due = item.remaining > 0 && data.dueDate, note = item.sub, tags = tagsOf(item);
     return (
       <li key={row.id}><Link to={invoicePath(item.row.id)} className="row">
         <ItemIcon item={item} />
@@ -152,8 +174,8 @@ function Table({ items, actions }: { items: Item[]; actions: Actions }) {
     <table className="ko-table inv-table">
       <thead><tr><th>Nr.</th><th>Kunde / Zweck</th><th>Datum</th><th>Status</th><th className="is-num">Betrag</th><th><span className="visually-hidden">Aktionen</span></th></tr></thead>
       <tbody>{items.map(item => {
-        const { row, data } = item, allowed = can(item), step: Step | null = allowed.draft ? 'issue' : allowed.pay ? 'pay' : allowed.final && !item.final?.number ? 'final' : row.status === 'cancelled' ? nextStep(item).step : null;
-        const meta = [!data.historical && item.sub, item.remaining > 0 && data.dueDate && 'fällig ' + date(data.dueDate)].filter(Boolean).join(' · ');
+        const { row, data } = item, allowed = can(item), step: Step | null = item.planned ? null : allowed.issue ? 'issue' : allowed.pay ? 'pay' : allowed.final && !item.final?.number ? 'final' : row.status === 'cancelled' ? nextStep(item).step : null;
+        const meta = [item.sub, item.remaining > 0 && data.dueDate && 'fällig ' + date(data.dueDate)].filter(Boolean).join(' · ');
         return (
           <tr key={row.id} onClick={event => { if (!(event.target as Element).closest('a,button,[role=menu]') && !getSelection()?.toString()) void navigate(invoicePath(item.row.id)); }}>
             <td className="ko-mono">{row.number ?? <span className="ko-subtle">Entwurf</span>}</td>

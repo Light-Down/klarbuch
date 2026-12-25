@@ -4,9 +4,9 @@ import type { Invoice } from '../../../api/types.ts';
 import { addDays, daysBetween, today } from '../../../lib/format.ts';
 import { isEmail } from '../logic.ts';
 import { wordingOf, type Brand, type InvoiceKind } from './brands.ts';
-import { advanceAmount, isValidAdvance, itemsTotal, lineTotal, numberInput, parseNumber, remainingAfter, type AdvanceMode, type Item } from './calc.ts';
+import { addMonths, advanceAmount, isValidAdvance, itemsTotal, lineTotal, numberInput, parseNumber, remainingAfter, type AdvanceMode, type Item } from './calc.ts';
 
-const senderFields = ['sender', 'address', 'taxId', 'iban', 'email'] as const, links = ['sourceAdvanceId', 'crmProjectId', 'originalNumber', 'correctionReason', 'sourceContractId', 'sourceContractNumber'] as const;
+const senderFields = ['sender', 'address', 'taxId', 'iban', 'email'] as const, links = ['sourceAdvanceId', 'crmProjectId', 'originalNumber', 'correctionReason', 'sourceContractId', 'sourceContractNumber', 'plan'] as const;
 export type Sender = Record<typeof senderFields[number], string>;
 const senderOf = (value: (key: typeof senderFields[number]) => string) => Object.fromEntries(senderFields.map(key => [key, value(key)])) as Sender;
 
@@ -20,6 +20,7 @@ export interface StoredData extends Partial<Sender> {
   advanceBasis?: { items: Item[]; mode: AdvanceMode; value: number };
   sourceAdvanceId?: string; crmProjectId?: string;
   originalNumber?: string; correctionReason?: string; sourceContractId?: string; sourceContractNumber?: string;
+  plan?: { id: string; index: number; count: number };
 }
 
 /** key hält die Zeile beim Sortieren zusammen, quantity bleibt Text, damit „1,“ beim Tippen stehen bleibt. */
@@ -36,6 +37,8 @@ export interface Draft {
   advance: { mode: AdvanceMode; euro: number | null; percent: string; description: string };
   advanceIds: string[];
   date: string; serviceDate: string; dueDate: string;
+  /** In so vielen Rechnungen wird bezahlt, eine je Monat ab dem Rechnungsdatum. 1: ganz gewöhnlich auf einmal. */
+  parts: number;
   intro: string; note: string;
   /** Verweise, die das Formular nicht zeigt, aber beim Speichern erhalten muss. */
   links: Pick<StoredData, typeof links[number]>;
@@ -57,10 +60,11 @@ const suggestions = (brand: Brand | undefined, kind: InvoiceKind) => {
 export function changeSetup(draft: Draft, change: Partial<Pick<Draft, 'kind' | 'profileId'>>, brands: readonly Brand[]): Draft {
   const next = { ...draft, ...change }, of = ({ profileId, kind }: Draft) => suggestions(brands.find(brand => brand.id === profileId), kind), before = of(draft), after = of(next);
   const swap = (text: string, key: keyof typeof before) => !text.trim() || text === before[key] ? after[key] : text;
-  return {
+  // Nur gewöhnliche Rechnungen lassen sich aufteilen.
+  return changeParts({
     ...next, intro: swap(draft.intro, 'intro'), note: swap(draft.note, 'note'),
     advance: { ...draft.advance, description: swap(draft.advance.description, 'advance') }, plainAdvance: change.kind ? false : draft.plainAdvance
-  };
+  }, next.kind === 'standard' ? next.parts : 1);
 }
 
 /** Neues Rechnungsdatum. Ein Zahlungsziel aus den Vorschlägen zieht mit, ein frei gewähltes Datum bleibt. */
@@ -68,6 +72,13 @@ export const paymentTerms = [0, 7, 14, 30] as const;
 export function changeDate(draft: Draft, date: string): Draft {
   const term = draft.date && draft.dueDate ? daysBetween(draft.date, draft.dueDate) : null;
   return { ...draft, date, dueDate: date && paymentTerms.some(days => days === term) ? addDays(date, term!) : draft.dueDate };
+}
+
+/** Aufteilen auf mehrere Rechnungen: Die erste kommt am nächsten Monatsersten. Zurück auf eine Rechnung gilt wieder heute. */
+export function changeParts(draft: Draft, parts: number): Draft {
+  if (parts === draft.parts) return draft;
+  const next = { ...draft, parts }, day = today();
+  return parts > 1 && draft.parts > 1 ? next : changeDate(next, parts > 1 ? addMonths(day.slice(0, 8) + '01', 1) : day);
 }
 
 /** Formular aus gespeicherten Daten. `stored`: ein vorhandener Entwurf, sonst eine Vorlage für eine neue Rechnung. */
@@ -85,7 +96,7 @@ export function toDraft(data: StoredData, kind: InvoiceKind, sender: Partial<Sen
       description: basis ? data.items?.[0]?.description ?? '' : wordingOf(undefined).advance
     },
     advanceIds: data.advanceIds ?? [],
-    date: data.date ?? day, serviceDate: data.serviceDate ?? day, dueDate: data.dueDate ?? addDays(data.date ?? day, 14),
+    date: data.date ?? day, serviceDate: data.serviceDate ?? day, dueDate: data.dueDate ?? addDays(data.date ?? day, 14), parts: 1,
     intro: data.intro ?? '', note: data.note ?? ''
   };
 }
@@ -151,6 +162,7 @@ export function problemsOf(draft: Draft, sums: Sums): Problems {
     else if (lineTotal(lineItem(line)) > 999999900) problems[line.key + '-price'] = 'Der Betrag ist zu hoch.';
   }
   if (!Object.keys(problems).some(key => key.startsWith('zeile-')) && sums.order <= 0) problems.total = 'Der Gesamtbetrag muss größer als 0 sein.';
+  else if (draft.parts > 1 && sums.order < draft.parts) problems.total = 'Der Betrag ist zu klein für so viele Teilrechnungen.';
   if (usesBasis(draft)) {
     if (sums.advance === null) problems.advance = 'Bitte eine positive Anzahlung bis zum vollständigen Auftragspreis wählen.';
     if (!draft.advance.description.trim()) problems.advanceDescription = 'Bitte die Anzahlung beschreiben.';

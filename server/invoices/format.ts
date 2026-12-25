@@ -1,5 +1,6 @@
 // Gemeinsames für Rechnungsbild, PDF, E-Rechnung und Versand. Ohne Node-Module, die Oberfläche darf es mitnutzen.
 import type { AdvanceMode } from './calc.ts';
+import type { PlanPart } from './plan.ts';
 
 export { esc } from '../store/html.ts';
 
@@ -22,6 +23,8 @@ export interface InvoiceData {
   advanceBasis?: { items: InvoiceItem[]; mode: AdvanceMode; value: number; total?: number; amount?: number };
   originalNumber?: string; correctionReason?: string; draftDeletedAt?: string; payCode?: boolean;
   historical?: { reconstructedAt: string; reference: string; evidence: string; paymentDate: string };
+  /** Teilrechnung eines Zahlungsplans. */
+  plan?: PlanPart;
   externalImport?: { paymentDiscrepancy?: boolean };
 }
 export const dataOf = (row: { data?: string }): InvoiceData => JSON.parse(row.data!);

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, invoiceData, useAction, useRead } from '../../../api/client';
 import type { Invoice } from '../../../api/types';
-import { addDays, daysBetween, euro } from '../../../lib/format';
+import { addDays, date, daysBetween, euro } from '../../../lib/format';
 import { navigate, setQuery, usePath } from '../../../lib/router';
 import { Button, Callout, Card, Checkbox, confirm, DateField, Link, MoneyField, PageHead, Segment, TextArea, TextField, toast, Toggle, useLeaveGuard, useWide } from '../../../ui';
 import { useBrands, type InvoiceKind } from './brands';
 import { emailField, focusProblem } from '../parts';
 import { invoicePath } from '../logic';
+import { planParts } from './calc';
 import { CustomerPicker } from './CustomerPicker';
-import { advanceChoices, changeDate, changeSetup, isBlank, maxLines, newLine, paymentTerms, problemsOf, sumsOf, toData, toDraft, type Draft, type StoredData } from './draft';
+import { advanceChoices, changeDate, changeParts, changeSetup, isBlank, maxLines, newLine, paymentTerms, problemsOf, sumsOf, toData, toDraft, type Draft, type StoredData } from './draft';
 import { Lines } from './Lines';
 import { PackageDialog } from './PackageDialog';
 import { Preview } from './Preview';
@@ -19,7 +20,7 @@ const fingerprint = (draft: Draft) => JSON.stringify({ ...draft, lines: draft.li
 export function Form({ title, invoice, initial, notice }: { title: string; /** Gespeicherter Entwurf, null bei einer neuen Rechnung. */ invoice: Invoice | null; initial: Draft; notice?: string | null }) {
   const [draft, setDraft] = useState(initial), [saved, setSaved] = useState(() => fingerprint(initial));
   // Fassung, auf der diese Eingaben aufbauen. Der Server lehnt das Speichern ab, wenn es inzwischen eine neuere gibt.
-  const [version, setVersion] = useState(invoice?.version), [checked, setChecked] = useState(false), [packages, setPackages] = useState(false), [failure, setFailure] = useState<string | null>(null);
+  const [version, setVersion] = useState(invoice?.version), [checked, setChecked] = useState(false), [packages, setPackages] = useState(false), [failure, setFailure] = useState<string | null>(null), [planId] = useState(() => crypto.randomUUID());
   const invoices = useRead('invoices'), brandList = useBrands(), brands = brandList.data?.profiles ?? [], brand = brands.find(item => item.id === draft.profileId);
   const { query } = usePath(), wide = useWide(1160), showPreview = !wide && query.get('ansicht') === 'vorschau', form = useRef<HTMLDivElement>(null);
   const dirty = fingerprint(draft) !== saved, rows = invoices.data ?? [];
@@ -28,6 +29,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
   /** Wert, Änderung und Fehler eines Textfelds. */
   const text = (key: 'customer' | 'customerEmail' | 'customerAddress' | 'date' | 'serviceDate' | 'dueDate' | 'intro' | 'note') => ({ value: draft[key], onValue: (value: string) => set({ [key]: value }), error: shown[key] });
   useLeaveGuard(dirty);
+  const content = toData(draft), split = draft.parts > 1 && !missing.length ? planParts(content as Required<typeof content>, draft.parts, planId) : null;
 
   const newer = !!invoice && version !== undefined && invoice.version > version;
   const takeNewer = () => {
@@ -35,12 +37,13 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
     const fresh = toDraft(invoiceData(invoice) as StoredData, invoice.kind as InvoiceKind, draft.sender, true);
     setDraft(fresh); setSaved(fingerprint(fresh)); setVersion(invoice.version); setFailure(null); setChecked(false);
   };
-  const save = useAction((base: number | undefined) => api<Invoice>('invoices', { body: { ...(invoice && { id: invoice.id, version: base }), data: toData(draft), kind: draft.kind } }), {
-    success: 'Entwurf gespeichert.',
+  const save = useAction((base: number | undefined) => draft.parts > 1 ? api<Invoice[]>('invoices/plan', { body: { id: planId, data: content, count: draft.parts } }).then(rows => rows[0]!)
+    : api<Invoice>('invoices', { body: { ...(invoice && { id: invoice.id, version: base }), data: content, kind: draft.kind } }), {
+    success: draft.parts > 1 ? draft.parts + ' Teilrechnungen geplant.' : 'Entwurf gespeichert.',
     onDone: row => { void navigate(invoicePath(row.id), { replace: true, force: true }); scrollTo(0, 0); },
     onError: error => {
       const lost = error instanceof ApiError && error.status === 0;
-      setFailure(lost && !invoice ? 'Klarbuch hat nicht geantwortet. Vielleicht ist der Entwurf trotzdem gespeichert: Sieh bitte erst in der Rechnungsliste nach, bevor du noch einmal speicherst.'
+      setFailure(lost && !invoice ? 'Klarbuch hat nicht geantwortet. Vielleicht ist trotzdem schon gespeichert: Sieh bitte erst in der Rechnungsliste nach, bevor du noch einmal speicherst.'
         : lost ? 'Klarbuch ist gerade nicht erreichbar. Deine Eingaben stehen noch hier, versuche es gleich noch einmal.' : error.message);
       return true;
     }
@@ -71,7 +74,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
 
   const basis = draft.kind === 'advance' && !draft.plainAdvance, conflict = newer && dirty && !save.busy;
   const ready = !!draft.customer.trim() && draft.lines.some(line => line.description.trim());
-  const preview = (wide || showPreview) && <Preview data={toData(draft)} kind={draft.kind} ready={ready && !missing.length} hint={ready ? missing[0] : undefined} />;
+  const preview = (wide || showPreview) && <Preview data={split?.[0] ?? content} kind={draft.kind} ready={ready && !missing.length} hint={ready ? missing[0] : undefined} />;
   return (
     <div className="invoice-editor">
       <PageHead title={title} lead={invoice ? undefined : 'Der Entwurf bekommt erst beim Ausstellen eine Rechnungsnummer.'} />
@@ -113,12 +116,18 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
           </Part>
 
           <Part title="Termine">
+            {!invoice && draft.kind === 'standard' && <Choices label="Bezahlt wird" value={draft.parts} options={[[1, 'auf einmal'], ...[2, 3, 4, 6, 12].map(count => [count, 'in ' + count + ' Rechnungen'] as const)]} onPick={parts => setDraft(changeParts(draft, parts))} />}
             <div className="form-grid date-grid">
-              <DateField label="Rechnungsdatum" {...text('date')} onValue={date => setDraft(changeDate(draft, date))} />
+              <DateField label={draft.parts > 1 ? 'Erste Rechnung am' : 'Rechnungsdatum'} {...text('date')} onValue={date => setDraft(changeDate(draft, date))} />
               <DateField label="Leistungsdatum" hint="Zum Beispiel der Shootingtag" {...text('serviceDate')} />
               <DateField label="Fällig am" {...text('dueDate')} />
             </div>
             <Choices label="Zahlbar innerhalb" value={draft.date && draft.dueDate ? daysBetween(draft.date, draft.dueDate) : null} disabled={!draft.date} options={paymentTerms.map(days => [days, days ? days + ' Tage' : 'Sofort'] as const)} onPick={days => set({ dueDate: addDays(draft.date, days) })} />
+            {draft.parts > 1 && <div className="advance-box" aria-live="polite">
+              <strong>Zahlungsplan: jeden Monat eine Rechnung</strong>
+              {split ? <ol className="plan-parts">{split.map(part => <li key={part.date}><span className="num">{date(part.date)}</span><span className="num">{euro(part.items[0]!.price)}</span></li>)}</ol> : <p className="ko-muted">Die Beträge erscheinen, sobald Kunde und Leistung eingetragen sind.</p>}
+              <p className="ko-muted">Klarbuch legt alle als Entwurf an und meldet sich am jeweiligen Tag. Ausstellen und senden machst du selbst.</p>
+            </div>}
           </Part>
 
           <details className="ko-card card-box more-card">
@@ -136,7 +145,7 @@ export function Form({ title, invoice, initial, notice }: { title: string; /** G
       <div className="save-bar">
         <div className="save-sum"><span className="ko-muted">{sumName(draft, sums.credited)}</span><strong className="num">{euro(sums.remaining)}</strong></div>
         <Button className="save-cancel" onClick={() => void navigate(invoice ? invoicePath(invoice.id) : 'invoices')}>Abbrechen</Button>
-        <Button kind="primary" busy={save.busy} onClick={() => void trySave()}>{save.busy ? 'Wird gespeichert …' : 'Entwurf speichern'}</Button>
+        <Button kind="primary" busy={save.busy} onClick={() => void trySave()}>{save.busy ? 'Wird gespeichert …' : draft.parts > 1 ? draft.parts + ' Entwürfe speichern' : 'Entwurf speichern'}</Button>
       </div>
 
       {packages && brand && <PackageDialog brand={brand} onClose={() => setPackages(false)} onPick={product => {

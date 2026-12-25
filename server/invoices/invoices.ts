@@ -5,6 +5,7 @@ import { taxSummary } from '../tax/controls.ts';
 import { credited, dataOf, type InvoiceData } from './format.ts';
 import { invoiceHtml, validateInvoice } from './html.ts';
 import { insertSql } from './persist.ts';
+import { maxParts, moveTo, planParts } from './plan.ts';
 
 const getInvoice = (db: Db, id: string | undefined) => db.prepare('SELECT * FROM invoices WHERE id=?').bind(id).first();
 const insert = (db: Db, table: string, row: Row, condition = '', values: unknown[] = []) =>
@@ -102,9 +103,30 @@ async function saveDraft(request: Request, db: Db) {
   return decorated(db, id);
 }
 
+/** Legt alle Teilrechnungen eines Zahlungsplans auf einmal als Entwürfe an: ganz oder gar nicht. */
+async function savePlan(request: Request, db: Db) {
+  const { id: planId, data, count }: { id: string; data: InvoiceData; count: number } = await request.json();
+  if (typeof planId !== 'string' || !/^[-a-zA-Z0-9]{10,80}$/.test(planId)) fail('Bitte das Formular neu öffnen.');
+  if (!Number.isInteger(count) || count < 2 || count > maxParts) fail(`Bitte 2 bis ${maxParts} Teilrechnungen wählen.`);
+  if (data?.historical) fail('Historische Nachträge bitte über den eigenen Nachtragungsablauf erfassen.');
+  if (checked(data) < count) fail('Der Betrag ist zu klein für so viele Teilrechnungen.');
+  if (await db.prepare("SELECT id FROM invoices WHERE json_extract(data,'$.plan.id')=?").bind(planId).first())
+    fail('Dieser Zahlungsplan ist schon gespeichert. Du findest die Teilrechnungen unter „Geplant“.', 409);
+  const { advanceBasis, sourceAdvanceId, ...order } = data, created = now();
+  const rows = planParts(order, count, planId).map(part => {
+    const content = { ...part, advanceIds: [], advances: [] } as InvoiceData, total = checked(content);
+    if (![content.date, content.serviceDate, content.dueDate].every(validDate)) fail('Alle Teilrechnungen müssen bis Ende des Folgejahres fällig sein.');
+    return { id: uuid(), data: JSON.stringify(content), total, status: 'draft', created, kind: 'standard', version: 1, parent_id: null, number: null, paid_date: null };
+  });
+  await db.batch(rows.flatMap(row => [insert(db, 'invoices', row), audit(db, 'invoice', row.id, 'create_draft', null, row)]));
+  return json(await Promise.all(rows.map(row => decorateInvoice(db, row))));
+}
+
 async function issue(db: Db, row: Row, data: InvoiceData) {
   if (data.date > today()) fail('Eine Rechnung mit künftigem Datum kann noch nicht ausgestellt werden.');
   if (row.number) return json(await decorateInvoice(db, row));
+  // Eine liegen gebliebene Teilrechnung bekommt das heutige Datum, damit der Kunde die volle Frist hat.
+  if (data.plan && data.date < today()) data = moveTo(data, today());
   const tax = await taxSummary(db, Number(data.date.slice(0, 4)));
   if (['ineligible', 'exceeded'].includes(tax.status))
     fail('Die erfassten Kleinunternehmergrenzen sind überschritten. Bitte steuerlich klären. '
@@ -219,6 +241,7 @@ export async function invoicesRoute(request: Request, { DB: db }: { DB: Db }): P
   const get = request.method === 'GET', post = request.method === 'POST';
   if (path === '/api/sender' && (get || post)) return senderRoute(request, db);
   if (path === '/api/invoices' && post) return saveDraft(request, db);
+  if (path === '/api/invoices/plan' && post) return savePlan(request, db);
   if (path === '/api/invoices' && get) {
     const all = await db.prepare('SELECT * FROM invoices ORDER BY created DESC').all();
     return json(await Promise.all(all.results.map(row => decorateInvoice(db, row))));

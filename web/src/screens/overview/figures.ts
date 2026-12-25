@@ -1,6 +1,7 @@
 // Kennzahlen der Übersicht. Ohne React, damit Tests sie direkt prüfen.
 import type { BankNotes, Entry, Invoice, InvoiceData } from '../../api/types.ts';
 import { daysBetween, euro, monthNames } from '../../lib/format.ts';
+import { plannedDay } from '../../lib/planned.ts';
 import { missesReceipt } from '../entries/list.ts';
 
 export interface Month { income: number; expense: number; incomes: number; expenses: number }
@@ -56,14 +57,14 @@ export function invoiceTodos(list: Bill[], day: string): { late: Todo[]; rest: T
     return { key: bill.invoice.id, kind: 'invoice', tone: 'bad', text: what + ' von ' + bill.data.customer + ' ist ' + (days === 1 ? 'einen Tag' : days + ' Tage') + ' überfällig.', sub: bill.invoice.number + ' · ' + euro(bill.invoice.remaining), action: 'Ansehen', to: invoicePath(bill) };
   });
   const rest: Todo[] = [];
-  const drafts = list.filter(bill => !bill.invoice.number && !bill.data.historical).sort((a, b) => a.invoice.created.localeCompare(b.invoice.created)), [draft] = drafts;
+  const drafts = list.filter(bill => !bill.invoice.number && !plannedDay(bill.invoice, bill.data, day)).sort((a, b) => a.invoice.created.localeCompare(b.invoice.created)), [draft] = drafts;
   if (draft && drafts.length === 1) {
-    const days = daysBetween(draft.invoice.created.slice(0, 10), day);
+    const days = daysBetween(draft.data.plan ? draft.data.date : draft.invoice.created.slice(0, 10), day);
     rest.push({ key: 'draft', kind: 'draft', text: days > 0 ? 'Ein Rechnungsentwurf wartet seit ' + (days === 1 ? 'einem Tag' : days + ' Tagen') + '.' : 'Ein Rechnungsentwurf wartet aufs Ausstellen.', sub: draft.data.customer + ' · ' + euro(draft.invoice.total), action: 'Öffnen', to: invoicePath(draft) });
   } else if (drafts.length) rest.push({ key: 'draft', kind: 'draft', text: drafts.length + ' Rechnungsentwürfe warten aufs Ausstellen.', sub: names(drafts), action: 'Öffnen', to: 'invoices' });
   // Anzahlungen, zu denen es schon eine Schlussrechnung gibt (auch als Entwurf).
   const settled = new Set(list.filter(bill => bill.invoice.kind === 'final' && bill.invoice.status !== 'cancelled').flatMap(({ data }) => [...data.advanceIds ?? [], ...data.sourceAdvanceId ? [data.sourceAdvanceId] : []]));
-  const waiting = list.filter(({ invoice, data }) => invoice.kind === 'advance' && invoice.status === 'paid' && !data.historical && !settled.has(invoice.id)), [advance] = waiting;
+  const waiting = list.filter(({ invoice, data }) => invoice.kind === 'advance' && invoice.status === 'paid' && !plannedDay(invoice, data, day) && !settled.has(invoice.id)), [advance] = waiting;
   if (advance) rest.push({ key: 'final', kind: 'invoice', text: waiting.length === 1 ? 'Anzahlung von ' + advance.data.customer + ' ist bezahlt, die Schlussrechnung fehlt noch.' : waiting.length + ' Anzahlungen sind bezahlt, die Schlussrechnungen fehlen noch.', sub: waiting.slice(0, 2).map(bill => bill.invoice.number).join(', '), action: 'Öffnen', to: waiting.length === 1 ? invoicePath(advance) : 'invoices' });
   return { late, rest };
 }
