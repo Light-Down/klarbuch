@@ -95,11 +95,13 @@ async function answer(request: Request, pathname: string): Promise<Response> {
   if (pathname === '/api/local/refresh' && method === 'POST') return refresh();
   const local = await services!.route(request);
   if (local) {
+    if (!reads(method) && local.ok) services!.recordWork(request);
     if (method === 'POST' && local.ok && pathname !== '/api/local/income-tax/calculate' && !isAsk(method, pathname)) scheduleBackup();
     return local;
   }
   const result = await worker.fetch(await services!.prepareRequest(request), { DB: store.DB, BUCKET: store.BUCKET });
   if (!reads(method) && result.ok) {
+    services!.recordWork(request);
     scheduleBackup();
     try {
       await services!.reconcile();

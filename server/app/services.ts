@@ -33,10 +33,12 @@ import { createRestore } from '../store/restore.ts';
 import { settingsStore } from '../store/secrets.ts';
 import { berlinDate, stamp, tables, type Row, type Store } from '../store/storage.ts';
 import { cloudUpload, createYearArchive } from '../store/year-archive.ts';
+import { createHomeOffice } from '../tax/home-office.ts';
 import { createIncomeTax } from '../tax/income-tax-route.ts';
 import { errorInfo, fail, json, today } from './common.ts';
 import type { Environment } from './environments.ts';
 import type { Worker } from './worker.ts';
+import { createWorklog } from './worklog.ts';
 
 type Options<Create extends (options: any) => unknown> = Partial<Parameters<Create>[0]>;
 export interface ServiceOptions {
@@ -224,10 +226,12 @@ export function createServices({
   const contracts = createContractSync({
     ...options.contractSyncOptions, store, worker, environment, origin, backup, localRoute: route,
     importLead: (lead: Row) => crm.importLead(lead),
+    importActivity: (activity: Row) => crm.importActivity(activity),
     reconcileCrm: () => crm.reconcileContracts(),
     autoDeliver: delivery.autoSend, notifyOwner: delivery.notifyOwner,
   });
   const crm = createCrm({ store, origin, delivery, contracts });
+  const homeOffice = createHomeOffice({ store, origin, crm, incomeTax }), worklog = createWorklog(store);
 
   // Zahlungseingänge aus Stripe von selbst buchen, wenn das für die Rechnung eingeschaltet ist.
   let booking = false;
@@ -332,7 +336,7 @@ export function createServices({
     },
   };
   const modules: Module[] = [
-    crm, contracts, incomeOverview, incomeTax, receiptAi, bank, mailReceipts, ask, assist, aiUsage, stage, liveCopy, staticFiles(root),
+    crm, contracts, incomeOverview, incomeTax, homeOffice, receiptAi, bank, mailReceipts, ask, assist, aiUsage, stage, liveCopy, staticFiles(root),
     finance, createDraftTrash({ store, settings }), historical, paymentLinks, invoicePdf, delivery, ersatz, local,
   ];
   async function route(request: Request) {
@@ -347,6 +351,7 @@ export function createServices({
   return {
     route, backup, reconcile, structure, mirror, retryDrivePdfs, needsBackup, backupIdle,
     prepareRequest: delivery.prepareRequest,
+    recordWork: worklog.record,
     getStatus: () => status,
     afterMutation: async () => {
       await stripe.retryEvidence();

@@ -9,7 +9,7 @@ import { buildElster, type Entry } from './elster.ts';
 import { foreignServices } from './foreign-services.ts';
 import { calculateTax, checkTaxYear, defaults, validateTaxInput } from './income-tax.ts';
 import {
-  FIRST_TAX_YEAR, MONTH_FIELDS,
+  FIRST_TAX_YEAR, HOME_OFFICE_MAX_DAYS, MONTH_FIELDS, toggleHomeDay,
   type Business, type MonthField, type PayrollEvidence, type Reserve, type Suggestions, type TaxInput, type TaxResult,
 } from './model.ts';
 import { validatePayrollEvidence } from './payroll-evidence.ts';
@@ -56,8 +56,23 @@ export function createIncomeTax({ store, worker, tempRoot, render = renderPdf }:
   const stored = (year: number) => settings.get(`income-tax/${year}`);
   const load = (year: number) => {
     const input = stored(year);
-    return input ? { input, carriedFrom: null } : carryOver(year, stored(year - 1));
+    if (input) return { input, carriedFrom: null };
+    // Bestätigte Homeoffice-Tage warten hier, bis die Planung zum ersten Mal gespeichert wird. Sie jetzt schon zu speichern,
+    // würde die aus dem Vorjahr übernommenen Werte festschreiben.
+    const carried = carryOver(year, stored(year - 1)), records: any[] = settings.list(`home-office/day/${year}-`);
+    const homeOfficeDates: string[] = records.filter(r => r.state === 'yes').map(r => r.key.slice(-10));
+    return { ...carried, input: { ...carried.input, homeOfficeDates, homeOfficeDays: Math.min(HOME_OFFICE_MAX_DAYS, homeOfficeDates.length) } };
   };
+  /** count kann größer sein als die Liste: Die Anzahl lässt sich auch ohne einzelne Tage eintragen. */
+  const homeDays = (year: number): { dates: string[]; count: number } => {
+    const { homeOfficeDates = [], homeOfficeDays = 0 } = load(year).input;
+    return { dates: homeOfficeDates, count: homeOfficeDays };
+  };
+  /** Trägt einen Homeoffice-Tag in die gespeicherte Planung ein oder nimmt ihn heraus. */
+  async function setHomeDay(day: string, on: boolean) {
+    const input = stored(Number(day.slice(0, 4)));
+    if (input && validateTaxInput(input).homeOfficeDates.includes(day) !== on) await save(toggleHomeDay(validateTaxInput(input), day));
+  }
   async function business(year: number): Promise<Business> {
     const response = await worker.fetch(new Request(`http://127.0.0.1:8789/api/annual-preparation?year=${year}`), { DB: store.DB, BUCKET: store.BUCKET });
     if (!response.ok) fail('Der Geschäftsgewinn konnte nicht geladen werden.', 503);
@@ -167,5 +182,5 @@ export function createIncomeTax({ store, worker, tempRoot, render = renderPdf }:
     await save(input, imported);
     return json({ input, result, elster: elster(input, result), payrollEvidence: evidence(year) });
   }
-  return { route };
+  return { route, homeDays, setHomeDay };
 }

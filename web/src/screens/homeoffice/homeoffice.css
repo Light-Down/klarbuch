@@ -1,0 +1,5 @@
+.home-days, .home-days .row-meta { list-style: none; margin: 0; padding: 0; }
+.home-days > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); }
+.home-days > li:last-child { border-bottom: 0; }
+.home-days .row-main { flex: 1 1 260px; }
+@media (max-width: 640px) { .home-days > li { padding-inline: var(--space-4); } }

@@ -38,7 +38,8 @@ await neuTest('Rechnungseditor', async ({ api, open, phone }) => {
   assert.match(await text(page), /Die Vorschau erscheint, sobald/); await checkLayout(page);
   await save().click();
   await page.getByText('Bitte den Empfänger eintragen.').first().waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement?.closest('.ko-field')?.querySelector('label')?.textContent), 'Empfänger oder Unternehmen');
+  // Der Fokus springt erst im nächsten Bild dorthin.
+  await page.waitForFunction(() => document.activeElement?.closest('.ko-field')?.querySelector('label')?.textContent === 'Empfänger oder Unternehmen');
   await page.getByLabel('Kunde suchen').or(page.getByRole('searchbox', { name: 'Aus der Kundenakte übernehmen' })).fill('gibtsnicht');
   await page.getByText('Kein Kunde gefunden.').waitFor();
   await page.getByRole('searchbox').fill('paul'); await page.getByRole('button', { name: /Paula Beispiel/ }).click();

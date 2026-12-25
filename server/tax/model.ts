@@ -134,3 +134,19 @@ export type TurnoverLimit = Numbers<'year' | 'current' | 'previousRecorded' | 'p
   status: 'unconfigured' | 'ineligible' | 'exceeded' | 'near' | 'ok';
   config: Partial<Numbers<'startYear' | 'priorTurnover' | 'estimatedTax' | 'paidAdvances'>>;
 };
+
+/**
+ * Trägt einen Homeoffice-Tag ein oder nimmt ihn heraus. Hatten schon alle Tage ein Datum, zählt die Anzahl mit.
+ * Sonst bekommt nur einer der alten Tage sein Datum, und die Anzahl bleibt.
+ */
+export function toggleHomeDay(input: TaxInput, day: string): TaxInput {
+  const dates = new Set(input.homeOfficeDates), total = input.homeOfficeDays, complete = total === Math.min(HOME_OFFICE_MAX_DAYS, dates.size);
+  if (!dates.delete(day)) dates.add(day);
+  return { ...input, homeOfficeDates: [...dates].sort(), homeOfficeDays: complete || dates.size > total ? Math.min(HOME_OFFICE_MAX_DAYS, dates.size) : total };
+}
+
+export type HomeDayState = 'open' | 'yes' | 'no';
+/** device null: Gerät unbekannt oder ohne Bedeutung. */
+export type HomeDayReason = { text: string; device: 'pc' | 'phone' | null; place?: 'home' | 'away' | null };
+/** Vorgeschlagener oder entschiedener Homeoffice-Tag. hint: suggest schlägt ihn vor, ask fragt nach dem Ort, none zählt von sich aus nicht. */
+export type HomeDay = { day: string; state: HomeDayState; reasons: HomeDayReason[]; hint: 'suggest' | 'ask' | 'none' };

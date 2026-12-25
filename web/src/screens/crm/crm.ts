@@ -3,7 +3,7 @@
 import { daysBetween } from '../../lib/format.ts';
 
 export type Stage = 'new' | 'contacted' | 'booked' | 'completed' | 'archived';
-export type Source = 'manual' | 'whatsapp' | 'phone' | 'email' | 'website' | 'contract' | 'accounting';
+export type Source = 'manual' | 'whatsapp' | 'phone' | 'email' | 'website' | 'offer' | 'contract' | 'accounting';
 /** Ein Vorgang, z. B. ein Shooting. Mehrere Vorgänge mit derselben contactId sind ein Kunde. */
 export interface Project {
   id: string; contactId: string; name: string; email?: string; phone?: string; address?: string; package?: string; message?: string;
@@ -19,14 +19,16 @@ export interface Contract {
   assignmentOptions: string[];
 }
 export interface Note { id: string; projectId: string; text: string; date: string }
-/** Versandte oder gescheiterte E-Mail zu einem Vorgang. */
-export interface MailEvent { projectId?: string; date: string; text: string; state: 'sent' | 'failed' | 'unknown' }
+/** Was zu einem Vorgang passiert ist: Schritt auf der Website oder E-Mail. state nur bei E-Mails; auto: von Klarbuch selbst verschickt. */
+export interface CrmEvent { projectId?: string; type: string; date: string; text: string; device: 'pc' | 'phone' | null; place?: 'home' | 'away' | null; state?: 'sent' | 'failed' | 'unknown'; auto?: boolean }
 export interface Sync { enabled: boolean; leadsEnabled: boolean; running: boolean; error: string | null; lastSync: string | null }
-export interface Crm { projects: Project[]; invoices: CrmInvoice[]; contracts: Contract[]; notes: Note[]; events: MailEvent[]; sync: Sync }
+export interface Crm { projects: Project[]; invoices: CrmInvoice[]; contracts: Contract[]; notes: Note[]; events: CrmEvent[];
+  /** Gebuchte Shooting-Tage, auch künftige. Ohne Vertrag ist es der Leistungstag der Rechnung. */
+  shootings: { projectId: string; day: string; contract: boolean }[]; sync: Sync }
 
 export const stageNames: Record<Stage, string> = { new: 'Neu', contacted: 'In Kontakt', booked: 'Gebucht', completed: 'Abgeschlossen', archived: 'Archiviert' };
 export const stages = Object.keys(stageNames) as Stage[];
-export const sourceNames: Record<Source, string> = { manual: 'Manuell', whatsapp: 'WhatsApp', phone: 'Telefon', email: 'Direktmail', website: 'Matchmaker-Formular', contract: 'Matchmaker-Vertrag', accounting: 'Buchhaltung' };
+export const sourceNames: Record<Source, string> = { manual: 'Manuell', whatsapp: 'WhatsApp', phone: 'Telefon', email: 'Direktmail', website: 'Matchmaker-Formular', offer: 'Matchmaker-Angebot', contract: 'Matchmaker-Vertrag', accounting: 'Buchhaltung' };
 export const kindNames: Record<CrmInvoice['kind'], string> = { standard: 'Rechnung', advance: 'Anzahlung', final: 'Schlussrechnung', cancellation: 'Storno' };
 
 export const isClosed = (project: Project) => project.stage === 'completed' || project.stage === 'archived';

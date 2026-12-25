@@ -16,10 +16,10 @@ export const contract = (id, { package: offer, ...values } = {}) => ({
   ...values,
 });
 
-/** contracts, leads, offline, badHash und sourceId lassen sich im Test jederzeit ändern, config ebenso. elsewhere beantwortet alle anderen Adressen. */
+/** contracts, leads, activities, offline, badHash und sourceId lassen sich im Test jederzeit ändern, config ebenso. elsewhere beantwortet alle anderen Adressen. */
 export function website({ config, elsewhere } = {}) {
   const site = {
-    contracts: [], leads: [], offline: false, badHash: false, sourceId: 'fixture-source', requests: 0,
+    contracts: [], leads: [], activities: [], offline: false, badHash: false, sourceId: 'fixture-source', requests: 0,
     config: { url: 'https://matchmaker-frankfurt.de/klarbuch-contract-sync.php', sourceId: 'fixture-source', ...config },
     async fetch(url, options = {}) {
       const { hostname, pathname, searchParams: query } = new URL(url);
@@ -30,6 +30,7 @@ export function website({ config, elsewhere } = {}) {
       if (query.has('document')) return Response.json({ sha256: sha(pdf), base64: (site.badHash ? Buffer.from('%PDF-wrong') : pdf).toString('base64') });
       const envelope = { version: 1, environment: 'production', sourceId: site.sourceId, hasMore: false };
       if (query.has('leads')) return Response.json({ ...envelope, leads: site.leads.filter(lead => lead.seq > Number(query.get('afterSeq'))) });
+      if (query.has('activities')) return Response.json({ ...envelope, activities: site.activities.filter(item => item.seq > Number(query.get('afterSeq'))) });
       const time = Number(query.get('afterTime')), id = query.get('afterId');
       const next = site.contracts.filter(item => item.acceptedAt > time || (item.acceptedAt === time && item.id > id));
       return Response.json({ ...envelope, contracts: next.sort((a, b) => a.acceptedAt - b.acceptedAt || (a.id < b.id ? -1 : 1)) });
