@@ -7,13 +7,14 @@ import Anthropic from '@anthropic-ai/sdk';
 import { errorInfo, fail, json, now, uuid } from '../app/common.ts';
 import { owner } from '../app/owner.ts';
 import { ownerRule } from '../bank/rules.ts';
-import { addDays, clip, norm, squash } from '../bank/shared.ts';
+import { addDays, clip, norm, squash, type Entry } from '../bank/shared.ts';
 import { secretVault, settingsStore, type Vault } from '../store/secrets.ts';
 import { berlinDate, currentDb, sha, type Row, type Store } from '../store/storage.ts';
 import {
   bookingFor, CATEGORIES, daysBetween, dayText, detectType, draftFrom, euroText, missingFor, normalizeExtraction, validateDraft,
 } from './draft.ts';
 import type { Meter } from '../ai/usage.ts';
+import { candidates, createBatch } from './batch.ts';
 import { createLibrary } from './library.ts';
 import type { AiState, Draft, DraftFields, Extraction, FxHit, Origin, Rule, ScanAnswer } from './types.ts';
 
@@ -72,6 +73,10 @@ const scanPrompt = `Dieser Beleg ist ein Foto. Unter dem Beleg kann ein Kommenta
 - Nennt er, was gekauft wurde oder wofür, nimm das in description und für die Kategorie.
 - Betrag, Datum und Anbieter kommen vom Beleg. Nur wenn sie dort nicht lesbar sind, darfst du sie aus dem Kommentar nehmen. Widersprechen sich Kommentar und Beleg, gilt der Beleg, confidence ist höchstens mittel und der Widerspruch steht in hints.
 - confidence = hoch nur, wenn Anbieter, Datum und Gesamtbetrag auf dem Foto klar lesbar sind.`;
+// Belege zuweisen, mehrere auf einmal und oft vom selben Anbieter: Der Name muss Anbieter und Monat nennen.
+const batchPrompt = `Dieser Beleg kommt zusammen mit anderen, oft vom selben Anbieter. Aus description wird der Name der Datei und der Buchung:
+- description beginnt mit dem Anbieter, dann was es ist. Bei Verträgen und Abos am Ende der Leistungsmonat mit Jahr, z. B. „Beispielfunk Mobilfunk Juni 2026“. Der Leistungsmonat ist der Zeitraum, für den abgerechnet wird, oft nicht der Monat des Rechnungsdatums. Ohne erkennbaren Zeitraum keinen Monat nennen.
+- Wurde ein Guthaben verrechnet, ist gross_total trotzdem der volle Rechnungsbetrag. Bleiben deshalb 0,00 € zu zahlen, ist paid_from_balance = true und es steht in hints. Bleibt ein Rest zu zahlen, ist gross_total der Rest, der abgebucht wird.`;
 /** Eigene Scans sind PDF mit genau einem JPEG (web/src/screens/receipts/scan/pdf.ts). Die KI liest das Bild in voller Größe besser und billiger als eine PDF-Seite. */
 export function scannedImage(bytes: Uint8Array) {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -115,7 +120,7 @@ export function fxCandidates(d: DraftFields | null, extraction: Extraction | nul
     .sort((a, b) => Math.abs(after(a)) - Math.abs(after(b))).slice(0, 3);
 }
 
-export interface Reading { bytes: Uint8Array; contentType: string; fileName: string; today: string; scan?: { comment: string } }
+export interface Reading { bytes: Uint8Array; contentType: string; fileName: string; today: string; scan?: { comment: string }; batch?: boolean }
 export interface Read { result: unknown; model?: string; usage?: { input: number; output: number } }
 interface ExtractorOptions { apiKey: string; model: string; baseURL?: string; meter?: Meter }
 
@@ -131,12 +136,12 @@ function sourceBlock(bytes: Uint8Array, contentType: string): Anthropic.ContentB
 
 export function anthropicExtractor({ apiKey, model, baseURL, meter = () => {} }: ExtractorOptions) {
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 120000, ...(baseURL && { baseURL }) });
-  return async ({ bytes, contentType, fileName, today, scan }: Reading): Promise<Read> => {
+  return async ({ bytes, contentType, fileName, today, scan, batch }: Reading): Promise<Read> => {
     const photo = contentType === 'application/pdf' ? scannedImage(bytes) : null;
     const text = `Heute: ${today}\nDateiname: ${fileName.slice(0, 120)}${scan?.comment ? '\nKommentar der Person: ' + scan.comment : ''}\nBitte diesen Beleg auslesen.`;
     const params = {
       model, max_tokens: 4000,
-      system: [{ type: 'text' as const, text: systemPrompt, cache_control: { type: 'ephemeral' as const } }, ...(scan ? [{ type: 'text' as const, text: scanPrompt }] : [])],
+      system: [{ type: 'text' as const, text: systemPrompt, cache_control: { type: 'ephemeral' as const } }, ...(scan || batch ? [{ type: 'text' as const, text: scan ? scanPrompt : batchPrompt }] : [])],
       output_config: { effort: 'low' as const, format: { type: 'json_schema' as const, schema: scan ? SCAN_SCHEMA : EXTRACTION_SCHEMA } },
       messages: [{ role: 'user' as const, content: [photo ? sourceBlock(photo, 'image/jpeg') : sourceBlock(bytes, contentType), { type: 'text' as const, text }] }],
     };
@@ -170,7 +175,7 @@ export function friendlyError(e: unknown) {
   return status ? message : 'Das Auslesen ist fehlgeschlagen.';
 }
 
-interface Stored {
+export interface Stored {
   id: string; created: string; updated: string; status: Draft['status']; file_name: string; content_type: string; file_hash: string;
   extraction: Extraction | null; draft: DraftFields | null; error: string | null; model: string | null; entry_id: string | null; version: number; origin: Origin;
 }
@@ -225,7 +230,7 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
     const values = Object.values(changes).map(value => value && typeof value === 'object' ? JSON.stringify(value) : value);
     const changed = db.prepare(`UPDATE receipt_drafts SET ${Object.keys(changes).map(name => name + '=?').join(',')},updated=?,version=version+1
       WHERE id=?${from ? ` AND status IN (${from.map(() => '?').join(',')})` : ''}`).run(...values, now(), id, ...(from ?? [])).changes === 1;
-    if (changed && ['accepted', 'private', 'discarded'].includes(String(changes.status)))
+    if (changed && ['accepted', 'filed', 'private', 'discarded'].includes(String(changes.status)))
       db.prepare("UPDATE ai_notes SET status='done',updated=? WHERE receipt_id=? AND status='open'").run(now(), id);
     return changed;
   }
@@ -233,11 +238,16 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
   /** Privat (0 %): nicht buchen, aber auch nicht wegwerfen. Die Datei bleibt, der Entwurf lässt sich zurückholen. */
   const filePrivate = (id: string, reason: string) => update(id, { status: 'private', error: reason.slice(0, 300) }, ['ready']);
 
+  const freeEntries = (from: string, to: string) => db.prepare(`SELECT id,date,description,type,amount,note,file_name FROM entries WHERE archived=0 AND type='expense' AND (file_key IS NULL OR file_key='')
+    AND date BETWEEN ? AND ? AND id NOT LIKE 'invpay:%' AND id NOT LIKE 'payment:%'`).all(from, to) as unknown as Entry[];
   function duplicates(r: Stored) {
     const out: string[] = [], d = r.draft!;
     if (select("file_hash=? AND id<>? AND status IN ('pending','ready','error','accepted')", r.file_hash, r.id).length) out.push('Diese Datei wurde schon einmal hochgeladen.');
     const hit = d.date && d.gross > 0 && db.prepare('SELECT description,date FROM entries WHERE archived=0 AND type=? AND amount IN (?,?) AND date BETWEEN ? AND ? LIMIT 1')
       .get(d.type, bookingFor(d).amount, d.gross, addDays(d.date, -4), addDays(d.date, 4)) as Row | undefined;
+    // Neu hochgeladen, aber gebucht ist es schon und der Buchung fehlt nur der Beleg: zuweisen statt noch einmal buchen.
+    const known = !hit && (!r.origin || r.origin.kind === 'ask') && d.date && candidates(d, r.file_name, freeEntries(addDays(d.date, -5), addDays(d.date, 35))).find(c => c.amount && (c.vendor || c.same));
+    if (known) out.push('Dazu gibt es schon eine Buchung ohne Beleg: ' + known.entry.description + ' am ' + dayText(known.entry.date));
     if (hit) out.push('Ähnliche Buchung vorhanden: ' + hit.description + ' am ' + dayText(hit.date));
     return out;
   }
@@ -307,8 +317,8 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
       if (!key) fail('Noch kein API-Schlüssel hinterlegt.');
       const file = find(id), bytes = fileOf(id);
       if (!file || !bytes) return;
-      const scan = file.origin?.kind === 'scan' ? { comment: file.origin.comment || '' } : null, { model } = config();
-      const out = await extractorFactory({ apiKey: key, model })({ bytes, contentType: file.content_type, fileName: file.file_name, today: today(), ...(scan && { scan }) });
+      const scan = file.origin?.kind === 'scan' ? { comment: file.origin.comment || '' } : null, batch = file.origin?.kind === 'ask', { model } = config();
+      const out = await extractorFactory({ apiKey: key, model })({ bytes, contentType: file.content_type, fileName: file.file_name, today: today(), ...(scan && { scan }), ...(batch && { batch }) });
       const r = normalizeExtraction(out.result);
       // Ohne Kommentar kann auch keiner den Anteil festgelegt haben.
       if (!scan?.comment) delete r.shareFromComment;
@@ -322,7 +332,9 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
         model: out.model || model, usage: out.usage || {},
       }, ['pending']);
       // Nacheinander, damit zwei gleichzeitig ausgelesene Belege nicht an dieselbe Buchung wollen.
-      if (file.origin) await (attachQueue = attachQueue.then(() => autoAttach(id)).catch(() => {}));
+      // Zum Zuweisen: Was damit geschieht, entscheidet der Klick dort (batch.ts).
+      if (batch) { const read = find(id); if (read?.status === 'ready' && !filled(read.draft)) fillFx(read); }
+      else if (file.origin) await (attachQueue = attachQueue.then(() => autoAttach(id)).catch(() => {}));
     } catch (e) {
       update(id, { status: 'error', error: friendlyError(e) }, ['pending']);
     }
@@ -344,10 +356,10 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
   // ---- Buchen und anhängen ----
   let hooks: { unmatched?: (id: string) => unknown; changed?: () => unknown } = {}, attachQueue = Promise.resolve();
   /** Speichert die Buchung samt Originaldatei. Die Kopie im Eingang wird danach nicht mehr gebraucht. */
-  async function book(r: Stored, fields: Record<string, string>, label: string, problem: string): Promise<string> {
+  async function book(r: Stored, fields: Record<string, string>, label: string, problem: string, fileName = r.file_name): Promise<string> {
     const form = new FormData();
     for (const [key, value] of Object.entries(fields)) form.set(key, value);
-    form.set('file', new File([fileOf(r.id)!], r.file_name, { type: r.content_type }));
+    form.set('file', new File([fileOf(r.id)!], fileName, { type: r.content_type }));
     const response = await worker.fetch(new Request(origin + '/api/entries', { method: 'POST', headers: { Origin: origin }, body: form }), { DB: store.DB, BUCKET: store.BUCKET });
     const out = await response.json() as { id: string; error?: string };
     if (!response.ok) fail(label + (out.error || problem), response.status);
@@ -363,15 +375,29 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
     const fields = { date: d.date, description: d.description, type: d.type, amount: (amount / 100).toFixed(2), category: d.category, note, classification: 'operating' };
     return book(r, fields, r.file_name + ': ', 'Buchung fehlgeschlagen.');
   }
-  /** replace: Der Beleg an der Buchung ist nur die Zahlungsmail, die Rechnung tritt an ihre Stelle. */
-  async function attachTo(id: string, entryId: string, reason: string, { replace = false } = {}) {
+  /** Legt den Beleg ohne Buchung zu den Dokumenten. */
+  async function saveDocument(r: Stored, fileName: string): Promise<string> {
+    const form = new FormData();
+    form.set('kind', 'Beleg');
+    form.set('file', new File([fileOf(r.id)!], fileName, { type: r.content_type }));
+    const response = await worker.fetch(new Request(origin + '/api/documents', { method: 'POST', headers: { Origin: origin }, body: form }), { DB: store.DB, BUCKET: store.BUCKET });
+    const out = await response.json() as { id: string; error?: string };
+    if (!response.ok) fail(out.error || 'Beleg konnte nicht abgelegt werden.', response.status);
+    update(r.id, { status: 'filed', file: null }, null);
+    return out.id;
+  }
+  /**
+   * replace: Der Beleg an der Buchung ist nur die Zahlungsmail, die Rechnung tritt an ihre Stelle.
+   * title und fileName: neuer Name für Buchung und Datei, sonst bleibt beides, wie es ist.
+   */
+  async function attachTo(id: string, entryId: string, reason: string, { replace = false, title, fileName }: { replace?: boolean; title?: string | undefined; fileName?: string } = {}) {
     const r = find(id)!, e = db.prepare('SELECT * FROM entries WHERE id=?').get(entryId) as Row | undefined;
     if (!e || e.archived || (e.file_key && !replace)) return fail('Diese Buchung hat schon einen Beleg.', 409);
-    const { date, description, type, category } = e;
+    const { date, type, category } = e, description = title || e.description as string;
     await book(r, {
       id: e.id, date, description, type, amount: (e.amount / 100).toFixed(2), category, note: e.note || '', classification: e.classification || 'operating',
       turnover: String(e.turnover ?? 0), reason, version: String(e.version),
-    }, '', 'Beleg konnte nicht angehängt werden.');
+    }, '', 'Beleg konnte nicht angehängt werden.', fileName);
     // Der Kommentar zum Scan sagt etwas anderes, als schon gebucht ist: nicht selbst umbuchen, einmal fragen.
     if (r.extraction?.shareFromComment && r.draft && Math.abs(bookingFor(r.draft).amount - e.amount) > 1)
       addNote('frage', 'Anteil anders als gebucht: ' + description, `Laut deinem Kommentar sind es ${r.draft.share} % geschäftlich, gebucht sind aber ${euroText(e.amount)}. Der Beleg hängt jetzt an der Buchung, den Betrag habe ich nicht geändert. Bitte unter Buchungen anpassen, falls dein Kommentar gilt.`);
@@ -423,6 +449,12 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
     read: async file => normalizeExtraction((await extractorFactory({ apiKey: (await apiKey())!, model: config().model, meter })({ ...file, today: today() })).result),
   } });
 
+  const batch = createBatch({
+    db, settings, today, select, update, attachTo, saveDocument, discard, filePrivate, check: scanCheck,
+    working: r => running.has(r.id) || r.status === 'pending',
+    finished: async () => { await reconcile().catch(() => {}); hooks.changed?.(); },
+  });
+
   async function saveSettings(body: Row) {
     if (body.model !== undefined) {
       if (!MODELS[body.model]) fail('Unbekanntes Modell.');
@@ -444,7 +476,7 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
     if (!type) return fail('Bitte ein PDF, JPG, PNG oder eine XML-E-Rechnung wählen. Handyfotos im HEIC-Format bitte als JPG speichern.');
     if (!(await apiKey())) fail('Bitte zuerst den API-Schlüssel in den KI-Einstellungen hinterlegen.');
     // Ein Scan läuft danach von allein weiter (anhängen, buchen oder auf die Abbuchung warten), ein normaler Upload nicht.
-    return { id: add(bytes, file.name, type, form.get('scan') === '1' ? { kind: 'scan', comment: clip(form.get('comment'), 500) } : null) };
+    return { id: add(bytes, file.name, type, form.get('scan') === '1' ? { kind: 'scan', comment: clip(form.get('comment'), 500) } : form.get('batch') === '1' ? { kind: 'ask' } : null) };
   }
   async function acceptAll({ ids }: Row) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 100) fail('Bitte Entwürfe auswählen.');
@@ -497,10 +529,12 @@ export function createReceiptAi({ store, worker, origin, reconcile = async () =>
     if (get && path === '') return json(await overview());
     // Nur die Einstellungen, ohne alle Entwürfe zu laden.
     if (get && path === '/settings') return json(await aiState());
+    if (get && path === '/batch') return json(batch.view(url.searchParams.get('ids')?.split(',').filter(Boolean) ?? null));
     if (request.method !== 'POST') fail('Methode nicht erlaubt.', 405);
     if (request.headers.get('Origin') !== url.origin) fail('Die Anfrage wurde nicht akzeptiert.', 403);
     if (path === '/settings') return json(await saveSettings(await request.json() as Row));
     if (path === '/upload') return json(await upload(await request.formData()));
+    if (path === '/batch') return json(await batch.confirm(await request.json() as Row));
     if (path === '/accept') return json(await acceptAll(await request.json() as Row));
     if (!verb || verb === 'file' || verb === 'scan') fail('Unbekannte Funktion.', 404);
     return json(change(id, verb, await request.json().catch(() => ({})) as Row));

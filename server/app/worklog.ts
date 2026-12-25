@@ -14,7 +14,7 @@ const paths: [RegExp, WorkKind][] = [
   [/^\/api\/local\/invoices\/[^/]+\/(?:final-draft|delete-draft|restore-draft)$/, 'invoices'],
   [/^\/api\/invoices(?:\/|$)/, 'invoices'],
   [/^\/api\/(?:entries|assets|payments|documents)(?:\/|$)/, 'entries'],
-  [/^\/api\/local\/receipt-ai\/(?:upload|accept|[0-9a-f-]{36}\/(?:update|discard|private|restore))$/, 'receipts'],
+  [/^\/api\/local\/receipt-ai\/(?:upload|accept|batch|[0-9a-f-]{36}\/(?:update|discard|private|restore))$/, 'receipts'],
   [/^\/api\/local\/bank\/(?:book|sort-obvious|notes\/[0-9a-f]{24}\/(?:decide|done|open)|[0-9a-f]{32}\/reopen)$/, 'bank'],
 ];
 

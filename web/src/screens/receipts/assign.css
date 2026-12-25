@@ -1,0 +1,15 @@
+/* Belege zuweisen: Liste mit Vorschlag je Beleg, auf der Belege-Seite und im Fenster „Frag Klarbuch“. */
+.assign { min-width: 0; font-size: 14px; line-height: 20px; }
+.assign-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.assign-item:first-child { border-top: 0; }
+.assign-item p { margin: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.assign-head { display: flex; align-items: baseline; gap: var(--space-3); }
+.assign-head .ko-spinner { flex: none; align-self: center; }
+.assign-name { flex: 1; min-width: 0; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.assign-item select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.assign-note { color: var(--warning); }
+.assign-bad { color: var(--negative); }
+.assign-ok { color: var(--positive); }
+.assign-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.assign-foot .ko-btn { margin-left: auto; }
+.draft-card .assign { padding: 0 var(--space-5) var(--space-4); }

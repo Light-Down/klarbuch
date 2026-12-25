@@ -407,7 +407,10 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
   }
   async function drafts() {
     const all = db
-      .prepare("SELECT id,created,file_name,extraction,draft,origin,version FROM receipt_drafts WHERE status='ready' ORDER BY created")
+      // Belege zum Zuweisen (ask) ordnet Mark selbst zu, siehe server/receipts/batch.ts.
+      .prepare(
+        "SELECT id,created,file_name,extraction,draft,origin,version FROM receipt_drafts WHERE status='ready' AND COALESCE(json_extract(origin,'$.kind'),'')<>'ask' ORDER BY created",
+      )
       .all()
       .map(
         ({ draft, extraction, origin, ...row }) =>

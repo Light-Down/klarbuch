@@ -1,10 +1,11 @@
 // Prüfen: Belege hochladen, ansehen, buchen. Unten der Abruf aus Gmail.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, useAction, useApi } from '../../api/client';
 import { date, dateShort, euro, plural } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import { openScan } from '../../shell/Scan';
 import { Button, Callout, Card, Empty, FileButton, Link, Loaded, Money, Row, Status, toast } from '../../ui';
+import { Assign, uploadToAssign, useBatch } from './Assign';
 import { prepareFile, receiptTypes } from './image';
 import { groupDrafts, isForeign, money, signedAmount, statusOf, vendorOf, whatOf } from './logic';
 import { Mail } from './Mail';
@@ -60,34 +61,53 @@ function PrivateList({ items }: { items: PrivateReceipt[] }) {
 }
 
 function Upload() {
-  const [step, setStep] = useState(''), { refetch } = useDrafts();
-  const upload = async (files: File[]) => {
+  const [step, setStep] = useState(''), [way, setWay] = useState<'assign' | 'new'>('new'), { refetch } = useDrafts(), batch = useBatch();
+  const upload = async (files: File[], to: 'assign' | 'new') => {
+    setWay(to);
     let sent = 0;
     for (const [index, file] of files.entries()) {
       setStep(files.length > 1 ? `Beleg ${index + 1} von ${files.length} wird hochgeladen …` : 'Beleg wird hochgeladen …');
-      try { const form = new FormData(); form.set('file', await prepareFile(file)); await api('local/receipt-ai/upload', { body: form }); sent++; void refetch(); } catch (error) { toast(file.name + ': ' + (error as Error).message, 'error'); }
+      try {
+        if (to === 'assign') { await uploadToAssign(file); void batch.refetch(); }
+        else { const form = new FormData(); form.set('file', await prepareFile(file)); await api('local/receipt-ai/upload', { body: form }); }
+        sent++; void refetch();
+      } catch (error) { toast(file.name + ': ' + (error as Error).message, 'error'); }
     }
     setStep('');
     if (sent) toast(sent === 1 ? 'Beleg wird gelesen' : sent + ' Belege werden gelesen');
   };
   return (
-    <DropZone onFiles={files => void upload(files)} disabled={!!step} className="upload-zone">
-      <Button kind="primary" className="phone-only" onClick={openScan}><ScanIcon />Beleg scannen</Button>
-      <FileButton onFiles={files => void upload(files)} accept={receiptTypes} multiple busy={!!step}>Dateien hochladen</FileButton>
-      <p className="ko-muted" aria-live="polite">{step || <span className="only-desktop">Oder Bilder und PDFs hierher ziehen. Klarbuch liest Datum, Betrag und Anbieter selbst aus.</span>}</p>
-    </DropZone>
+    <div className="upload-ways">
+      <DropZone onFiles={files => void upload(files, 'new')} disabled={!!step} className="upload-zone">
+        <h2>Noch nicht gebucht</h2>
+        <p className="ko-muted" aria-live="polite">{way === 'new' && step || 'Klarbuch liest den Beleg aus, du prüfst und buchst ihn.'}</p>
+        <div className="actions">
+          <Button kind="primary" className="phone-only" onClick={openScan}><ScanIcon />Beleg scannen</Button>
+          <FileButton onFiles={files => void upload(files, 'new')} accept={receiptTypes} multiple busy={!!step && way === 'new'}>Neuen Beleg hochladen</FileButton>
+        </div>
+      </DropZone>
+      <DropZone onFiles={files => void upload(files, 'assign')} disabled={!!step} className="assign-zone">
+        <h2>Buchung gibt es schon</h2>
+        <p className="ko-muted" aria-live="polite">{way === 'assign' && step || 'Klarbuch sucht zu jeder Datei die passende Buchung. Auch viele auf einmal.'}</p>
+        <div className="actions"><FileButton onFiles={files => void upload(files, 'assign')} accept={receiptTypes} multiple busy={!!step && way === 'assign'}>Belege zuweisen</FileButton></div>
+      </DropZone>
+    </div>
   );
 }
 
 export function Inbox() {
-  const query = useDrafts();
+  const query = useDrafts(), { data, refetch } = useBatch(), toAssign = data?.items.filter(item => item.state !== 'done') ?? [], ids = new Set(toAssign.map(item => item.id));
+  // Ist ein neuer Beleg fertig gelesen, kann es dazu schon eine Buchung geben.
+  const read = query.data?.drafts.map(item => item.id + item.status).join();
+  useEffect(() => { if (read !== undefined) void refetch(); }, [read, refetch]);
   return (
     <>
       <Loaded query={query}>{state => {
-        const groups = groupDrafts(state.drafts), nothing = !groups.look.length && !groups.ready.length;
+        const groups = groupDrafts(state.drafts.filter(item => !ids.has(item.id))), nothing = !toAssign.length && !groups.look.length && !groups.ready.length;
         return (
           <>
             {state.configured ? <Upload /> : <Callout tone="warn"><p><strong>Zum Einlesen fehlt der KI-Schlüssel.</strong> Mit ihm liest Klarbuch Datum, Betrag und Anbieter selbst aus dem Beleg.</p><Link to="ki" kind="secondary">Zu den KI-Einstellungen</Link></Callout>}
+            {toAssign.length > 0 && <Card title={<>Zu Buchungen zuweisen <span className="ko-count">{toAssign.length}</span></>} className="draft-card" flush><Assign items={toAssign} /></Card>}
             {groups.look.length > 0 && <Card title={<>Bitte ansehen <span className="ko-count">{groups.look.length}</span></>} flush className="draft-card"><Rows items={groups.look} twins={groups.twins} /></Card>}
             {groups.ready.length > 0 && <Ready items={groups.ready} />}
             {nothing && state.configured && <Card><Empty title="Alles erledigt"><p>Gerade liegt kein Beleg zum Prüfen an.</p></Empty></Card>}

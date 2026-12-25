@@ -42,7 +42,7 @@ npm run typecheck                 # Server und Oberfläche
 | `server/store/`, `drizzle/` | SQLite und Dateien (`storage`), Ablage (`archive`), Sicherung und Wiederherstellen (`backup`, `restore`), Zugangsspeicher, ZIP, PDF, Jahresarchiv, Migrationen |
 | `server/books/` | Buchungen, Anlagen, Berichte, Einnahmenübersicht, Zahlungskorrektur |
 | `server/bank/` | Bankabruf und Buchungsvorschläge, Abgleich Beleg/Abbuchung/Buchung (`match`), feste Regeln (`rules`) |
-| `server/receipts/` | Belege einlesen, Belege aus E-Mails |
+| `server/receipts/` | Belege einlesen, Belege aus E-Mails, mehrere Belege vorhandenen Buchungen zuweisen (`batch`) |
 | `server/ai/` | „Frag Klarbuch“, KI-Helfer, Sammelaufträge, Verbrauch |
 | `server/tax/` | Einkommensteuer (alle Jahre, `TAX_RULES`), ELSTER-Hilfe, Kleinunternehmer-Grenzen |
 | `server/invoices/` | Rechnungen, Rechnungsbild, E-Rechnung, PDF, Versand |

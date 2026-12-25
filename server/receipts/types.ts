@@ -59,6 +59,10 @@ export type Origin = {
   restored?: boolean;
   /** Anteil von Hand gesetzt: Der Abgleich nimmt diesen, nicht den der letzten Buchung. */
   shareByHand?: boolean;
+  /** Genauere Herkunft. „ask“: zum Zuweisen hochgeladen, wartet jetzt wie ein Scan auf die Abbuchung. */
+  via?: string;
+  /** Beim Zuweisen als neuer Beleg zurückgelegt. */
+  later?: boolean;
 } | null;
 /** Abbuchung, die zu einem Beleg in fremder Währung passen könnte. */
 export interface FxHit { id: string; date: string; amount: number; party: string; status: string }
@@ -66,8 +70,8 @@ export interface FxHit { id: string; date: string; amount: number; party: string
 export interface Draft {
   id: string;
   created: string;
-  /** accepted: in den letzten 24 Stunden gebucht. */
-  status: 'pending' | 'ready' | 'error' | 'accepted' | 'private' | 'discarded';
+  /** accepted: in den letzten 24 Stunden gebucht. filed: ohne Buchung bei den Dokumenten. */
+  status: 'pending' | 'ready' | 'error' | 'accepted' | 'filed' | 'private' | 'discarded';
   origin: Origin;
   fileName: string;
   contentType: string;
@@ -109,6 +113,30 @@ export interface ScanAnswer {
   text?: string | null;
   entry?: { description: string; date: string } | null;
 }
+
+/** Beleg zum Zuweisen mit Vorschlag (server/receipts/batch.ts). */
+export interface BatchItem {
+  id: string;
+  state: 'working' | 'error' | 'open' | 'done';
+  version: number;
+  fileName: string;
+  /** Die hochgeladene Datei liegt noch beim Entwurf. Nach dem Anhängen, Ablegen oder Verwerfen nicht mehr. */
+  hasFile: boolean;
+  /** Neuer Name für Buchung und Datei. */
+  title: string;
+  newName: string;
+  date: string;
+  gross: number;
+  currency: string;
+  original: number;
+  /** Vorschlag: entry:<id>, document, wait, later, private oder discard. */
+  choice: string;
+  /** Warum, was fehlt, oder was daraus geworden ist. */
+  hint: string;
+  entries: { id: string; date: string; description: string; amount: number }[];
+}
+export interface BatchAnswer { items: BatchItem[] }
+export interface BatchResult { settled: number; errors: { id: string; error: string }[] }
 
 export interface LibraryItem {
   source: 'entry' | 'document';

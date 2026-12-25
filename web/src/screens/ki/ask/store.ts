@@ -3,9 +3,12 @@
 import { useSyncExternalStore } from 'react';
 import { api, ApiError } from '../../../api/client.ts';
 import { toast } from '../../../ui/toast';
+import { uploadToAssign } from '../../receipts/Assign.tsx';
 import { withoutHints } from './parse.ts';
 
-export interface Turn { id: number; question: string; answer?: string; error?: string; needsKey?: boolean }
+export interface Turn { id: number; question: string; answer?: string; error?: string; needsKey?: boolean; files?: Upload[] }
+/** Hochgeladener Beleg: id, sobald der Server ihn hat. Was daraus wird, zeigt screens/receipts/Assign.tsx. */
+export interface Upload { name: string; id?: string; error?: string }
 interface Ask { open: boolean; busy: boolean; draft: string; turns: Turn[] }
 
 let state: Ask = { open: false, busy: false, draft: '', turns: [] }, next = 1, running: AbortController | null = null;
@@ -37,6 +40,28 @@ export async function ask(text: string) {
   running = null;
   set({ busy: false, turns: state.turns.map(turn => turn.id === id ? { ...turn, ...result } : turn) });
   if (!state.open) toast(result.answer ? 'Frag Klarbuch hat geantwortet.' : 'Frag Klarbuch konnte nicht antworten.', result.answer ? 'ok' : 'error');
+}
+
+/** Schickt Belege nacheinander zum Auslesen. Erledigt wird erst etwas, wenn die Vorschläge bestätigt sind. */
+export async function addFiles(all: File[]) {
+  const files = all.slice(0, 50), id = next++; if (!files.length) return;
+  if (all.length > files.length) toast('Bitte höchstens 50 Belege auf einmal. Die ersten 50 werden gelesen.', 'error');
+  set({ turns: [...state.turns, { id, question: files.length === 1 ? files[0]!.name : files.length + ' Belege', files: files.map(file => ({ name: file.name })) }] });
+  const mark = (index: number, change: Partial<Upload>) => set({ turns: state.turns.map(turn => turn.id === id ? { ...turn, files: turn.files!.map((file, at) => at === index ? { ...file, ...change } : file) } : turn) });
+  for (const [index, file] of files.entries()) {
+    // „Neues Gespräch“ während des Hochladens: den Rest nicht mehr schicken.
+    if (!state.turns.some(turn => turn.id === id)) return;
+    try { mark(index, { id: await uploadToAssign(file) }); } catch (error) { mark(index, { error: error instanceof Error ? error.message : 'Konnte nicht hochgeladen werden.' }); }
+  }
+}
+/** Belege, die von einem früheren Mal noch auf die Bestätigung warten, höchstens 50 je Nachricht wie beim Hochladen. */
+export function resumeFiles(files: { id: string; fileName: string }[]) {
+  const turns: Turn[] = [];
+  for (let from = 0; from < files.length; from += 50) {
+    const part = files.slice(from, from + 50);
+    turns.push({ id: next++, question: part.length === 1 ? part[0]!.fileName : part.length + ' Belege', files: part.map(({ id, fileName }) => ({ id, name: fileName })) });
+  }
+  set({ turns: [...state.turns, ...turns] });
 }
 
 /** Stellt eine gescheiterte Frage noch einmal. */
