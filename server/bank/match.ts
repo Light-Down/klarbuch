@@ -104,12 +104,18 @@ export function createMatcher({ store, receiptAi, reconcile = async () => {}, to
   function withReceipt(e: Entry): Entry {
     if (!e.file_key) return e;
     const row = db
-      .prepare("SELECT extraction,draft,origin FROM receipt_drafts WHERE status='accepted' AND entry_id=? ORDER BY updated DESC LIMIT 1")
+      .prepare("SELECT file_name,extraction,draft,origin FROM receipt_drafts WHERE status='accepted' AND entry_id=? ORDER BY updated DESC LIMIT 1")
       .get(e.id);
-    if (!row) return e;
+    // Wurde der Beleg an der Buchung danach von Hand getauscht, beschreibt die Zeile nicht mehr, was dranhängt.
+    if (!row || row.file_name !== e.file_name) return e;
     const x = parseJson(row.extraction as string),
       d = parseJson(row.draft as string);
-    return { ...e, receiptNumber: d?.invoiceNumber || x?.invoiceNumber, receiptNotice: isNotice(x, parseJson(row.origin as string)) };
+    return {
+      ...e,
+      receiptNumber: d?.invoiceNumber || x?.invoiceNumber,
+      receiptNotice: isNotice(x, parseJson(row.origin as string)),
+      receiptText: [d?.vendor, d?.description, row.file_name].join(' '),
+    };
   }
   /** Was schon seinen Partner hat, bekommt keinen zweiten: Buchung mit Rechnung und Zahlungsmail, privater Umsatz mit Beleg. */
   const partner = (id: string) => 'abgleich/partner/' + id,

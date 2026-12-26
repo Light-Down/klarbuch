@@ -284,6 +284,11 @@ try {
   const v1 = await ingest('priv-1', 'Privat-1.pdf', shopBill('PB-1', { vendor: 'Privatbeispiel', gross_total: 19.19 }));
   const v2 = await ingest('priv-2', 'Zahlung.pdf', shopBill('6QQ', { vendor: 'Zahlung an Pat Beispielmensch', gross_total: 345, payment_notice: true }));
   assert.deepEqual([status(v1), status(v2)], ['private', 'private']);
+  // K4b: An der Buchung hängt der Beleg eines anderen Anbieters: Die passende PayPal-Mail wird nicht als Doppel verworfen.
+  await fetchBank([paypal('1066100000008', '6.66', 'Serverbeispiel', day(2))]);
+  const f1 = await ingest('fremd', 'Fremd.pdf', shopBill('FR-1', { vendor: 'Serverbeispiel', gross_total: 6.66 })); assert.equal(status(f1), 'accepted');
+  db.prepare("UPDATE receipt_drafts SET draft=json_set(draft,'$.vendor','Suchbeispiel','$.description','Suchbeispiel Abo') WHERE id=?").run(f1);
+  assert.equal(status(await ingest('fremd-pp', 'Zahlung an Serverbeispiel.pdf', shopBill('5RR', { vendor: 'Serverbeispiel', gross_total: 6.66, payment_notice: true }))), 'ready');
   // K5: Fremdwährung ohne Euro-Betrag: nach Ablauf der Frist trotzdem genau eine Frage.
   const fx = await ingest('fx-alt', 'Fx.pdf', shopBill('FX-1', { vendor: 'Dollarbeispiel', currency: 'USD', gross_total: 3.21, invoice_date: day(30) }));
   assert.ok(!titled(/Dollarbeispiel/).length);
